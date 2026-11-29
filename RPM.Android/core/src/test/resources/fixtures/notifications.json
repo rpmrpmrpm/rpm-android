@@ -59,7 +59,7 @@
     },
     {
       "id": "1790000000000-ff",
-      "kind": "mention",
+      "kind": "poll",
       "fromUserId": "u-ed",
       "fromName": "ed",
       "fromHasAvatar": false,
