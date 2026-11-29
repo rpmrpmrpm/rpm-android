@@ -13,6 +13,7 @@ import com.rpm.player.core.library.Genres
 import com.rpm.player.core.library.AlbumFavourites
 import com.rpm.player.core.library.AlbumRatings
 import com.rpm.player.core.library.RecordFacts
+import com.rpm.player.core.room.GroundLead
 import androidx.compose.runtime.collectAsState
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.text.rememberTextMeasurer
@@ -117,7 +118,13 @@ class TrackActions(
  * The record page, and the list page, which is the same page: the desktop's `Record.cs` and
  * `RecordList.cs`. The sleeve, the names and the keys in a column on the left, the tracks on the right,
  * the two centred on the screen with a gutter between them, all sized by the desktop's SizeRecord.
- * The room behind is painted in the sleeve's colours.
+ *
+ * **A record's page stands on its sleeve**, as on the phone and the iPhone (`ArtGround`): the sleeve's leading colour
+ * ([GroundLead]: its best vivid colour, darkened until white text reads on it) fills the screen, and the sleeve itself
+ * lies over it heavily blurred at a quarter ([PageWash], [Soft.RECORD_RADIUS]), under the shade every screen has
+ * ([Ink.Scrim]): without it a bright sleeve (a hot pink) leaves the dimmer lines, the numbers and lengths, hard to read.
+ * Whatever the pages are drawn on otherwise (the settings' backdrop, or the room) stays under the other screens. A
+ * list's page keeps that backdrop.
  *
  * Under an album's keys, what the encyclopedias say about it ([AboutRecord]).
  *
@@ -195,6 +202,10 @@ fun TrackPage(page: PageOf, collection: Collection, images: ImageLoader, dossier
     LaunchedEffect(page) { out.animateTo(1f, tween(420, easing = FastOutSlowInEasing)) }
 
     BoxWithConstraints(Modifier.fillMaxSize()) {
+        if (page is PageOf.OfAlbum) {
+            val lead = remember(reading) { reading?.let { GroundLead.of(it.glow, it.dominant) } }
+            PageWash(picture, lead?.let { Color(it.r, it.g, it.b) }, images, alpha = RECORD_WASH, weight = Ink.Scrim, blur = Soft.RECORD_RADIUS)
+        }
         val size = recordSizes(maxWidth, maxHeight)
         val box = maxHeight - TOP - BOTTOM
 
@@ -785,3 +796,6 @@ private fun TrackRow(
 
 /** The tags' advisory value for explicit lyrics (the desktop's ContentAdvisory.Explicit). */
 const val EXPLICIT = 1
+
+/** How strongly a record page's blurred sleeve lies over its colour ([PageWash]). */
+private const val RECORD_WASH = 0.25f

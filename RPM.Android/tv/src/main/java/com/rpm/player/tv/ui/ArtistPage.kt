@@ -277,25 +277,28 @@ private fun rememberArtwork(artist: ArtistWallItem, collection: Collection, artw
 
 /**
  * The page's ground, as the desktop's artist page lays it: [colour] (the photograph's main colour), the
- * photograph heavily blurred over it at 0.55 ([Soft]), and the weight `#6B000000` over both. Before the photograph
- * and its colour are known, only the weight, over whatever the screens are drawn on.
+ * photograph heavily blurred over it at [alpha] ([Soft], blurred by [blur]), and [weight] over both. Before the
+ * photograph and its colour are known, only the weight, over whatever the screens are drawn on.
+ *
+ * The artist and genre pages use the defaults (0.55 and the weight `#6B000000`). A record's page ([TrackPage]) uses
+ * its sleeve at a quarter, blurred further, under the screens' own shade.
  */
 @Composable
-internal fun PageWash(photo: Any?, colour: Color?, images: ImageLoader) {
+internal fun PageWash(photo: Any?, colour: Color?, images: ImageLoader, alpha: Float = WASH_ALPHA, weight: Color = PAGE_WEIGHT, blur: Int = Soft.RADIUS) {
     val context = LocalContext.current
     Box(Modifier.fillMaxSize()) {
         if (colour != null) Box(Modifier.fillMaxSize().background(colour))
         if (photo != null && colour != null) {
             AsyncImage(
-                model = remember(photo) { ImageRequest.Builder(context).data(photo).size(WASH_EDGE).transformations(Soft()).allowHardware(false).crossfade(PICTURE_FADE_MS).build() },
+                model = remember(photo, blur) { ImageRequest.Builder(context).data(photo).size(WASH_EDGE).transformations(Soft(blur)).allowHardware(false).crossfade(PICTURE_FADE_MS).build() },
                 imageLoader = images,
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
-                alpha = WASH_ALPHA,
+                alpha = alpha,
                 modifier = Modifier.fillMaxSize().dithered(),
             )
         }
-        Box(Modifier.fillMaxSize().background(PAGE_WEIGHT))
+        if (weight.alpha > 0f) Box(Modifier.fillMaxSize().background(weight))
     }
 }
 
