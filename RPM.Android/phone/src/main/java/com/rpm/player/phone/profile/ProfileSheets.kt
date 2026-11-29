@@ -194,10 +194,10 @@ internal fun ThreadPage(
         reporting?.let { reply ->
             OverChrome {
                 ReportSheet(
-                    stringResource(R.string.Album_ReportCommentPrompt),
+                    stringResource(R.string.Report_WhyPost),
                     backdrop,
                     bottomRoom,
-                    onSend = { note -> page.reportReply(reply, note)?.let { Said(it) } },
+                    onSend = { reason, note -> page.reportReply(reply, reason, note)?.let { Said(it) } },
                     onClose = { reporting = null },
                 )
             }

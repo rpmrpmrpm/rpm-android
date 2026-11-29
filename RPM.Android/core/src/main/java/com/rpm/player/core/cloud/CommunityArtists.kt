@@ -90,3 +90,17 @@ sealed interface ReportTarget {
     /** A person. [postId] on [ownerId]'s page is the post that made the reader report them, when there is one. */
     data class User(val userId: String, val ownerId: String? = null, val postId: String? = null) : ReportTarget
 }
+
+/** Why something is reported, as the apps send it in a report's `reason`, in the order the report sheet offers them. */
+object ReportReasons {
+    const val SPAM = "spam"
+    const val HARASSMENT = "harassment"
+    const val HATE = "hate"
+    const val SEXUAL = "sexual"
+    const val VIOLENCE = "violence"
+    const val IMPERSONATION = "impersonation"
+    const val SELF_HARM = "selfharm"
+    const val OTHER = "other"
+
+    val all = listOf(SPAM, HARASSMENT, HATE, SEXUAL, VIOLENCE, IMPERSONATION, SELF_HARM, OTHER)
+}

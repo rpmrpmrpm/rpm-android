@@ -13,6 +13,7 @@ import com.rpm.player.core.cloud.PageGround
 import com.rpm.player.core.cloud.ProfileSample
 import com.rpm.player.core.cloud.setPageGround
 import com.rpm.player.core.cloud.setBadges
+import com.rpm.player.core.cloud.setBio
 import com.rpm.player.core.cloud.setBannerSource
 import com.rpm.player.core.cloud.FeedItem
 import com.rpm.player.core.cloud.Friendship
@@ -263,15 +264,21 @@ class PersonPage(
     }
 
     /** Returns null when the report was sent, or why it failed. */
-    suspend fun report(post: Post, note: String): Int? =
-        runCatching { community.report(ReportTarget.Post(post.ownerId, post.postId), "post", note.ifEmpty { null }) }
+    suspend fun report(post: Post, reason: String, note: String): Int? =
+        runCatching { community.report(ReportTarget.Post(post.ownerId, post.postId), reason, note.ifEmpty { null }) }
             .fold({ null }, { R.string.Rpm_Profile_Offline })
 
     // ── the person ──
 
-    /** Reports this person (not one thing they wrote). True when the report was taken. */
-    suspend fun reportPerson(): Boolean =
-        !isOwn && runCatching { community.report(ReportTarget.User(userId), "user", null) }.isSuccess
+    /**
+     * Reports this person, or the writer of [from] with that post as what made the reader report them. Null when it
+     * was sent, or why it failed.
+     */
+    suspend fun reportPerson(reason: String, note: String, from: Post? = null): Int? {
+        val target = from?.let { ReportTarget.User(it.ownerId, it.ownerId, it.postId) } ?: ReportTarget.User(userId)
+        if (target.userId == userId && isOwn) return null
+        return runCatching { community.report(target, reason, note.ifEmpty { null }) }.fold({ null }, { R.string.Rpm_Profile_Offline })
+    }
 
     suspend fun friend(step: FriendStep) {
         runCatching {
@@ -330,6 +337,8 @@ class PersonPage(
             if (shown.username.isEmpty() && username.isNotEmpty()) {
                 try {
                     community.setUsername(username)
+                    // Kept here at once, so a later part failing does not send it again on the next try.
+                    profile = profile?.copy(username = username)
                 } catch (refused: ApiException.Status) {
                     editTrouble = when (refused.code) {
                         409 -> R.string.Profile_NameTaken
@@ -340,15 +349,28 @@ class PersonPage(
                 }
             }
             val name = edit.name.trim()
-            if (name != edit.nameAtStart) {
+            // Compared with what the server holds now, not what the page opened with: a name saved by an earlier try
+            // that failed further on is not sent again (it would be refused for the next 14 days).
+            if (name != (profile?.displayName ?: edit.nameAtStart)) {
                 try {
                     community.setDisplayName(name)
+                    profile = profile?.copy(displayName = name, displayNameChangedAt = System.currentTimeMillis())
                 } catch (refused: ApiException.Status) {
                     editTrouble = when (refused.code) {
                         409 -> R.string.Profile_NameTooSoon
                         400 -> R.string.Profile_NameNotAllowed
                         else -> R.string.Rpm_Profile_Offline
                     }
+                    return false
+                }
+            }
+            val bio = edit.bio.trim()
+            if (bio != (profile?.bio ?: edit.bioAtStart)) {
+                try {
+                    community.setBio(bio)
+                    profile = profile?.copy(bio = bio)
+                } catch (refused: ApiException.Status) {
+                    editTrouble = if (refused.code == 400) R.string.Profile_NameNotAllowed else R.string.Rpm_Profile_Offline
                     return false
                 }
             }
@@ -475,9 +497,9 @@ class PersonPage(
         read()
     }
 
-    suspend fun reportReply(reply: Reply, note: String): Int? {
+    suspend fun reportReply(reply: Reply, reason: String, note: String): Int? {
         val post = openPost ?: return null
-        return runCatching { community.report(ReportTarget.Reply(post.ownerId, post.postId, reply.replyId), "reply", note.ifEmpty { null }) }
+        return runCatching { community.report(ReportTarget.Reply(post.ownerId, post.postId, reply.replyId), reason, note.ifEmpty { null }) }
             .fold({ null }, { R.string.Rpm_Profile_Offline })
     }
 

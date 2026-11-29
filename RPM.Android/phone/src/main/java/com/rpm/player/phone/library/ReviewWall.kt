@@ -1,5 +1,6 @@
 package com.rpm.player.phone.library
 
+import com.rpm.player.core.cloud.ReportTarget
 import androidx.annotation.StringRes
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -138,6 +139,19 @@ class ReviewWall(private val community: CommunityClient, private val album: Clou
             throw e
         } catch (e: Exception) {
             message(e, R.string.Rpm_Album_ReviewRemoveFailed)
+        }
+    }
+
+    /** Reports another listener's review, with the reason the reader chose. Null when it was sent, or why it failed. */
+    suspend fun report(review: Review, reason: String, note: String): Said? {
+        val entry = entry ?: return Said(R.string.Album_CommunityOffline)
+        return try {
+            community.report(ReportTarget.Review(entry.albumId, review.userId), reason, note.ifEmpty { null })
+            null
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            message(e, R.string.Album_CommunityOffline)
         }
     }
 

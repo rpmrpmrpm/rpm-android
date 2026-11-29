@@ -90,6 +90,8 @@ data class PersonProfile(
     val displayNameChangedAt: Long = 0,
     /** One of rpm's developers: only the admin site makes somebody one. Their name is drawn in the developers' colour. */
     val developer: Boolean = false,
+    /** The description under the badges, up to [BIO_MOST] characters on up to [BIO_LINES] lines; empty when none. */
+    val bio: String = "",
 ) {
     /** The banner shows the photo of the artist playing, and not an uploaded picture. */
     val bannerFollowsListening: Boolean get() = bannerSource == "listening"
@@ -100,6 +102,10 @@ data class PersonProfile(
     companion object {
         /** A display name stands this long before it can be changed again: 14 days, as the server holds it. */
         const val NAME_EVERY_MS = 14L * 24 * 60 * 60 * 1000
+
+        /** The longest description, and the most lines it keeps (as the server holds them). */
+        const val BIO_MOST = 160
+        const val BIO_LINES = 4
 
         /** The longest username, and the shortest. */
         const val USERNAME_MOST = 15
@@ -330,6 +336,9 @@ private data class NewReplyBody(val body: String, val parentId: String? = null, 
 private data class UsernameBody(val username: String)
 
 @Serializable
+private data class BioBody(val bio: String)
+
+@Serializable
 private data class ValueBody(val value: Int)
 
 @Serializable
@@ -375,6 +384,11 @@ suspend fun CommunityClient.setBanner(bytes: ByteArray, type: String): PersonPro
 
 suspend fun CommunityClient.deleteBanner() {
     send<Unit>("DELETE", "profile/banner", null, null)
+}
+
+/** Sets the description under the reader's badges; empty removes it. 400 when it is too long or not allowed. */
+suspend fun CommunityClient.setBio(bio: String) {
+    send<Unit>("PUT", "profile/bio", WireJson.encodeToString(BioBody.serializer(), BioBody(bio)), null)
 }
 
 /** Sets the reader's @username: once, for good. 409 when it is taken (or already set), 400 when it is not allowed. */

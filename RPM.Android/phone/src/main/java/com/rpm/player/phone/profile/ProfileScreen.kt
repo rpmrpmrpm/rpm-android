@@ -191,6 +191,9 @@ fun ProfileScreen(
     val notes = remember { FeedNotes() }
     // A post the server found may offend, waiting on the writer.
     var offending by remember { mutableStateOf(false) }
+    // The person being reported, and the post that made the reader report them, if any.
+    var reportingPerson by remember { mutableStateOf(false) }
+    var reportingFrom by remember { mutableStateOf<Post?>(null) }
 
     LaunchedEffect(page.userId) {
         page.read()
@@ -298,29 +301,48 @@ fun ProfileScreen(
                 onFriend = { step -> scope.launch { page.friend(step) } }, onBlock = { confirmingBlock = true },
                 onUnblock = { scope.launch { page.unblock() } },
                 onReport = {
-                    scope.launch {
-                        val name = page.profile?.displayName.orEmpty()
-                        if (page.reportPerson()) notes.say(R.string.Feed_ReportedUser, name) else notes.say(R.string.Rpm_Profile_Offline)
-                    }
+                    reportingFrom = null
+                    reportingPerson = true
                 })
             OverChrome { PullDownMenu(backdrop, at, items, onDismiss = { menuAt = null }) }
         }
         postMenu?.let { (post, at) ->
-            val item = if (page.isOwn) {
-                PullItem(stringResource(R.string.Rpm_Profile_DeletePost), destructive = true) { deleting = post }
+            val items = if (page.isOwn) {
+                listOf(PullItem(stringResource(R.string.Rpm_Profile_DeletePost), destructive = true) { deleting = post })
             } else {
-                PullItem(stringResource(R.string.Artists_WallReport)) { reporting = post }
+                listOf(
+                    PullItem(stringResource(R.string.Feed_ReportPost)) { reporting = post },
+                    PullItem(stringResource(R.string.Feed_ReportUser)) {
+                        reportingFrom = post
+                        reportingPerson = true
+                    },
+                )
             }
-            OverChrome { PullDownMenu(backdrop, at, listOf(item), onDismiss = { postMenu = null }) }
+            OverChrome { PullDownMenu(backdrop, at, items, onDismiss = { postMenu = null }) }
         }
         reporting?.let { post ->
             OverChrome {
                 ReportSheet(
-                    stringResource(R.string.Album_ReportCommentPrompt),
+                    stringResource(R.string.Report_WhyPost),
                     backdrop,
                     bottomRoom,
-                    onSend = { note -> page.report(post, note)?.let { Said(it) } },
+                    onSend = { reason, note -> page.report(post, reason, note)?.let { Said(it) } },
                     onClose = { reporting = null },
+                )
+            }
+        }
+        if (reportingPerson) {
+            OverChrome {
+                ReportSheet(
+                    stringResource(R.string.Report_WhyPerson, page.profile?.displayName.orEmpty()),
+                    backdrop,
+                    bottomRoom,
+                    onSend = { reason, note -> page.reportPerson(reason, note, reportingFrom)?.let { Said(it) } },
+                    onClose = { reportingPerson = false },
+                    onSent = {
+                        reportingPerson = false
+                        notes.say(R.string.Feed_ReportedUser, page.profile?.displayName.orEmpty())
+                    },
                 )
             }
         }
@@ -548,6 +570,15 @@ private fun Top(page: PersonPage, images: ImageLoader, supporter: Boolean, banne
             profile.badge.takeIf { it.isNotEmpty() }?.let(ProfileBadges::byId)?.let { badge ->
                 Spacer(Modifier.height(6.dp))
                 BadgePill(badge, profile.badgeColour)
+            }
+            // The description, under the badges and above the counts.
+            if (profile.bio.isNotBlank()) {
+                Spacer(Modifier.height(10.dp))
+                PostText(
+                    profile.bio,
+                    style = display(14f).copy(color = Ink.white(0xD9), textAlign = TextAlign.Center),
+                    modifier = Modifier.padding(horizontal = MARGIN + 8.dp),
+                )
             }
             // The counts and the date as one block of two lines, close together.
             Spacer(Modifier.height(6.dp))

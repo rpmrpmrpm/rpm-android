@@ -226,7 +226,10 @@ private fun Steps(
                         BasicText(stringResource(on.body), style = display(14f).copy(color = Ink.white(0xC4), lineHeight = 20.sp))
                         Spacer(Modifier.height(6.dp))
                         when (on) {
-                            SetupStep.NAME -> NameCard(edit, page)
+                            SetupStep.NAME -> {
+                                NameCard(edit, page)
+                                BioCard(edit)
+                            }
                             SetupStep.PICTURES -> {
                                 PhotoCard(edit, page, images, onPick = { pick(Picked.Photo) })
                                 BannerCard(edit, page, images, playingPhoto, onPick = { pick(Picked.Banner) })

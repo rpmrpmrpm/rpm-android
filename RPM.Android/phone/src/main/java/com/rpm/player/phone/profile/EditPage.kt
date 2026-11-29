@@ -101,6 +101,10 @@ internal class PageEdit(page: PersonPage) {
     /** The display name was changed less than two weeks ago, and stays as it is until [nameNextChangeAt]. */
     val nameLocked: Boolean get() = nameNextChangeAt > System.currentTimeMillis()
 
+    /** The description under the badges, as it was and as it is being written. */
+    val bioAtStart = profile?.bio.orEmpty()
+    var bio by mutableStateOf(bioAtStart)
+
     /** The username as it was: set once, it never changes, and the field is not offered. */
     val usernameAtStart = profile?.username.orEmpty()
     var username by mutableStateOf(usernameAtStart)
@@ -143,7 +147,8 @@ internal class PageEdit(page: PersonPage) {
     val nameValid: Boolean get() = name.trim() == nameAtStart || name.trim().length in 2..40
 
     val changed: Boolean
-        get() = name.trim() != nameAtStart || (usernameAtStart.isEmpty() && username.isNotBlank()) || photo != null || dropPhoto || banner != null || dropBanner ||
+        get() = name.trim() != nameAtStart || (usernameAtStart.isEmpty() && username.isNotBlank()) || bio.trim() != bioAtStart ||
+            photo != null || dropPhoto || banner != null || dropBanner ||
             follows != followsAtStart || ground != groundAtStart || badge != badgeAtStart || colour != colourAtStart
 }
 
@@ -187,6 +192,7 @@ internal fun EditPage(page: PersonPage, images: ImageLoader, ownBadges: List<Str
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
                     NameCard(edit, page)
+                    BioCard(edit)
                     PhotoCard(edit, page, images, onPick = { pick(Picked.Photo) })
                     BannerCard(edit, page, images, playingPhoto, onPick = { pick(Picked.Banner) })
                     BackgroundCard(edit, gold = page.profile?.supporter == true)
@@ -371,6 +377,40 @@ internal fun NameCard(edit: PageEdit, page: PersonPage) {
             stringResource(R.string.Profile_NameEvery)
         }
         BasicText(note, style = display(12f).copy(color = Ink.white(0x88)))
+    }
+}
+
+/**
+ * The description under the badges: a few lines about the reader and their music, up to 160 characters on up to four
+ * lines, with how many are used under it.
+ */
+@Composable
+internal fun BioCard(edit: PageEdit) {
+    EditCard(stringResource(R.string.Profile_Bio)) {
+        val well = RoundedCornerShape(12.dp)
+        BasicTextField(
+            edit.bio,
+            onValueChange = { typed ->
+                edit.bio = typed.split('\n').take(PersonProfile.BIO_LINES).joinToString("\n").take(PersonProfile.BIO_MOST)
+            },
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(well)
+                .background(Ink.white(0x14))
+                .border(1.dp, Ink.white(0x22), well)
+                .padding(12.dp),
+            textStyle = display(15f).copy(color = Color.White),
+            cursorBrush = SolidColor(Color.White),
+            minLines = 3,
+            maxLines = PersonProfile.BIO_LINES,
+            decorationBox = { field ->
+                Box {
+                    if (edit.bio.isEmpty()) BasicText(stringResource(R.string.Profile_BioPrompt), style = display(15f).copy(color = Ink.white(0x66)))
+                    field()
+                }
+            },
+        )
+        BasicText(stringResource(R.string.Profile_BioCount, edit.bio.length), style = display(12f).copy(color = Ink.white(0x88)))
     }
 }
 

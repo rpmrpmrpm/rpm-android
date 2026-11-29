@@ -2635,6 +2635,54 @@
     <!-- Bar at the foot of the feed after sending a post from the feed's post box. -->
     <string name="Feed_Posted">已发布！大家现在都能看到了。</string>
 
+    <!-- Title of the sheet that asks for a reason when a post, a reply, a review or a comment is reported. -->
+    <string name="Report_WhyPost">你为什么要举报这条内容？</string>
+
+    <!-- Title of the sheet that asks for a reason when a person is reported. {0} is their display name. -->
+    <string name="Report_WhyPerson">你为什么要举报 %1$s？</string>
+
+    <!-- Under the title of the report sheet. -->
+    <string name="Report_WhyBody">你的举报是保密的。我们会查看，如有违规会处理。</string>
+
+    <!-- A reason on the report sheet. -->
+    <string name="Report_ReasonSpam">垃圾信息或诈骗</string>
+
+    <!-- A reason on the report sheet. -->
+    <string name="Report_ReasonHarassment">骚扰或欺凌</string>
+
+    <!-- A reason on the report sheet. -->
+    <string name="Report_ReasonHate">仇恨言论或符号</string>
+
+    <!-- A reason on the report sheet. -->
+    <string name="Report_ReasonSexual">裸露或色情内容</string>
+
+    <!-- A reason on the report sheet. -->
+    <string name="Report_ReasonViolence">暴力或威胁</string>
+
+    <!-- A reason on the report sheet. -->
+    <string name="Report_ReasonImpersonation">冒充他人</string>
+
+    <!-- A reason on the report sheet. -->
+    <string name="Report_ReasonSelfHarm">自残或自杀</string>
+
+    <!-- A reason on the report sheet. -->
+    <string name="Report_ReasonOther">其他原因</string>
+
+    <!-- Placeholder of the note box on the report sheet. -->
+    <string name="Report_NotePrompt">还有什么需要告诉我们的吗？（可选）</string>
+
+    <!-- The key that sends a report, once a reason is chosen. -->
+    <string name="Report_Send">发送举报</string>
+
+    <!-- Heading of the description card on the edit page and the profile setup: a few lines shown under the badges. -->
+    <string name="Profile_Bio">关于你</string>
+
+    <!-- Placeholder of the description field. -->
+    <string name="Profile_BioPrompt">向大家介绍一下你和你的音乐吧</string>
+
+    <!-- Under the description field: how many characters are used. {0} is a number. -->
+    <string name="Profile_BioCount">%1$s / 160</string>
+
     <!-- Title of the question asked before one of your own posts is deleted, on the feed, your profile page and the post's replies. -->
     <string name="Feed_DeleteTitle">删除这条帖子？</string>
 

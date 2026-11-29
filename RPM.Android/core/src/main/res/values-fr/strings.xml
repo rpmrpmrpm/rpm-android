@@ -2635,6 +2635,54 @@
     <!-- Bar at the foot of the feed after sending a post from the feed's post box. -->
     <string name="Feed_Posted">Publié ! Tout le monde peut le voir.</string>
 
+    <!-- Title of the sheet that asks for a reason when a post, a reply, a review or a comment is reported. -->
+    <string name="Report_WhyPost">Pourquoi signalez-vous ceci ?</string>
+
+    <!-- Title of the sheet that asks for a reason when a person is reported. {0} is their display name. -->
+    <string name="Report_WhyPerson">Pourquoi signalez-vous %1$s ?</string>
+
+    <!-- Under the title of the report sheet. -->
+    <string name="Report_WhyBody">Votre signalement reste privé. Nous y jetterons un œil et agirons s\'il enfreint les règles.</string>
+
+    <!-- A reason on the report sheet. -->
+    <string name="Report_ReasonSpam">Spam ou arnaque</string>
+
+    <!-- A reason on the report sheet. -->
+    <string name="Report_ReasonHarassment">Harcèlement ou intimidation</string>
+
+    <!-- A reason on the report sheet. -->
+    <string name="Report_ReasonHate">Discours ou symboles haineux</string>
+
+    <!-- A reason on the report sheet. -->
+    <string name="Report_ReasonSexual">Nudité ou contenu sexuel</string>
+
+    <!-- A reason on the report sheet. -->
+    <string name="Report_ReasonViolence">Violence ou menaces</string>
+
+    <!-- A reason on the report sheet. -->
+    <string name="Report_ReasonImpersonation">Se fait passer pour quelqu\'un d\'autre</string>
+
+    <!-- A reason on the report sheet. -->
+    <string name="Report_ReasonSelfHarm">Automutilation ou suicide</string>
+
+    <!-- A reason on the report sheet. -->
+    <string name="Report_ReasonOther">Autre chose</string>
+
+    <!-- Placeholder of the note box on the report sheet. -->
+    <string name="Report_NotePrompt">Autre chose à nous dire ? (facultatif)</string>
+
+    <!-- The key that sends a report, once a reason is chosen. -->
+    <string name="Report_Send">Envoyer le signalement</string>
+
+    <!-- Heading of the description card on the edit page and the profile setup: a few lines shown under the badges. -->
+    <string name="Profile_Bio">À propos de vous</string>
+
+    <!-- Placeholder of the description field. -->
+    <string name="Profile_BioPrompt">Parlez un peu de vous et de votre musique</string>
+
+    <!-- Under the description field: how many characters are used. {0} is a number. -->
+    <string name="Profile_BioCount">%1$s sur 160</string>
+
     <!-- Title of the question asked before one of your own posts is deleted, on the feed, your profile page and the post's replies. -->
     <string name="Feed_DeleteTitle">Supprimer ce message ?</string>
 

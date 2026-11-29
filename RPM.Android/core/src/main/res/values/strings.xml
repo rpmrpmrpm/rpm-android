@@ -2635,6 +2635,54 @@
     <!-- Bar at the foot of the feed after sending a post from the feed's post box. -->
     <string name="Feed_Posted">Posted! Everyone can see it now.</string>
 
+    <!-- Title of the sheet that asks for a reason when a post, a reply, a review or a comment is reported. -->
+    <string name="Report_WhyPost">Why are you reporting this?</string>
+
+    <!-- Title of the sheet that asks for a reason when a person is reported. {0} is their display name. -->
+    <string name="Report_WhyPerson">Why are you reporting %1$s?</string>
+
+    <!-- Under the title of the report sheet. -->
+    <string name="Report_WhyBody">Your report stays private. We\'ll take a look and act if it breaks the rules.</string>
+
+    <!-- A reason on the report sheet. -->
+    <string name="Report_ReasonSpam">Spam or a scam</string>
+
+    <!-- A reason on the report sheet. -->
+    <string name="Report_ReasonHarassment">Harassment or bullying</string>
+
+    <!-- A reason on the report sheet. -->
+    <string name="Report_ReasonHate">Hate speech or symbols</string>
+
+    <!-- A reason on the report sheet. -->
+    <string name="Report_ReasonSexual">Nudity or sexual content</string>
+
+    <!-- A reason on the report sheet. -->
+    <string name="Report_ReasonViolence">Violence or threats</string>
+
+    <!-- A reason on the report sheet. -->
+    <string name="Report_ReasonImpersonation">Pretending to be someone else</string>
+
+    <!-- A reason on the report sheet. -->
+    <string name="Report_ReasonSelfHarm">Self-harm or suicide</string>
+
+    <!-- A reason on the report sheet. -->
+    <string name="Report_ReasonOther">Something else</string>
+
+    <!-- Placeholder of the note box on the report sheet. -->
+    <string name="Report_NotePrompt">Anything else we should know? (optional)</string>
+
+    <!-- The key that sends a report, once a reason is chosen. -->
+    <string name="Report_Send">Send report</string>
+
+    <!-- Heading of the description card on the edit page and the profile setup: a few lines shown under the badges. -->
+    <string name="Profile_Bio">About you</string>
+
+    <!-- Placeholder of the description field. -->
+    <string name="Profile_BioPrompt">Tell everyone a little about you and your music</string>
+
+    <!-- Under the description field: how many characters are used. {0} is a number. -->
+    <string name="Profile_BioCount">%1$s of 160</string>
+
     <!-- Title of the question asked before one of your own posts is deleted, on the feed, your profile page and the post's replies. -->
     <string name="Feed_DeleteTitle">Delete this post?</string>
 

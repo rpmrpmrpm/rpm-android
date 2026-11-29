@@ -139,10 +139,10 @@ class FeedBook(
      * front of the reader, so whoever reads it sees what made the reader report them. True when the report was taken; on
      * the sample feed it is never sent, and always taken.
      */
-    suspend fun report(post: Post, aboutPerson: Boolean): Boolean {
+    suspend fun report(post: Post, aboutPerson: Boolean, reason: String, note: String): Boolean {
         if (isSample) return true
         val target = if (aboutPerson) ReportTarget.User(post.ownerId, post.ownerId, post.postId) else ReportTarget.Post(post.ownerId, post.postId)
-        return runCatching { community.report(target, if (aboutPerson) "user" else "post", null) }.isSuccess
+        return runCatching { community.report(target, reason, note.ifEmpty { null }) }.isSuccess
     }
 
     /**

@@ -387,10 +387,10 @@ fun ArtistPage(
                 reporting?.let { line ->
                     OverChrome {
                         ReportSheet(
-                            stringResource(R.string.Album_ReportCommentPrompt),
+                            stringResource(R.string.Report_WhyPost),
                             page,
                             bottomRoom,
-                            onSend = { note -> wall.report(line, note) },
+                            onSend = { reason, note -> wall.report(line, reason, note) },
                             onClose = { reporting = null },
                         )
                     }

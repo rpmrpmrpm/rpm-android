@@ -1,5 +1,9 @@
 package com.rpm.player.phone.library
 
+import com.rpm.player.phone.design.PullItem
+import com.rpm.player.phone.design.PullDownMenu
+import com.rpm.player.core.cloud.Review
+import androidx.compose.ui.geometry.Rect
 import com.rpm.player.core.library.AlbumTitle
 import androidx.compose.ui.text.font.FontWeight
 import com.rpm.player.phone.ui.Halo
@@ -233,6 +237,9 @@ fun AlbumPage(
     var article by remember(subject) { mutableStateOf(dossiers.cached(subject)?.article) }
     LaunchedEffect(subject) { dossiers.read(subject) {}?.let { article = it.article } }
     var writing by remember(album.key) { mutableStateOf(false) }
+    // The review whose corner menu is open, and where its key is; then the review being reported.
+    var reviewMenu by remember(album.key) { mutableStateOf<Pair<Review, Rect>?>(null) }
+    var reportingReview by remember(album.key) { mutableStateOf<Review?>(null) }
     // The Similar albums row, worked out off the main thread: it walks every track on the shelf. It is worked out
     // again for another record or a shelf with records added or gone, and kept with the record it was made for.
     val shelf = collection.albums
@@ -290,6 +297,7 @@ fun AlbumPage(
                         onVote = { review, value -> scope.launch { wall.vote(review, value) } },
                         onMore = { scope.launch { wall.more() } },
                         onAuthor = { onPerson(it.userId) },
+                        onMenu = { review, at -> reviewMenu = review to at },
                     )
                 }
                 item(key = "foot") { Spacer(Modifier.height(40.dp + bottomRoom)) }
@@ -366,6 +374,21 @@ fun AlbumPage(
                 GlassKey(page, { mark(!marked) }, Modifier.semantics { contentDescription = label }) {
                     BasicText(Glyph.heart, style = (if (marked) icon(15f) else iconOutline(15f)).copy(color = Ink.white(0xE6)))
                 }
+            }
+        }
+        reviewMenu?.let { (review, at) ->
+            val item = PullItem(stringResource(R.string.Album_ReportReview)) { reportingReview = review }
+            OverChrome { PullDownMenu(page, at, listOf(item), onDismiss = { reviewMenu = null }) }
+        }
+        reportingReview?.let { review ->
+            if (wall != null) OverChrome {
+                ReportSheet(
+                    stringResource(R.string.Report_WhyPost),
+                    page,
+                    bottomRoom,
+                    onSend = { reason, note -> wall.report(review, reason, note) },
+                    onClose = { reportingReview = null },
+                )
             }
         }
         // The review sheet covers the tab bar and the mini player, as the iPhone's does.

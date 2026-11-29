@@ -133,10 +133,10 @@ class ArtistPosts(private val community: CommunityClient, private val scope: Cor
     }
 
     /** Reports somebody else's line. Null when it was sent, or why it failed. */
-    suspend fun report(line: WallEntry, note: String): Said? {
+    suspend fun report(line: WallEntry, reason: String, note: String): Said? {
         val entry = entry ?: return Said(R.string.Artists_WallOffline)
         return try {
-            community.report(ReportTarget.WallPost(entry.artistId, line.entryId), reason = "wallpost", note = note.ifEmpty { null })
+            community.report(ReportTarget.WallPost(entry.artistId, line.entryId), reason = reason, note = note.ifEmpty { null })
             null
         } catch (e: CancellationException) {
             throw e

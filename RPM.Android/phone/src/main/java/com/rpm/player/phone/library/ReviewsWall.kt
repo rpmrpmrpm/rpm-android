@@ -1,5 +1,11 @@
 package com.rpm.player.phone.library
 
+import com.rpm.player.phone.profile.DeveloperMark
+import com.rpm.player.phone.profile.DEVELOPER
+import com.rpm.player.phone.design.Glyph
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.geometry.Rect
 import android.text.format.DateUtils
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.animateFloatAsState
@@ -133,8 +139,21 @@ fun StarRating(value: Double, size: Float, onPick: ((Double) -> Unit)? = null) {
  *
  * @param me the signed-in account, whose own review takes no votes.
  */
-/** [onAuthor] opens the page of a review's author. */
-fun LazyListScope.reviewsWall(wall: ReviewWall, me: String?, onRate: (Double) -> Unit, onWrite: () -> Unit, onSort: (ReviewSort) -> Unit, onVote: (Review, Int) -> Unit, onMore: () -> Unit, onAuthor: (Review) -> Unit = {}) {
+/**
+ * [onAuthor] opens the page of a review's author. [onMenu] opens the corner menu of somebody else's review, from where
+ * its key is (Report this review); null draws no corner key.
+ */
+fun LazyListScope.reviewsWall(
+    wall: ReviewWall,
+    me: String?,
+    onRate: (Double) -> Unit,
+    onWrite: () -> Unit,
+    onSort: (ReviewSort) -> Unit,
+    onVote: (Review, Int) -> Unit,
+    onMore: () -> Unit,
+    onAuthor: (Review) -> Unit = {},
+    onMenu: ((Review, Rect) -> Unit)? = null,
+) {
     item(key = "reviews:head", contentType = "reviews:head") {
         Column(
             Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(top = 22.dp),
@@ -152,7 +171,7 @@ fun LazyListScope.reviewsWall(wall: ReviewWall, me: String?, onRate: (Double) ->
         }
     }
     items(wall.reviews, key = { "review:" + it.userId }, contentType = { "review" }) { review ->
-        ReviewRow(review, mine = review.userId == me, onVote, onAuthor, Modifier.padding(horizontal = 20.dp).padding(top = 14.dp))
+        ReviewRow(review, mine = review.userId == me, onVote, onAuthor, onMenu, Modifier.padding(horizontal = 20.dp).padding(top = 14.dp))
     }
     item(key = "reviews:foot", contentType = "reviews:foot") {
         Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(top = 14.dp, bottom = 28.dp)) {
@@ -221,7 +240,14 @@ private fun Mine(stars: Double, onRate: (Double) -> Unit, onWrite: () -> Unit) {
  * that is about the record), the name, the stars and when, the votes, and the words.
  */
 @Composable
-private fun ReviewRow(review: Review, mine: Boolean, onVote: (Review, Int) -> Unit, onAuthor: (Review) -> Unit, modifier: Modifier) {
+private fun ReviewRow(
+    review: Review,
+    mine: Boolean,
+    onVote: (Review, Int) -> Unit,
+    onAuthor: (Review) -> Unit,
+    onMenu: ((Review, Rect) -> Unit)?,
+    modifier: Modifier,
+) {
     Column(
         modifier
             .fillMaxWidth()
@@ -236,16 +262,27 @@ private fun ReviewRow(review: Review, mine: Boolean, onVote: (Review, Int) -> Un
             }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 // The name opens the author's page. A deleted account has no page.
-                BasicText(
-                    if (review.authorDeleted) stringResource(R.string.Community_DeletedUser) else review.authorName,
-                    Modifier.clickable(remember { MutableInteractionSource() }, indication = null, enabled = !review.authorDeleted, role = Role.Button) {
-                        onAuthor(review)
-                    },
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    // A supporter's name is in gold, as on their page.
-                    style = system(14f, FontWeight.SemiBold).copy(color = if (review.authorSupporter) Ink.gold else Color.White),
-                )
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    BasicText(
+                        if (review.authorDeleted) stringResource(R.string.Community_DeletedUser) else review.authorName,
+                        Modifier
+                            .weight(1f, fill = false)
+                            .clickable(remember { MutableInteractionSource() }, indication = null, enabled = !review.authorDeleted, role = Role.Button) {
+                                onAuthor(review)
+                            },
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        // A developer's name is in the developers' colour with their mark; a supporter's in gold, as on their page.
+                        style = system(14f, FontWeight.SemiBold).copy(
+                            color = when {
+                                review.authorDeveloper -> DEVELOPER
+                                review.authorSupporter -> Ink.gold
+                                else -> Color.White
+                            },
+                        ),
+                    )
+                    if (review.authorDeveloper) DeveloperMark()
+                }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                     StarRating(review.rating / 2.0, 11f)
                     BasicText(written(review), style = display(11f).copy(color = Ink.white(0x77)))
@@ -261,6 +298,22 @@ private fun ReviewRow(review: Review, mine: Boolean, onVote: (Review, Int) -> Un
                         style = display(13f).copy(color = Ink.white(0xAA), textAlign = TextAlign.Center),
                     )
                     Vote(DOWN, review, -1, stringResource(R.string.Album_VoteDown), onVote)
+                }
+            }
+            // The corner key on somebody else's review: its menu has Report this review. The reader's own review has
+            // none (it is changed with the key under the stars), nor has a deleted account's.
+            if (onMenu != null && !mine && !review.authorDeleted) {
+                var corner by remember { mutableStateOf(Rect.Zero) }
+                val more = stringResource(R.string.Common_MoreOptions)
+                Box(
+                    Modifier
+                        .size(28.dp, 34.dp)
+                        .onGloballyPositioned { corner = it.boundsInRoot() }
+                        .semantics { contentDescription = more }
+                        .clickable(remember { MutableInteractionSource() }, indication = null, role = Role.Button) { onMenu(review, corner) },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    BasicText(Glyph.more, style = icon(13f).copy(color = Ink.white(0xAA)))
                 }
             }
         }

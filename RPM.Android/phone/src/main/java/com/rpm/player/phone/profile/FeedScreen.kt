@@ -62,6 +62,8 @@ import com.rpm.player.phone.design.scrolled
 import com.rpm.player.phone.design.kicker
 import com.rpm.player.phone.design.rememberBackdrop
 import com.rpm.player.phone.library.HeaderKey
+import com.rpm.player.phone.library.Said
+import com.rpm.player.phone.library.ReportSheet
 import com.rpm.player.phone.library.KeyGroup
 import com.rpm.player.phone.ui.VinylGround
 import kotlinx.coroutines.launch
@@ -115,6 +117,8 @@ fun FeedScreen(
     var deleting by remember { mutableStateOf<Post?>(null) }
     // A post the server found may offend, waiting on the writer.
     var offending by remember { mutableStateOf(false) }
+    // A post being reported, and whether it is its writer who is reported.
+    var reporting by remember { mutableStateOf<Pair<Post, Boolean>?>(null) }
 
     /** Sends the post box's draft and says how it went in the bar; a post that may offend is asked about first. */
     suspend fun sendPost(own: PersonPage, ask: Boolean) {
@@ -241,14 +245,8 @@ fun FeedScreen(
         val items = if (post.ownerId == me) {
             listOf(PullItem(stringResource(R.string.Rpm_Profile_DeletePost), destructive = true) { deleting = post })
         } else listOf(
-            PullItem(stringResource(R.string.Feed_ReportPost)) {
-                scope.launch { notes.say(if (feed.report(post, aboutPerson = false)) R.string.Feed_ReportedPost else R.string.Rpm_Profile_Offline) }
-            },
-            PullItem(stringResource(R.string.Feed_ReportUser)) {
-                scope.launch {
-                    if (feed.report(post, aboutPerson = true)) notes.say(R.string.Feed_ReportedUser, name) else notes.say(R.string.Rpm_Profile_Offline)
-                }
-            },
+            PullItem(stringResource(R.string.Feed_ReportPost)) { reporting = post to false },
+            PullItem(stringResource(R.string.Feed_ReportUser)) { reporting = post to true },
             PullItem(stringResource(R.string.Feed_ShowLess)) {
                 onShowLess(post.ownerId, true)
                 notes.say(R.string.Feed_ShownLess, name, undo = { onShowLess(post.ownerId, false) })
@@ -284,6 +282,22 @@ fun FeedScreen(
             },
             onEdit = { offending = false },
         )
+    }
+    reporting?.let { (post, aboutPerson) ->
+        val name = post.authorName
+        OverChrome {
+            ReportSheet(
+                if (aboutPerson) stringResource(R.string.Report_WhyPerson, name) else stringResource(R.string.Report_WhyPost),
+                page,
+                bottomRoom,
+                onSend = { reason, note -> if (feed.report(post, aboutPerson, reason, note)) null else Said(R.string.Rpm_Profile_Offline) },
+                onClose = { reporting = null },
+                onSent = {
+                    reporting = null
+                    if (aboutPerson) notes.say(R.string.Feed_ReportedUser, name) else notes.say(R.string.Feed_ReportedPost)
+                },
+            )
+        }
     }
     OverChrome { FeedNoteBar(notes, bottomRoom) }
 
