@@ -18,6 +18,10 @@ import com.rpm.player.core.cloud.FeedItem
 import com.rpm.player.core.cloud.Friendship
 import com.rpm.player.core.cloud.Notice
 import com.rpm.player.core.cloud.PersonProfile
+import com.rpm.player.core.cloud.usernameAvailable
+import com.rpm.player.core.cloud.setUsername
+import com.rpm.player.core.cloud.NameAvailability
+import com.rpm.player.core.cloud.MAY_OFFEND
 import com.rpm.player.core.cloud.Post
 import com.rpm.player.core.cloud.Reply
 import com.rpm.player.core.cloud.ReplyTree
@@ -57,6 +61,12 @@ import kotlinx.coroutines.launch
 
 /** What a key on someone else's page does to the friendship. */
 enum class FriendStep { Add, Cancel, Accept, Decline, Remove }
+
+/**
+ * How a post went: posted; held back because it may offend, for the writer to decide ([PersonPage.post] with `ask`);
+ * failed ([PersonPage.editTrouble] says why); or nothing to send.
+ */
+enum class PostResult { Posted, MayOffend, Failed, Nothing }
 
 /**
  * One person's page: their profile, their feed, and the thread that is open on it. It is the iPhone's `PersonPage`.
@@ -199,28 +209,46 @@ class PersonPage(
 
     // ── the owner's posts ──
 
-    suspend fun post(song: Song?) {
+    /**
+     * Posts the draft. With [ask], a post the server finds may offend is not posted: [PostResult.MayOffend], and the
+     * page asks the writer, who can post it anyway (`ask = false`) or change it.
+     */
+    suspend fun post(song: Song?, ask: Boolean = true): PostResult {
         val body = draft.trim()
-        if (!isOwn || body.isEmpty() || sending) return
+        if (!isOwn || body.isEmpty() || sending) return PostResult.Nothing
         sending = true
         try {
-            community.post(body, if (withSong) song else null)
+            community.post(body, if (withSong) song else null, check = ask)
             // Only the text that was sent is removed. Anything typed while it was on its way stays.
             if (draft.trim() == body) draft = ""
             withSong = false
+        } catch (stop: CancellationException) {
+            throw stop
+        } catch (refused: ApiException.Status) {
+            if (refused.code == MAY_OFFEND) return PostResult.MayOffend
+            editTrouble = R.string.Rpm_Profile_Offline
+            return PostResult.Failed
         } catch (_: Exception) {
             editTrouble = R.string.Rpm_Profile_Offline
-            return
+            return PostResult.Failed
         } finally {
             sending = false
         }
         read()
+        return PostResult.Posted
     }
 
-    suspend fun delete(post: Post) {
-        runCatching { community.deletePost(post.postId) }.onFailure { editTrouble = R.string.Rpm_Profile_Offline; return }
+    /** Whether the reader could take [username] now; null when it could not be asked. */
+    suspend fun checkUsername(username: String): NameAvailability? = community.usernameAvailable(username)
+
+    /** Deletes one of the owner's posts. True when it is gone; on the sample page it goes from here only. */
+    suspend fun delete(post: Post): Boolean {
+        if (!isSample) {
+            runCatching { community.deletePost(post.postId) }.onFailure { editTrouble = R.string.Rpm_Profile_Offline; return false }
+        }
         feed = feed.filterNot { it.key == FeedItem.OfPost(post).key }
         if (openPost?.postId == post.postId) closeThread()
+        return true
     }
 
     suspend fun vote(post: Post, value: Int) {
@@ -240,6 +268,10 @@ class PersonPage(
             .fold({ null }, { R.string.Rpm_Profile_Offline })
 
     // ── the person ──
+
+    /** Reports this person (not one thing they wrote). True when the report was taken. */
+    suspend fun reportPerson(): Boolean =
+        !isOwn && runCatching { community.report(ReportTarget.User(userId), "user", null) }.isSuccess
 
     suspend fun friend(step: FriendStep) {
         runCatching {
@@ -293,8 +325,33 @@ class PersonPage(
         if (saving) return false
         saving = true
         try {
+            // The username first: it is the one that can be taken from under the reader, and it never changes after.
+            val username = PersonProfile.normalUsername(edit.username)
+            if (shown.username.isEmpty() && username.isNotEmpty()) {
+                try {
+                    community.setUsername(username)
+                } catch (refused: ApiException.Status) {
+                    editTrouble = when (refused.code) {
+                        409 -> R.string.Profile_NameTaken
+                        400 -> R.string.Profile_NameNotAllowed
+                        else -> R.string.Rpm_Profile_Offline
+                    }
+                    return false
+                }
+            }
             val name = edit.name.trim()
-            if (name != edit.nameAtStart) community.setDisplayName(name)
+            if (name != edit.nameAtStart) {
+                try {
+                    community.setDisplayName(name)
+                } catch (refused: ApiException.Status) {
+                    editTrouble = when (refused.code) {
+                        409 -> R.string.Profile_NameTooSoon
+                        400 -> R.string.Profile_NameNotAllowed
+                        else -> R.string.Rpm_Profile_Offline
+                    }
+                    return false
+                }
+            }
             val photo = edit.photo
             if (photo != null) community.setAvatar(photo, "image/jpeg") else if (edit.dropPhoto) community.deleteAvatar()
             val banner = edit.banner

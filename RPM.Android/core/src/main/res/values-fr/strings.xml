@@ -2515,6 +2515,192 @@
     <!-- Phone Feed tab: accessibility label of the key at the top right that opens the reader's own profile page. -->
     <string name="Rpm_Feed_MyProfile">Mon profil</string>
 
+    <!-- Feed tab, first page of the introduction shown the first time the feed opens. -->
+    <string name="FeedIntro_WelcomeTitle">Bienvenue dans le groove !</string>
+
+    <!-- Feed introduction, first page: what the groove (the social side of rpm) is. -->
+    <string name="FeedIntro_WelcomeBody">Le groove, c\'est là où se retrouvent les collectionneurs de rpm. Découvrez ce que tout le monde écoute, partagez vos trouvailles et parlez disques avec des gens qui aiment la musique autant que vous. Venez faire un tour !</string>
+
+    <!-- Key on the first page of the feed introduction that goes on to the next page. -->
+    <string name="FeedIntro_Discover">Faites-moi visiter</string>
+
+    <!-- Feed introduction, page about the feed itself. -->
+    <string name="FeedIntro_FeedTitle">Les trouvailles de tous, au même endroit</string>
+
+    <!-- Feed introduction, page about the feed itself. -->
+    <string name="FeedIntro_FeedBody">Le fil rassemble les messages et les avis d\'albums de tous les collectionneurs, du plus récent au plus ancien. Mettez un pouce levé à ceux que vous aimez, et touchez un message pour rejoindre la conversation.</string>
+
+    <!-- Feed introduction, page about album reviews. -->
+    <string name="FeedIntro_ReviewsTitle">Des avis pour chaque disque</string>
+
+    <!-- Feed introduction, page about album reviews. -->
+    <string name="FeedIntro_ReviewsBody">Donnez des étoiles à un disque et dites à tout le monde ce qui le rend unique. Votre avis apparaît sur la page du disque et dans le fil, et les autres peuvent vous dire qu\'il les a aidés.</string>
+
+    <!-- Feed introduction, page about the profile page. -->
+    <string name="FeedIntro_ProfileTitle">Une page rien qu\'à vous</string>
+
+    <!-- Feed introduction, page about the profile page. -->
+    <string name="FeedIntro_ProfileBody">Votre profil met en avant votre bannière, vos badges, la taille de votre collection et ce que vous écoutez en ce moment. Ajoutez des amis et ne manquez aucune réponse grâce aux notifications.</string>
+
+    <!-- Feed introduction, last page: the invitation to set up a profile. -->
+    <string name="FeedIntro_SetupTitle">Prêt à participer ?</string>
+
+    <!-- Feed introduction, last page: the invitation to set up a profile. -->
+    <string name="FeedIntro_SetupBody">Configurez votre profil en quelques étapes : choisissez un nom, une photo et une bannière, affichez un badge, choisissez votre fond et écrivez votre tout premier message. Rien ne presse, vous pourrez toujours le faire plus tard !</string>
+
+    <!-- Key on the last page of the feed introduction that opens the profile setup. -->
+    <string name="FeedIntro_SetupGo">Configurer mon profil</string>
+
+    <!-- Key under 'Set up my profile' on the last page of the feed introduction: goes to the feed. -->
+    <string name="FeedIntro_Later">Plus tard</string>
+
+    <!-- Key at the top of the feed introduction that goes straight to its last page. -->
+    <string name="FeedIntro_Skip">Passer</string>
+
+    <!-- Profile setup, step 1: the username and the display name. -->
+    <string name="ProfileSetup_NameTitle">Qui êtes-vous dans le groove ?</string>
+
+    <!-- Profile setup, step 1: the username and the display name. -->
+    <string name="ProfileSetup_NameBody">Votre @nom d\'utilisateur permet de vous trouver et de vous identifier, et il est à vous pour de bon : choisissez-le bien ! Votre nom affiché apparaît sur vos messages, et vous pouvez le changer toutes les deux semaines.</string>
+
+    <!-- Profile setup, step 2: profile photo and banner. -->
+    <string name="ProfileSetup_PicturesTitle">Montrez-vous</string>
+
+    <!-- Profile setup, step 2: profile photo and banner. -->
+    <string name="ProfileSetup_PicturesBody">Choisissez une photo de profil et une bannière pour le haut de votre page. Votre bannière peut même suivre l\'artiste que vous écoutez !</string>
+
+    <!-- Profile setup, step 3: the badge under the name. -->
+    <string name="ProfileSetup_BadgeTitle">Portez un badge</string>
+
+    <!-- Profile setup, step 3: the badge under the name. -->
+    <string name="ProfileSetup_BadgeBody">Votre collection débloque des badges à mesure qu\'elle grandit. Choisissez celui qui s\'affiche sous votre nom, et donnez-lui une couleur que vous aimez.</string>
+
+    <!-- Profile setup, step 4: what the profile page is drawn on. -->
+    <string name="ProfileSetup_BackgroundTitle">Plantez le décor</string>
+
+    <!-- Profile setup, step 4: what the profile page is drawn on. -->
+    <string name="ProfileSetup_BackgroundBody">Choisissez le fond de votre page : l\'un des fonds de rpm ou une couleur à vous. Vous le verrez tout de suite derrière cette étape.</string>
+
+    <!-- Profile setup, last step: the first post. -->
+    <string name="ProfileSetup_PostTitle">Dites bonjour !</string>
+
+    <!-- Profile setup, last step: the first post. -->
+    <string name="ProfileSetup_PostBody">Le premier message est toujours le plus dur. Vous ne savez pas quoi écrire ? Touchez l\'une des idées ci-dessous pour vous lancer.</string>
+
+    <!-- An idea on the first-post step: tapping it puts these words in the post box, for the person to finish. Ends with a space. -->
+    <string name="ProfileSetup_IdeaHello">"Salut tout le monde ! Je viens de rejoindre le groove. "</string>
+
+    <!-- An idea on the first-post step: tapping it puts these words in the post box, for the person to finish. Ends with a space. -->
+    <string name="ProfileSetup_IdeaSpinning">"Sur ma platine aujourd\'hui : "</string>
+
+    <!-- An idea on the first-post step: tapping it puts these words in the post box, for the person to finish. Ends with a space. -->
+    <string name="ProfileSetup_IdeaAlways">"L\'album auquel je reviens toujours, c\'est "</string>
+
+    <!-- Key on the last step of the profile setup: sends the first post and ends the setup. -->
+    <string name="ProfileSetup_PostAndFinish">Publier et terminer</string>
+
+    <!-- Key on the last step of the profile setup while the post box is empty: ends the setup without posting. -->
+    <string name="ProfileSetup_Finish">Terminer</string>
+
+    <!-- The bar at the foot of the feed after the profile setup ends. -->
+    <string name="ProfileSetup_Done">Tout est prêt ! Bienvenue dans le groove.</string>
+
+    <!-- Item in the ... menu of a post on the feed. -->
+    <string name="Feed_ReportUser">Signaler l\'utilisateur</string>
+
+    <!-- Item in the ... menu of a post on the feed. -->
+    <string name="Feed_ReportPost">Signaler le message</string>
+
+    <!-- Item in the ... menu of a post on the feed: fewer of this person's posts and reviews on the feed, on this phone. -->
+    <string name="Feed_ShowLess">Moins de messages de cet utilisateur</string>
+
+    <!-- Item in the ... menu of a post on the feed. -->
+    <string name="Feed_Block">Bloquer l\'utilisateur</string>
+
+    <!-- Bar at the foot of the feed after reporting a person. {0} is their name. -->
+    <string name="Feed_ReportedUser">Merci ! Nous allons jeter un œil à %1$s.</string>
+
+    <!-- Bar at the foot of the feed after reporting a post. -->
+    <string name="Feed_ReportedPost">Merci de nous avoir prévenus ! Nous allons jeter un œil à ce message.</string>
+
+    <!-- Bar at the foot of the feed after 'Show less from this user'. {0} is their name. -->
+    <string name="Feed_ShownLess">Vous verrez moins de messages de %1$s désormais.</string>
+
+    <!-- Bar at the foot of the feed after blocking a person. {0} is their name. -->
+    <string name="Feed_Blocked">%1$s est bloqué. Vous ne verrez plus ses messages.</string>
+
+    <!-- Key on the bar at the foot of the feed that takes back a block or a 'show less'. -->
+    <string name="Feed_Undo">Annuler</string>
+
+    <!-- Bar at the foot of the feed after sending a post from the feed's post box. -->
+    <string name="Feed_Posted">Publié ! Tout le monde peut le voir.</string>
+
+    <!-- Title of the question asked before one of your own posts is deleted, on the feed, your profile page and the post's replies. -->
+    <string name="Feed_DeleteTitle">Supprimer ce message ?</string>
+
+    <!-- Under 'Delete this post?'. -->
+    <string name="Feed_DeleteBody">Il disparaîtra pour tout le monde, avec ses réponses. Impossible de revenir en arrière.</string>
+
+    <!-- The key that deletes the post, on the 'Delete this post?' question. -->
+    <string name="Feed_Delete">Supprimer</string>
+
+    <!-- Bar at the foot of the feed or your profile page after deleting one of your own posts. -->
+    <string name="Feed_Deleted">Votre message est supprimé.</string>
+
+    <!-- Heading of the username field, on the profile setup and the edit page. -->
+    <string name="Profile_Username">Nom d\'utilisateur</string>
+
+    <!-- Heading of the display name field, on the profile setup and the edit page. -->
+    <string name="Profile_DisplayName">Nom affiché</string>
+
+    <!-- Under the username field while it is still being chosen. -->
+    <string name="Profile_UsernameForGood">Choisissez bien : votre nom d\'utilisateur ne pourra plus être modifié.</string>
+
+    <!-- Under the username once it is set: it cannot be changed. -->
+    <string name="Profile_UsernameLocked">Votre nom d\'utilisateur est à vous pour de bon.</string>
+
+    <!-- Under the username field when what is typed is not a username. -->
+    <string name="Profile_UsernameRules">3 à 15 lettres, chiffres, _ ou .</string>
+
+    <!-- Under the username field while the server is asked whether it is free. -->
+    <string name="Profile_UsernameChecking">Vérification…</string>
+
+    <!-- Under the username field when it is free. {0} is the username. -->
+    <string name="Profile_UsernameFree">\@%1$s est à vous !</string>
+
+    <!-- Under the username field when somebody else has it. {0} is the username. -->
+    <string name="Profile_UsernameTaken">Quelqu\'un a déjà @%1$s. Essayez-en un autre !</string>
+
+    <!-- Under a username or display name field when it carries a word rpm does not allow. -->
+    <string name="Profile_NameNotAllowed">Ce nom n\'est pas autorisé. Choisissez-en un autre.</string>
+
+    <!-- Under the display name field while it can be changed. -->
+    <string name="Profile_NameEvery">Vous pouvez changer votre nom affiché une fois toutes les deux semaines.</string>
+
+    <!-- Under the display name field while it cannot be changed yet. {0} is a date. -->
+    <string name="Profile_NameNextChange">Vous pourrez changer votre nom affiché à nouveau le %1$s.</string>
+
+    <!-- Shown when saving a new display name is refused because the last change was less than two weeks ago. -->
+    <string name="Profile_NameTooSoon">Votre nom affiché a été changé il y a moins de deux semaines.</string>
+
+    <!-- Pill on a developer's profile page, beside their badge; also the accessibility label of the mark beside their name. -->
+    <string name="Profile_Developer">développeur rpm</string>
+
+    <!-- A notification: somebody named the reader with @ in a post or a reply. {0} is their name. -->
+    <string name="Rpm_Notify_Mention">%1$s vous a mentionné</string>
+
+    <!-- Title of the question before a post that may offend goes out. -->
+    <string name="Feed_MayOffendTitle">Ceci pourrait être perçu comme offensant</string>
+
+    <!-- Under 'This might come across as offensive'. -->
+    <string name="Feed_MayOffendBody">Certains mots de votre message pourraient blesser. Voulez-vous le publier quand même ?</string>
+
+    <!-- Key on the 'might come across as offensive' question that posts as it is. -->
+    <string name="Feed_PostAnyway">Publier quand même</string>
+
+    <!-- Key on the 'might come across as offensive' question that goes back to the post box. -->
+    <string name="Feed_EditPost">Modifier mon message</string>
+
     <!-- Desktop Feed pane: the large heading over a person's page and over the edit page, in place of Feed. -->
     <string name="Rpm_Profile_Heading">Profil</string>
 
@@ -2983,7 +3169,6 @@
 
     <!-- Settings, Profile page: line under the account, saying the display name and picture are public. -->
     <string name="Profile_WallDetail">Votre nom affiché et votre image sont publics.</string>
-    <string name="Profile_DisplayName">Nom affiché</string>
     <string name="Profile_NameTaken">Ce nom est déjà pris.</string>
 
     <!-- Settings, profile: the display name typed is too short or too long. -->

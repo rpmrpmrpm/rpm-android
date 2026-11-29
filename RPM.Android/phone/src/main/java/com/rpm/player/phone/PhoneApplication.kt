@@ -660,10 +660,33 @@ class PhoneSettings(context: Context) {
         prefs.edit().putString(KEY_COACH, coachSeen.joinToString("\n")).apply()
     }
 
-    /** Puts every first-run hint back, from the settings page. */
+    /** Puts every first-run hint back, from the settings page, with the Feed tab's introduction. */
     fun resetCoach() {
         coachSeen = emptySet()
-        prefs.edit().remove(KEY_COACH).apply()
+        feedIntroDone = false
+        prefs.edit().remove(KEY_COACH).remove(KEY_FEED_INTRO).apply()
+    }
+
+    /**
+     * Whether the Feed tab's introduction has been tapped through or skipped (`feed.intro.done`). It is kept apart from
+     * the hints: a phone that had rpm before the introduction existed is marked as having seen every hint, and should
+     * still meet the introduction once.
+     */
+    var feedIntroDone by mutableStateOf(prefs.getBoolean(KEY_FEED_INTRO, false))
+        private set
+
+    fun finishFeedIntro() {
+        feedIntroDone = true
+        prefs.edit().putBoolean(KEY_FEED_INTRO, true).apply()
+    }
+
+    /** The people the reader sees less of on the Feed tab (`feed.less`), by user id. Kept on this phone only. */
+    var lessFrom by mutableStateOf(readRefs(KEY_LESS_FROM).toSet())
+        private set
+
+    fun showLessFrom(userId: String, less: Boolean) {
+        lessFrom = if (less) lessFrom + userId else lessFrom - userId
+        prefs.edit().putString(KEY_LESS_FROM, lessFrom.joinToString("\n")).apply()
     }
 
     /** Whether the welcome has been shown on this phone (`welcome.done`). The very first launch shows it once. */
@@ -730,6 +753,8 @@ class PhoneSettings(context: Context) {
         const val PINNED_STATIONS = 16
         const val KEY_COACH = "coach.seen"
         const val KEY_WELCOMED = "welcome.done"
+        const val KEY_FEED_INTRO = "feed.intro.done"
+        const val KEY_LESS_FROM = "feed.less"
         /** In [coachSeen], every hint at once. */
         const val ALL_SEEN = "*"
         const val KEY_MODE = "levelling.mode"

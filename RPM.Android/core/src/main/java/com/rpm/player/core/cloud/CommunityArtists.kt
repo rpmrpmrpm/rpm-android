@@ -86,4 +86,7 @@ sealed interface ReportTarget {
 
     /** A reply under a post on a person's page. */
     data class Reply(val ownerId: String, val postId: String, val replyId: String) : ReportTarget
+
+    /** A person. [postId] on [ownerId]'s page is the post that made the reader report them, when there is one. */
+    data class User(val userId: String, val ownerId: String? = null, val postId: String? = null) : ReportTarget
 }

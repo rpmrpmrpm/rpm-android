@@ -13,8 +13,12 @@ import com.rpm.player.core.cloud.FeedItem
 import com.rpm.player.core.cloud.FeedReview
 import com.rpm.player.core.cloud.Post
 import com.rpm.player.core.cloud.ProfileSample
+import com.rpm.player.core.cloud.ReportTarget
 import com.rpm.player.core.cloud.avatarAddress
+import com.rpm.player.core.cloud.block
+import com.rpm.player.core.cloud.deletePost
 import com.rpm.player.core.cloud.everyone
+import com.rpm.player.core.cloud.unblock
 import com.rpm.player.core.cloud.vote
 
 /**
@@ -127,7 +131,74 @@ class FeedBook(
         }
         items = items.map { if (it is FeedItem.OfPost && it.post.postId == changed.postId) FeedItem.OfPost(changed) else it }
     }
+
+    // ── the post's menu ──
+
+    /**
+     * Reports a post, or the person who wrote it ([aboutPerson]). A report on the person carries the post that was in
+     * front of the reader, so whoever reads it sees what made the reader report them. True when the report was taken; on
+     * the sample feed it is never sent, and always taken.
+     */
+    suspend fun report(post: Post, aboutPerson: Boolean): Boolean {
+        if (isSample) return true
+        val target = if (aboutPerson) ReportTarget.User(post.ownerId, post.ownerId, post.postId) else ReportTarget.Post(post.ownerId, post.postId)
+        return runCatching { community.report(target, if (aboutPerson) "user" else "post", null) }.isSuccess
+    }
+
+    /**
+     * Blocks a person: their posts and reviews leave the feed at once. True when the server took it; on the sample feed it
+     * is kept here only.
+     */
+    suspend fun block(userId: String): Boolean {
+        if (!isSample && runCatching { community.block(userId) }.isFailure) return false
+        items = items.filterNot { it.authorId == userId }
+        return true
+    }
+
+    /**
+     * Deletes one of the reader's own posts: it leaves the feed at once. True when the server took it; on the sample feed
+     * it goes from here only.
+     */
+    suspend fun delete(post: Post): Boolean {
+        if (!isSample && runCatching { community.deletePost(post.postId) }.isFailure) return false
+        items = items.filterNot { it is FeedItem.OfPost && it.post.postId == post.postId }
+        return true
+    }
+
+    /** Takes a block back, from the bar's Undo, and reads the feed again so the person's posts return. */
+    suspend fun unblock(userId: String): Boolean {
+        if (!isSample && runCatching { community.unblock(userId) }.isFailure) return false
+        read()
+        return true
+    }
 }
+
+/** Who wrote an entry of the feed: the post's owner, or the review's author. */
+internal val FeedItem.authorId: String
+    get() = when (this) {
+        is FeedItem.OfPost -> post.ownerId
+        is FeedItem.OfReview -> review.userId
+    }
+
+/**
+ * The feed with less of the people in [less] ("Show less from this user"): of each such person's entries only one in
+ * [LESS_EVERY] stays, counted from their newest. The others are left out on this phone; nothing is sent to the server.
+ */
+internal fun thinned(items: List<FeedItem>, less: Set<String>): List<FeedItem> {
+    if (less.isEmpty()) return items
+    val seen = HashMap<String, Int>()
+    return items.filter { item ->
+        val author = item.authorId
+        if (author !in less) return@filter true
+        val count = seen.getOrDefault(author, 0)
+        seen[author] = count + 1
+        count % LESS_EVERY == 0
+    }
+}
+
+/** One in this many of a person's entries stays on the feed once the reader sees less of them. */
+internal const val LESS_EVERY = 4
+
 
 /**
  * The photos the sample people borrow, by user id: an artist's photo each ([ProfileSample.faces]), found once the

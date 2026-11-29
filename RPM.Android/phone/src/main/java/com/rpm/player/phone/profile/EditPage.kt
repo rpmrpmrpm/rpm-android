@@ -57,6 +57,9 @@ import coil3.ImageLoader
 import coil3.compose.AsyncImage
 import com.rpm.player.core.R
 import com.rpm.player.core.cloud.PageGround
+import androidx.compose.runtime.LaunchedEffect
+import kotlinx.coroutines.delay
+import com.rpm.player.core.cloud.PersonProfile
 import com.rpm.player.core.cloud.ProfileBadges
 import com.rpm.player.phone.design.Alert
 import com.rpm.player.phone.design.DialogKey
@@ -92,6 +95,30 @@ internal class PageEdit(page: PersonPage) {
     val nameAtStart = profile?.displayName.orEmpty()
     var name by mutableStateOf(nameAtStart)
 
+    /** When the display name may be changed again, in ms; 0 when it may be changed now. */
+    val nameNextChangeAt = profile?.nameNextChangeAt ?: 0
+
+    /** The display name was changed less than two weeks ago, and stays as it is until [nameNextChangeAt]. */
+    val nameLocked: Boolean get() = nameNextChangeAt > System.currentTimeMillis()
+
+    /** The username as it was: set once, it never changes, and the field is not offered. */
+    val usernameAtStart = profile?.username.orEmpty()
+    var username by mutableStateOf(usernameAtStart)
+
+    /** What the server said of [username] while it was typed. */
+    var usernameCheck by mutableStateOf(UsernameCheck.Unchecked)
+
+    /** A username typed that can be taken (or could not be checked, and the save will tell). */
+    val usernameReady: Boolean
+        get() = PersonProfile.isUsername(PersonProfile.normalUsername(username)) &&
+            usernameCheck in setOf(UsernameCheck.Free, UsernameCheck.Unknown)
+
+    /** The reader has a username, or one ready to take: the setup's first step waits for it. */
+    val usernameChosen: Boolean get() = usernameAtStart.isNotEmpty() || usernameReady
+
+    /** Nothing typed in the username field, or something ready: the edit page can be saved. */
+    val usernameOk: Boolean get() = usernameAtStart.isNotEmpty() || username.isBlank() || usernameReady
+
     /** A new photo, ready to send; null to keep the one there is. */
     var photo by mutableStateOf<ByteArray?>(null)
     var dropPhoto by mutableStateOf(false)
@@ -112,11 +139,11 @@ internal class PageEdit(page: PersonPage) {
     val colourAtStart = profile?.badgeColour.orEmpty()
     var colour by mutableStateOf(colourAtStart)
 
-    /** The server takes a name of 2 to 40 characters. */
-    val nameValid: Boolean get() = name.trim().length in 2..40
+    /** The server takes a display name of 2 to 40 characters; the name there already always stands. */
+    val nameValid: Boolean get() = name.trim() == nameAtStart || name.trim().length in 2..40
 
     val changed: Boolean
-        get() = name.trim() != nameAtStart || photo != null || dropPhoto || banner != null || dropBanner ||
+        get() = name.trim() != nameAtStart || (usernameAtStart.isEmpty() && username.isNotBlank()) || photo != null || dropPhoto || banner != null || dropBanner ||
             follows != followsAtStart || ground != groundAtStart || badge != badgeAtStart || colour != colourAtStart
 }
 
@@ -133,37 +160,12 @@ internal class PageEdit(page: PersonPage) {
 @Composable
 internal fun EditPage(page: PersonPage, images: ImageLoader, ownBadges: List<String>, playingPhoto: String?, onClose: () -> Unit) {
     val scope = rememberCoroutineScope()
-    val context = LocalContext.current
     val backdrop = rememberBackdrop()
     val edit = remember(page.userId) { PageEdit(page) }
     var asking by remember { mutableStateOf(false) }
-    var pickingFor by remember { mutableStateOf(Picked.Photo) }
     var pictureFailed by remember { mutableStateOf(false) }
 
-    val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
-        if (uri == null) return@rememberLauncherForActivityResult
-        val target = pickingFor
-        scope.launch {
-            val ready = withContext(Dispatchers.Default) { PicturePrep.prepare(context, uri, target) }
-            pictureFailed = ready == null
-            if (ready == null) return@launch
-            when (target) {
-                Picked.Photo -> {
-                    edit.photo = ready
-                    edit.dropPhoto = false
-                }
-                Picked.Banner -> {
-                    edit.banner = ready
-                    edit.dropBanner = false
-                    edit.follows = false
-                }
-            }
-        }
-    }
-    fun pick(target: Picked) {
-        pickingFor = target
-        picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
-    }
+    val pick = rememberPicturePicker(edit) { failed -> pictureFailed = failed }
     fun save() {
         scope.launch { if (page.save(edit, ownBadges)) onClose() }
     }
@@ -184,7 +186,7 @@ internal fun EditPage(page: PersonPage, images: ImageLoader, ownBadges: List<Str
                     Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = MARGIN),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    NameCard(edit)
+                    NameCard(edit, page)
                     PhotoCard(edit, page, images, onPick = { pick(Picked.Photo) })
                     BannerCard(edit, page, images, playingPhoto, onPick = { pick(Picked.Banner) })
                     BackgroundCard(edit, gold = page.profile?.supporter == true)
@@ -195,7 +197,7 @@ internal fun EditPage(page: PersonPage, images: ImageLoader, ownBadges: List<Str
                     GlassButton(
                         onClick = ::save,
                         weight = Weight.Primary,
-                        enabled = edit.changed && edit.nameValid && !page.saving,
+                        enabled = edit.changed && edit.nameValid && edit.usernameOk && !page.saving,
                         height = 48.dp,
                         radius = 14.dp,
                         size = 16f,
@@ -227,9 +229,44 @@ internal fun EditPage(page: PersonPage, images: ImageLoader, ownBadges: List<Str
     }
 }
 
+/**
+ * The system's photo picker for the profile photo or the banner. The photo picked is made ready to send ([PicturePrep])
+ * and put on [edit]; [onResult] says whether that failed. Returns what opens the picker for one or the other.
+ */
+@Composable
+internal fun rememberPicturePicker(edit: PageEdit, onResult: (failed: Boolean) -> Unit): (Picked) -> Unit {
+    val scope = rememberCoroutineScope()
+    val context = LocalContext.current
+    var pickingFor by remember { mutableStateOf(Picked.Photo) }
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        val target = pickingFor
+        scope.launch {
+            val ready = withContext(Dispatchers.Default) { PicturePrep.prepare(context, uri, target) }
+            onResult(ready == null)
+            if (ready == null) return@launch
+            when (target) {
+                Picked.Photo -> {
+                    edit.photo = ready
+                    edit.dropPhoto = false
+                }
+                Picked.Banner -> {
+                    edit.banner = ready
+                    edit.dropBanner = false
+                    edit.follows = false
+                }
+            }
+        }
+    }
+    return { target ->
+        pickingFor = target
+        picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+    }
+}
+
 /** One part of the page to change, as the settings draw theirs: a rounded card with its name at the top. */
 @Composable
-private fun EditCard(title: String, content: @Composable ColumnScope.() -> Unit) {
+internal fun EditCard(title: String, content: @Composable ColumnScope.() -> Unit) {
     Column(
         Modifier
             .fillMaxWidth()
@@ -243,28 +280,102 @@ private fun EditCard(title: String, content: @Composable ColumnScope.() -> Unit)
     }
 }
 
+/** What the server said of a username being typed. */
+internal enum class UsernameCheck { Unchecked, Invalid, Checking, Free, Taken, Offensive, Unknown }
+
+/**
+ * The username and the display name, each on its own card. The username is chosen once: until then it is a field with
+ * "@" in front, checked with the server as it is typed; after that it is shown with a lock. The display name can be
+ * changed once every two weeks; while it cannot, its field is shown and says when it can.
+ */
 @Composable
-private fun NameCard(edit: PageEdit) {
-    EditCard(stringResource(R.string.Rpm_Profile_Name)) {
-        val well = RoundedCornerShape(12.dp)
+internal fun NameCard(edit: PageEdit, page: PersonPage) {
+    val well = RoundedCornerShape(12.dp)
+    EditCard(stringResource(R.string.Profile_Username)) {
+        if (edit.usernameAtStart.isNotEmpty()) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                BasicText(Glyph.lock, style = icon(13f).copy(color = Ink.white(0x99)))
+                BasicText("@" + edit.usernameAtStart, style = display(17f).copy(color = Color.White))
+            }
+            BasicText(stringResource(R.string.Profile_UsernameLocked), style = display(12f).copy(color = Ink.white(0x88)))
+        } else {
+            val normal = PersonProfile.normalUsername(edit.username)
+            LaunchedEffect(normal) {
+                edit.usernameCheck = when {
+                    normal.isEmpty() -> UsernameCheck.Unchecked
+                    !PersonProfile.isUsername(normal) -> UsernameCheck.Invalid
+                    else -> {
+                        edit.usernameCheck = UsernameCheck.Checking
+                        delay(450)
+                        val said = page.checkUsername(normal)
+                        when {
+                            said == null -> UsernameCheck.Unknown
+                            said.available -> UsernameCheck.Free
+                            said.reason == "offensive" -> UsernameCheck.Offensive
+                            said.reason == "invalid" -> UsernameCheck.Invalid
+                            else -> UsernameCheck.Taken
+                        }
+                    }
+                }
+            }
+            Row(
+                Modifier.fillMaxWidth().clip(well).background(Ink.white(0x14)).border(1.dp, Ink.white(0x22), well).padding(12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                BasicText("@", style = display(17f).copy(color = Ink.white(0x99)))
+                BasicTextField(
+                    edit.username,
+                    onValueChange = { typed ->
+                        edit.username = typed.lowercase().filter { it in 'a'..'z' || it in '0'..'9' || it == '_' || it == '.' }
+                            .take(PersonProfile.USERNAME_MOST)
+                    },
+                    modifier = Modifier.weight(1f),
+                    textStyle = display(17f).copy(color = Color.White),
+                    cursorBrush = SolidColor(Color.White),
+                    singleLine = true,
+                )
+            }
+            val (said, colour) = when (edit.usernameCheck) {
+                UsernameCheck.Unchecked -> stringResource(R.string.Profile_UsernameRules) to Ink.white(0x88)
+                UsernameCheck.Invalid -> stringResource(R.string.Profile_UsernameRules) to Ink.red
+                UsernameCheck.Checking -> stringResource(R.string.Profile_UsernameChecking) to Ink.white(0x88)
+                UsernameCheck.Free -> stringResource(R.string.Profile_UsernameFree, normal) to DEVELOPER
+                UsernameCheck.Taken -> stringResource(R.string.Profile_UsernameTaken, normal) to Ink.red
+                UsernameCheck.Offensive -> stringResource(R.string.Profile_NameNotAllowed) to Ink.red
+                UsernameCheck.Unknown -> stringResource(R.string.Profile_UsernameRules) to Ink.white(0x88)
+            }
+            BasicText(said, style = display(13f).copy(color = colour))
+            BasicText(stringResource(R.string.Profile_UsernameForGood), style = display(12f).copy(color = Ink.white(0x88)))
+        }
+    }
+    EditCard(stringResource(R.string.Profile_DisplayName)) {
+        val locked = edit.nameLocked
         BasicTextField(
             edit.name,
             onValueChange = { edit.name = it.take(40) },
+            enabled = !locked,
             modifier = Modifier
                 .fillMaxWidth()
                 .clip(well)
-                .background(Ink.white(0x14))
+                .background(Ink.white(if (locked) 0x0A else 0x14))
                 .border(1.dp, Ink.white(0x22), well)
                 .padding(12.dp),
-            textStyle = display(17f).copy(color = Color.White),
+            textStyle = display(17f).copy(color = if (locked) Ink.white(0x99) else Color.White),
             cursorBrush = SolidColor(Color.White),
             singleLine = true,
         )
+        val note = if (locked) {
+            val day = java.text.DateFormat.getDateInstance(java.text.DateFormat.LONG).format(java.util.Date(edit.nameNextChangeAt))
+            stringResource(R.string.Profile_NameNextChange, day)
+        } else {
+            stringResource(R.string.Profile_NameEvery)
+        }
+        BasicText(note, style = display(12f).copy(color = Ink.white(0x88)))
     }
 }
 
 @Composable
-private fun PhotoCard(edit: PageEdit, page: PersonPage, images: ImageLoader, onPick: () -> Unit) {
+internal fun PhotoCard(edit: PageEdit, page: PersonPage, images: ImageLoader, onPick: () -> Unit) {
     EditCard(stringResource(R.string.Rpm_Profile_PhotoTitle)) {
         val shown: Any? = when {
             edit.photo != null -> edit.photo
@@ -297,7 +408,7 @@ private fun PhotoCard(edit: PageEdit, page: PersonPage, images: ImageLoader, onP
 }
 
 @Composable
-private fun BannerCard(edit: PageEdit, page: PersonPage, images: ImageLoader, playingPhoto: String?, onPick: () -> Unit) {
+internal fun BannerCard(edit: PageEdit, page: PersonPage, images: ImageLoader, playingPhoto: String?, onPick: () -> Unit) {
     EditCard(stringResource(R.string.Rpm_Profile_BannerTitle)) {
         val own: Any? = when {
             edit.banner != null -> edit.banner
@@ -357,7 +468,7 @@ internal val PAGE_COLOURS = listOf(
 
 /** What the page is drawn on: one of the app's backgrounds, or a solid colour. The gold background is a supporter's. */
 @Composable
-private fun BackgroundCard(edit: PageEdit, gold: Boolean) {
+internal fun BackgroundCard(edit: PageEdit, gold: Boolean) {
     EditCard(stringResource(R.string.Settings_Background)) {
         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             for (choice in Ground.entries) {
@@ -404,7 +515,7 @@ private fun BackgroundCard(edit: PageEdit, gold: Boolean) {
  * @param unlocked the ids unlocked, from the server and from this phone's own count.
  */
 @Composable
-private fun BadgesCard(edit: PageEdit, unlocked: List<String>) {
+internal fun BadgesCard(edit: PageEdit, unlocked: List<String>) {
     val held = unlocked.toSet()
     val (open, closed) = ProfileBadges.all.partition { it.id in held }
     EditCard(stringResource(R.string.Rpm_Badges_Title)) {

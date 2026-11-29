@@ -32,6 +32,10 @@ import com.rpm.player.core.R
 import com.rpm.player.core.cloud.FeedItem
 import com.rpm.player.core.cloud.FeedReview
 import com.rpm.player.core.cloud.Post
+import com.rpm.player.core.cloud.Song
+import androidx.compose.ui.geometry.Rect
+import com.rpm.player.phone.design.PullDownMenu
+import com.rpm.player.phone.design.PullItem
 import com.rpm.player.core.library.CloudAlbum
 import com.rpm.player.core.library.Cover
 import androidx.compose.animation.AnimatedVisibility
@@ -93,9 +97,40 @@ fun FeedScreen(
     coverOf: (CloudAlbum) -> Cover?,
     albumCover: (suspend (artist: String, title: String) -> String?)?,
     onOpenAlbum: (CloudAlbum) -> Unit,
+    /** The reader's own page, for the post box at the top; null while signed out, and there is no box then. */
+    own: PersonPage? = null,
+    /** The song playing on this phone, for the post box's switch; null when nothing is. */
+    playing: Song? = null,
+    /** The bar at the foot that says what the reader just did. */
+    notes: FeedNotes = remember { FeedNotes() },
+    /** The people the reader sees less of ("Show less from this user"), by user id. */
+    lessFrom: Set<String> = emptySet(),
+    onShowLess: (userId: String, less: Boolean) -> Unit = { _, _ -> },
 ) {
     // The review open in full, by its key, so its votes stay current.
     var reading by remember { mutableStateOf<String?>(null) }
+    // The post whose corner menu is open, and where its key is.
+    var postMenu by remember { mutableStateOf<Pair<Post, Rect>?>(null) }
+    // The reader's own post waiting on "Delete this post?".
+    var deleting by remember { mutableStateOf<Post?>(null) }
+    // A post the server found may offend, waiting on the writer.
+    var offending by remember { mutableStateOf(false) }
+
+    /** Sends the post box's draft and says how it went in the bar; a post that may offend is asked about first. */
+    suspend fun sendPost(own: PersonPage, ask: Boolean) {
+        when (own.post(playing, ask)) {
+            PostResult.Posted -> {
+                notes.say(R.string.Feed_Posted)
+                feed.read()
+            }
+            PostResult.MayOffend -> offending = true
+            PostResult.Failed -> own.editTrouble?.let { trouble ->
+                own.editTrouble = null
+                notes.say(trouble)
+            }
+            PostResult.Nothing -> Unit
+        }
+    }
     val scope = rememberCoroutineScope()
     val page = rememberBackdrop()
     val ground = rememberBackdrop()
@@ -130,6 +165,15 @@ fun FeedScreen(
             // What scrolls up under the header fades out, as on the collection.
             LazyColumn(Modifier.fillMaxSize().dissolvesAtTop(top) { list.scrolled() }, state = list) {
                 item(key = "top") { Spacer(Modifier.height(top + 4.dp)) }
+                // The reader's post box, as on their own page: a post written here goes out at once, and the feed is
+                // read again so it stands at the top.
+                if (own != null) {
+                    item(key = "box", contentType = "box") {
+                        PostBox(own, playing, Modifier.padding(horizontal = MARGIN).padding(bottom = 14.dp)) {
+                            scope.launch { sendPost(own, ask = true) }
+                        }
+                    }
+                }
                 val trouble = feed.trouble
                 when {
                     trouble != null -> item(key = "trouble") { Quiet(stringResource(trouble), fading.padding(horizontal = MARGIN)) }
@@ -144,7 +188,7 @@ fun FeedScreen(
                             contentAlignment = Alignment.Center,
                         ) { Spinner(20.dp, Color.White) }
                     }
-                    else -> items(feed.items, key = { it.key }, contentType = { if (it is FeedItem.OfPost) "post" else "review" }) { item ->
+                    else -> items(thinned(feed.items, lessFrom), key = { it.key }, contentType = { if (it is FeedItem.OfPost) "post" else "review" }) { item ->
                         val modifier = fading.padding(horizontal = MARGIN).padding(bottom = 12.dp)
                         when (item) {
                             is FeedItem.OfPost -> {
@@ -158,7 +202,8 @@ fun FeedScreen(
                                     modifier = modifier,
                                     onVote = { value -> scope.launch { feed.vote(post, value) } },
                                     onOpen = { onOpenPost(post) },
-                                    onMenu = null,
+                                    // The reader's own posts have Delete in their menu; everyone else's, report and block.
+                                    onMenu = if (post.authorDeleted) null else { at -> postMenu = post to at },
                                     onPerson = { onOpenPerson(post.ownerId) },
                                 )
                             }
@@ -190,6 +235,57 @@ fun FeedScreen(
             }
         }
     }
+
+    postMenu?.let { (post, at) ->
+        val name = post.authorName
+        val items = if (post.ownerId == me) {
+            listOf(PullItem(stringResource(R.string.Rpm_Profile_DeletePost), destructive = true) { deleting = post })
+        } else listOf(
+            PullItem(stringResource(R.string.Feed_ReportPost)) {
+                scope.launch { notes.say(if (feed.report(post, aboutPerson = false)) R.string.Feed_ReportedPost else R.string.Rpm_Profile_Offline) }
+            },
+            PullItem(stringResource(R.string.Feed_ReportUser)) {
+                scope.launch {
+                    if (feed.report(post, aboutPerson = true)) notes.say(R.string.Feed_ReportedUser, name) else notes.say(R.string.Rpm_Profile_Offline)
+                }
+            },
+            PullItem(stringResource(R.string.Feed_ShowLess)) {
+                onShowLess(post.ownerId, true)
+                notes.say(R.string.Feed_ShownLess, name, undo = { onShowLess(post.ownerId, false) })
+            },
+            PullItem(stringResource(R.string.Feed_Block), destructive = true) {
+                scope.launch {
+                    if (feed.block(post.ownerId)) {
+                        notes.say(R.string.Feed_Blocked, name, undo = { scope.launch { feed.unblock(post.ownerId) } })
+                    } else {
+                        notes.say(R.string.Rpm_Profile_Offline)
+                    }
+                }
+            },
+        )
+        OverChrome { PullDownMenu(page, at, items, onDismiss = { postMenu = null }) }
+    }
+    deleting?.let { post ->
+        DeletePostSheet(
+            page,
+            onDelete = {
+                deleting = null
+                scope.launch { notes.say(if (feed.delete(post)) R.string.Feed_Deleted else R.string.Rpm_Profile_Offline) }
+            },
+            onCancel = { deleting = null },
+        )
+    }
+    if (offending && own != null) {
+        MayOffendSheet(
+            page,
+            onPostAnyway = {
+                offending = false
+                scope.launch { sendPost(own, ask = false) }
+            },
+            onEdit = { offending = false },
+        )
+    }
+    OverChrome { FeedNoteBar(notes, bottomRoom) }
 
     // The review read in full, over the tab and the tab bar. It is looked up in the feed each time, so a vote shows at once.
     val open = reading?.let { key -> feed.items.firstOrNull { it.key == key } as? FeedItem.OfReview }?.review

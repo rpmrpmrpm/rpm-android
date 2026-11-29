@@ -186,6 +186,11 @@ fun ProfileScreen(
     var editing by remember { mutableStateOf(false) }
     // The review open in full, by its key in the feed, so its votes stay current.
     var readingReview by remember { mutableStateOf<String?>(null) }
+    // The reader's own post waiting on "Delete this post?", and the bar that says it went.
+    var deleting by remember { mutableStateOf<Post?>(null) }
+    val notes = remember { FeedNotes() }
+    // A post the server found may offend, waiting on the writer.
+    var offending by remember { mutableStateOf(false) }
 
     LaunchedEffect(page.userId) {
         page.read()
@@ -218,7 +223,7 @@ fun ProfileScreen(
                 if (page.isOwn) {
                     item(key = "box", contentType = "box") {
                         PostBox(page, playing, Modifier.padding(horizontal = MARGIN).padding(top = 16.dp)) {
-                            scope.launch { page.post(playing) }
+                            scope.launch { if (page.post(playing) == PostResult.MayOffend) offending = true }
                         }
                     }
                 }
@@ -291,12 +296,18 @@ fun ProfileScreen(
         menuAt?.let { at ->
             val items = menuItems(page, onNotices = { showingNotices = true }, onEdit = { editing = true },
                 onFriend = { step -> scope.launch { page.friend(step) } }, onBlock = { confirmingBlock = true },
-                onUnblock = { scope.launch { page.unblock() } })
+                onUnblock = { scope.launch { page.unblock() } },
+                onReport = {
+                    scope.launch {
+                        val name = page.profile?.displayName.orEmpty()
+                        if (page.reportPerson()) notes.say(R.string.Feed_ReportedUser, name) else notes.say(R.string.Rpm_Profile_Offline)
+                    }
+                })
             OverChrome { PullDownMenu(backdrop, at, items, onDismiss = { menuAt = null }) }
         }
         postMenu?.let { (post, at) ->
             val item = if (page.isOwn) {
-                PullItem(stringResource(R.string.Rpm_Profile_DeletePost), destructive = true) { scope.launch { page.delete(post) } }
+                PullItem(stringResource(R.string.Rpm_Profile_DeletePost), destructive = true) { deleting = post }
             } else {
                 PullItem(stringResource(R.string.Artists_WallReport)) { reporting = post }
             }
@@ -343,11 +354,13 @@ fun ProfileScreen(
                     ThreadPage(page, post, images, me, bottomRoom,
                         ownerSupporter = post.authorSupporter || page.profile?.supporter == true || (page.isOwn && ownWearsMark) || page.isSample,
                         onOpenPerson = { userId ->
-                        if (userId != page.userId) {
-                            page.closeThread()
-                            onOpenPerson(userId)
-                        }
-                    })
+                            if (userId != page.userId) {
+                                page.closeThread()
+                                onOpenPerson(userId)
+                            }
+                        },
+                        onDeletePost = if (page.isOwn) { shown -> deleting = shown } else null,
+                    )
                 }
             }
             if (notices != null) {
@@ -394,6 +407,27 @@ fun ProfileScreen(
                 )
             }
         }
+        deleting?.let { post ->
+            DeletePostSheet(
+                backdrop,
+                onDelete = {
+                    deleting = null
+                    scope.launch { if (page.delete(post)) notes.say(R.string.Feed_Deleted) }
+                },
+                onCancel = { deleting = null },
+            )
+        }
+        if (offending) {
+            MayOffendSheet(
+                backdrop,
+                onPostAnyway = {
+                    offending = false
+                    scope.launch { page.post(playing, ask = false) }
+                },
+                onEdit = { offending = false },
+            )
+        }
+        OverChrome { FeedNoteBar(notes, bottomRoom) }
     }
 }
 
@@ -424,6 +458,7 @@ private fun menuItems(
     onFriend: (FriendStep) -> Unit,
     onBlock: () -> Unit,
     onUnblock: () -> Unit,
+    onReport: () -> Unit,
 ): List<PullItem> {
     val profile = page.profile
     val items = ArrayList<PullItem>()
@@ -436,6 +471,7 @@ private fun menuItems(
             Friendship.Friends -> items += PullItem(stringResource(R.string.Rpm_Profile_RemoveFriend), destructive = true) { onFriend(FriendStep.Remove) }
             else -> Unit
         }
+        items += PullItem(stringResource(R.string.Feed_ReportUser), onPress = onReport)
         items += if (profile.blocked) {
             PullItem(stringResource(R.string.Rpm_Profile_Unblock), onPress = onUnblock)
         } else {
@@ -492,9 +528,22 @@ private fun Top(page: PersonPage, images: ImageLoader, supporter: Boolean, banne
             Spacer(Modifier.height(8.dp))
             Row(Modifier.padding(horizontal = MARGIN), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 // A supporter's name is in gold, beside the gold badge.
-                BasicText(profile.displayName, maxLines = 1, overflow = TextOverflow.Ellipsis, style = display(22f).copy(color = if (supporter) Ink.gold else Color.White))
+                val nameColour = when {
+                    profile.developer -> DEVELOPER
+                    supporter -> Ink.gold
+                    else -> Color.White
+                }
+                BasicText(profile.displayName, maxLines = 1, overflow = TextOverflow.Ellipsis, style = display(22f).copy(color = nameColour))
                 // The supporter's heart alone, in gold, as the badge in the settings carries it.
                 if (supporter) BasicText(Glyph.heart, style = icon(16f).copy(color = Ink.gold))
+                if (profile.developer) DeveloperMark(15f)
+            }
+            if (profile.username.isNotEmpty()) {
+                BasicText("@" + profile.username, style = display(14f).copy(color = Ink.white(0xAA)))
+            }
+            if (profile.developer) {
+                Spacer(Modifier.height(6.dp))
+                DeveloperPill()
             }
             profile.badge.takeIf { it.isNotEmpty() }?.let(ProfileBadges::byId)?.let { badge ->
                 Spacer(Modifier.height(6.dp))
@@ -707,7 +756,7 @@ internal fun written(millis: Long): String {
 // ── the post box, on the own page ──
 
 @Composable
-private fun PostBox(page: PersonPage, playing: Song?, modifier: Modifier, onSend: () -> Unit) {
+internal fun PostBox(page: PersonPage, playing: Song?, modifier: Modifier, showSend: Boolean = true, onSend: () -> Unit) {
     val card = RoundedCornerShape(14.dp)
     val canSend = !page.sending && page.draft.isNotBlank()
     Column(
@@ -735,8 +784,10 @@ private fun PostBox(page: PersonPage, playing: Song?, modifier: Modifier, onSend
                     }
                 },
             )
-            GlassButton(onClick = onSend, weight = Weight.Primary, enabled = canSend, stretches = false, height = 32.dp, radius = 15.dp, inset = 14.dp, size = 13f) { style ->
-                BasicText(stringResource(R.string.Rpm_Profile_Post), style = style)
+            if (showSend) {
+                GlassButton(onClick = onSend, weight = Weight.Primary, enabled = canSend, stretches = false, height = 32.dp, radius = 15.dp, inset = 14.dp, size = 13f) { style ->
+                    BasicText(stringResource(R.string.Rpm_Profile_Post), style = style)
+                }
             }
         }
         // Only while something plays: there is nothing to add otherwise.
@@ -799,9 +850,9 @@ internal fun PostRow(
                         .padding(end = if (onMenu != null) 24.dp else 0.dp)
                         .clickable(remember { MutableInteractionSource() }, indication = null, enabled = onPerson != null) { onPerson?.invoke() },
                 ) {
-                    Byline(name, post.createdAt, gold = supporter)
+                    Byline(name, post.createdAt, gold = supporter, developer = post.authorDeveloper)
                 }
-                BasicText(post.body, style = display(14f).copy(color = Ink.white(0xE6)))
+                PostText(post.body, style = display(14f).copy(color = Ink.white(0xE6)))
                 post.song?.let { song ->
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                         BasicText(Glyph.play, style = icon(9f).copy(color = Ink.white(0xAA)))
@@ -837,9 +888,16 @@ internal fun PostRow(
 
 /** A name and when it wrote. A supporter's name is in gold ([gold]). */
 @Composable
-internal fun Byline(name: String, millis: Long, gold: Boolean = false) {
+internal fun Byline(name: String, millis: Long, gold: Boolean = false, developer: Boolean = false) {
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-        BasicText(name, maxLines = 1, overflow = TextOverflow.Ellipsis, style = system(14f, FontWeight.SemiBold).copy(color = if (gold) Ink.gold else Color.White))
+        // A developer's name is in the developers' colour, with their mark; a supporter's in gold.
+        val colour = when {
+            developer -> DEVELOPER
+            gold -> Ink.gold
+            else -> Color.White
+        }
+        BasicText(name, Modifier.weight(1f, fill = false), maxLines = 1, overflow = TextOverflow.Ellipsis, style = system(14f, FontWeight.SemiBold).copy(color = colour))
+        if (developer) DeveloperMark()
         BasicText(written(millis), maxLines = 1, style = display(11f).copy(color = Ink.white(0x77)))
     }
 }

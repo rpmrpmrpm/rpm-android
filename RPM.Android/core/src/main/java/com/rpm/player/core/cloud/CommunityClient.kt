@@ -84,6 +84,7 @@ class CommunityClient(private val http: OkHttpClient, private val auth: AuthClie
             is ReportTarget.WallPost -> ReportBody("wallpost", null, target.artistId, target.entryId, reason, note)
             is ReportTarget.Post -> ReportBody("post", null, null, target.postId, reason, note, target.ownerId, target.postId)
             is ReportTarget.Reply -> ReportBody("reply", null, null, target.replyId, reason, note, target.ownerId, target.postId)
+            is ReportTarget.User -> ReportBody("user", null, null, target.userId, reason, note, target.ownerId, target.postId)
         }
         send<Unit>("POST", "reports", WireJson.encodeToString(ReportBody.serializer(), body), null)
     }
@@ -229,6 +230,8 @@ data class Review(
     val authorDeleted: Boolean = false,
     /** The author is a paying supporter: the name is drawn in gold. */
     val authorSupporter: Boolean = false,
+    /** The author is one of rpm's developers. */
+    val authorDeveloper: Boolean = false,
 )
 
 @Serializable

@@ -22,7 +22,12 @@ import com.rpm.player.core.library.StarterTracks
 import androidx.compose.runtime.produceState
 import com.rpm.player.core.cloud.Post
 import com.rpm.player.phone.profile.LocalSampleFaces
+import com.rpm.player.phone.profile.FeedIntro
+import com.rpm.player.phone.profile.FeedNotes
+import com.rpm.player.core.cloud.personByUsername
 import com.rpm.player.phone.profile.FeedScreen
+import com.rpm.player.phone.profile.LocalMentionOpener
+import com.rpm.player.phone.profile.ProfileSetup
 import com.rpm.player.phone.profile.FeedBook
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
@@ -384,6 +389,11 @@ private fun Shell(services: Services, settings: PhoneSettings, ready: LibrarySta
     var people by remember(session?.userId) { mutableStateOf(listOf<PersonPage>()) }
     // The reader's own page, risen over the app from the Feed tab's profile key.
     var showingMe by remember(session?.userId) { mutableStateOf(false) }
+    // The profile setup, risen over the app from the last page of the Feed tab's introduction.
+    var settingUp by remember(session?.userId) { mutableStateOf(false) }
+    // The bar at the foot of the Feed tab, which the setup also speaks through when it ends.
+    val feedNotes = remember(session?.userId) { FeedNotes() }
+    val feedScope = rememberCoroutineScope()
     // Everyone's posts, for the Feed tab.
     val feed = remember(session?.userId) {
         FeedBook(services.community, sample) {
@@ -404,6 +414,10 @@ private fun Shell(services: Services, settings: PhoneSettings, ready: LibrarySta
         } else {
             people = people + PersonPage(services.community, userId, isOwn = false, sample = sample).also { it.pendingPost = post }
         }
+    }
+    // A tapped @mention: the server says whose username it is, and their page opens. A name that is nobody's opens nothing.
+    val openMention: (String) -> Unit = { username ->
+        feedScope.launch { services.community.personByUsername(username)?.let { openPerson(it.userId) } }
     }
     // The photos the sample people borrow: an artist's each, found once a sample is shown. Empty in a listener's build.
     val sampleFaces by produceState(emptyMap<String, String>(), sample) {
@@ -858,21 +872,39 @@ private fun Shell(services: Services, settings: PhoneSettings, ready: LibrarySta
                             )
                         }
                     }
-                    Tab.Feed -> CompositionLocalProvider(LocalSampleFaces provides sampleFaces) {
-                        FeedScreen(
-                            feed,
-                            images,
-                            session?.userId,
-                            unread = notices.unread,
-                            bottomRoom = chrome,
-                            onMyProfile = { showingMe = true },
-                            onOpenPerson = { openPerson(it) },
-                            onOpenPost = { post -> openPerson(post.ownerId, post) },
-                            albumOf = ::albumOf,
-                            coverOf = { collection.cover(it) },
-                            albumCover = { artist, title -> services.albumCovers.of(artist, title) },
-                            onOpenAlbum = ::openAlbum,
-                        )
+                    Tab.Feed -> CompositionLocalProvider(LocalSampleFaces provides sampleFaces, LocalMentionOpener provides openMention) {
+                        // The first time the tab opens it shows what the groove is, and offers to set up a profile.
+                        if (!settings.feedIntroDone) {
+                            FeedIntro(
+                                bottomRoom = chrome,
+                                canSetUp = me != null,
+                                onSetUp = {
+                                    settings.finishFeedIntro()
+                                    settingUp = true
+                                },
+                                onDone = settings::finishFeedIntro,
+                            )
+                        } else {
+                            FeedScreen(
+                                feed,
+                                images,
+                                session?.userId,
+                                unread = notices.unread,
+                                bottomRoom = chrome,
+                                onMyProfile = { showingMe = true },
+                                onOpenPerson = { openPerson(it) },
+                                onOpenPost = { post -> openPerson(post.ownerId, post) },
+                                albumOf = ::albumOf,
+                                coverOf = { collection.cover(it) },
+                                albumCover = { artist, title -> services.albumCovers.of(artist, title) },
+                                onOpenAlbum = ::openAlbum,
+                                own = me,
+                                playing = playingSong,
+                                notes = feedNotes,
+                                lessFrom = settings.lessFrom,
+                                onShowLess = settings::showLessFrom,
+                            )
+                        }
                     }
                     Tab.Settings -> SettingsTab(
                         services,
@@ -984,7 +1016,7 @@ private fun Shell(services: Services, settings: PhoneSettings, ready: LibrarySta
             exit = slideOutVertically(tween(260)) { it },
         ) {
             me?.let { own ->
-                CompositionLocalProvider(LocalSampleFaces provides sampleFaces) {
+                CompositionLocalProvider(LocalSampleFaces provides sampleFaces, LocalMentionOpener provides openMention) {
                     ProfileScreen(
                         own,
                         notices,
@@ -1013,7 +1045,7 @@ private fun Shell(services: Services, settings: PhoneSettings, ready: LibrarySta
         ) {
             people.lastOrNull()?.let { page ->
                 key(page.userId) {
-                    CompositionLocalProvider(LocalSampleFaces provides sampleFaces) {
+                    CompositionLocalProvider(LocalSampleFaces provides sampleFaces, LocalMentionOpener provides openMention) {
                         ProfileScreen(
                             page,
                             notices = null,
@@ -1031,6 +1063,30 @@ private fun Shell(services: Services, settings: PhoneSettings, ready: LibrarySta
                         )
                     }
                 }
+            }
+        }
+        // The profile setup, risen over everything from the Feed tab's introduction. When it ends the feed is read again,
+        // so a first post stands at the top, and the bar says the profile is set up.
+        AnimatedVisibility(
+            settingUp && me != null,
+            enter = slideInVertically(tween(320)) { it },
+            exit = slideOutVertically(tween(260)) { it },
+        ) {
+            me?.let { own ->
+                ProfileSetup(
+                    own,
+                    images,
+                    ownBadges = ownBadges,
+                    playing = playingSong,
+                    artistPhoto = { artist, album -> services.artwork.of(artist, album)?.backgrounds?.firstOrNull() },
+                    onDone = { finished ->
+                        settingUp = false
+                        if (finished) {
+                            feedNotes.say(com.rpm.player.core.R.string.ProfileSetup_Done)
+                            feedScope.launch { feed.read() }
+                        }
+                    },
+                )
             }
         }
         // **Over the pages that rise over the app** (the reader's own page, other people's), so the menus and sheets a

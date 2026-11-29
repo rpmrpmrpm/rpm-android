@@ -132,6 +132,7 @@ object Glyph {
     const val outward = "\uF35D"
     const val link = "\uF0C1"
     const val code = "\uF121"
+    const val lock = "\uF023"
     const val radio = "\uF519"
     // A radio set with its dial: the key on the radio home that opens the tuner.
     const val tuner = "\uF8D7"

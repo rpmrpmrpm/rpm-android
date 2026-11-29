@@ -2515,6 +2515,192 @@
     <!-- Phone Feed tab: accessibility label of the key at the top right that opens the reader's own profile page. -->
     <string name="Rpm_Feed_MyProfile">我的主页</string>
 
+    <!-- Feed tab, first page of the introduction shown the first time the feed opens. -->
+    <string name="FeedIntro_WelcomeTitle">欢迎来到律动！</string>
+
+    <!-- Feed introduction, first page: what the groove (the social side of rpm) is. -->
+    <string name="FeedIntro_WelcomeBody">律动是 rpm 收藏者们相聚的地方。看看大家在听什么，分享你的发现，和同样热爱音乐的人聊聊唱片。快来逛逛吧！</string>
+
+    <!-- Key on the first page of the feed introduction that goes on to the next page. -->
+    <string name="FeedIntro_Discover">带我看看</string>
+
+    <!-- Feed introduction, page about the feed itself. -->
+    <string name="FeedIntro_FeedTitle">大家的发现，尽在一处</string>
+
+    <!-- Feed introduction, page about the feed itself. -->
+    <string name="FeedIntro_FeedBody">动态汇集了所有收藏者的帖子和专辑评论，最新的排在最前。给喜欢的点个赞，点开帖子就能加入讨论。</string>
+
+    <!-- Feed introduction, page about album reviews. -->
+    <string name="FeedIntro_ReviewsTitle">每张唱片都有评论</string>
+
+    <!-- Feed introduction, page about album reviews. -->
+    <string name="FeedIntro_ReviewsBody">给唱片打几颗星，告诉大家它特别在哪里。你的评论会出现在唱片页面和动态里，其他人也能告诉你它对他们有帮助。</string>
+
+    <!-- Feed introduction, page about the profile page. -->
+    <string name="FeedIntro_ProfileTitle">专属于你的主页</string>
+
+    <!-- Feed introduction, page about the profile page. -->
+    <string name="FeedIntro_ProfileBody">你的主页会展示你的横幅、徽章、收藏规模，以及你正在听的歌。加好友，所有回复都会出现在通知里。</string>
+
+    <!-- Feed introduction, last page: the invitation to set up a profile. -->
+    <string name="FeedIntro_SetupTitle">准备好加入了吗？</string>
+
+    <!-- Feed introduction, last page: the invitation to set up a profile. -->
+    <string name="FeedIntro_SetupBody">几步就能设置好你的主页：起个名字，选张头像和横幅，挑一枚徽章，选好背景，再发出你的第一条帖子。不着急，随时都可以再来！</string>
+
+    <!-- Key on the last page of the feed introduction that opens the profile setup. -->
+    <string name="FeedIntro_SetupGo">设置我的主页</string>
+
+    <!-- Key under 'Set up my profile' on the last page of the feed introduction: goes to the feed. -->
+    <string name="FeedIntro_Later">以后再说</string>
+
+    <!-- Key at the top of the feed introduction that goes straight to its last page. -->
+    <string name="FeedIntro_Skip">跳过</string>
+
+    <!-- Profile setup, step 1: the username and the display name. -->
+    <string name="ProfileSetup_NameTitle">你在律动里是谁？</string>
+
+    <!-- Profile setup, step 1: the username and the display name. -->
+    <string name="ProfileSetup_NameBody">别人通过你的 @用户名 找到并提及你，它永久属于你，所以请慎重选择！显示名称会出现在你的帖子上，每两周可以修改一次。</string>
+
+    <!-- Profile setup, step 2: profile photo and banner. -->
+    <string name="ProfileSetup_PicturesTitle">露个脸吧</string>
+
+    <!-- Profile setup, step 2: profile photo and banner. -->
+    <string name="ProfileSetup_PicturesBody">选一张头像，再为主页顶部选一张横幅。横幅甚至可以跟着你正在听的艺人变化！</string>
+
+    <!-- Profile setup, step 3: the badge under the name. -->
+    <string name="ProfileSetup_BadgeTitle">戴上徽章</string>
+
+    <!-- Profile setup, step 3: the badge under the name. -->
+    <string name="ProfileSetup_BadgeBody">收藏越多，解锁的徽章就越多。选一枚显示在你名字下方，再给它挑个喜欢的颜色。</string>
+
+    <!-- Profile setup, step 4: what the profile page is drawn on. -->
+    <string name="ProfileSetup_BackgroundTitle">布置场景</string>
+
+    <!-- Profile setup, step 4: what the profile page is drawn on. -->
+    <string name="ProfileSetup_BackgroundBody">选择主页的背景：rpm 的背景之一，或者一种你自己的颜色。它会立刻显示在这一步的后面。</string>
+
+    <!-- Profile setup, last step: the first post. -->
+    <string name="ProfileSetup_PostTitle">打个招呼吧！</string>
+
+    <!-- Profile setup, last step: the first post. -->
+    <string name="ProfileSetup_PostBody">第一条帖子总是最难写的。不知道写什么？点下面的一个点子开个头吧。</string>
+
+    <!-- An idea on the first-post step: tapping it puts these words in the post box, for the person to finish. Ends with a space. -->
+    <string name="ProfileSetup_IdeaHello">大家好！我刚加入律动。</string>
+
+    <!-- An idea on the first-post step: tapping it puts these words in the post box, for the person to finish. Ends with a space. -->
+    <string name="ProfileSetup_IdeaSpinning">今天唱机上放的是：</string>
+
+    <!-- An idea on the first-post step: tapping it puts these words in the post box, for the person to finish. Ends with a space. -->
+    <string name="ProfileSetup_IdeaAlways">我总会反复听的专辑是</string>
+
+    <!-- Key on the last step of the profile setup: sends the first post and ends the setup. -->
+    <string name="ProfileSetup_PostAndFinish">发布并完成</string>
+
+    <!-- Key on the last step of the profile setup while the post box is empty: ends the setup without posting. -->
+    <string name="ProfileSetup_Finish">完成</string>
+
+    <!-- The bar at the foot of the feed after the profile setup ends. -->
+    <string name="ProfileSetup_Done">一切就绪！欢迎来到律动。</string>
+
+    <!-- Item in the ... menu of a post on the feed. -->
+    <string name="Feed_ReportUser">举报用户</string>
+
+    <!-- Item in the ... menu of a post on the feed. -->
+    <string name="Feed_ReportPost">举报帖子</string>
+
+    <!-- Item in the ... menu of a post on the feed: fewer of this person's posts and reviews on the feed, on this phone. -->
+    <string name="Feed_ShowLess">减少此用户的内容</string>
+
+    <!-- Item in the ... menu of a post on the feed. -->
+    <string name="Feed_Block">屏蔽用户</string>
+
+    <!-- Bar at the foot of the feed after reporting a person. {0} is their name. -->
+    <string name="Feed_ReportedUser">谢谢！我们会查看 %1$s。</string>
+
+    <!-- Bar at the foot of the feed after reporting a post. -->
+    <string name="Feed_ReportedPost">谢谢告知！我们会查看这条帖子。</string>
+
+    <!-- Bar at the foot of the feed after 'Show less from this user'. {0} is their name. -->
+    <string name="Feed_ShownLess">今后你会少看到 %1$s 的内容。</string>
+
+    <!-- Bar at the foot of the feed after blocking a person. {0} is their name. -->
+    <string name="Feed_Blocked">已屏蔽 %1$s。你将不再看到其帖子。</string>
+
+    <!-- Key on the bar at the foot of the feed that takes back a block or a 'show less'. -->
+    <string name="Feed_Undo">撤销</string>
+
+    <!-- Bar at the foot of the feed after sending a post from the feed's post box. -->
+    <string name="Feed_Posted">已发布！大家现在都能看到了。</string>
+
+    <!-- Title of the question asked before one of your own posts is deleted, on the feed, your profile page and the post's replies. -->
+    <string name="Feed_DeleteTitle">删除这条帖子？</string>
+
+    <!-- Under 'Delete this post?'. -->
+    <string name="Feed_DeleteBody">它会连同所有回复一起对所有人消失，且无法撤销。</string>
+
+    <!-- The key that deletes the post, on the 'Delete this post?' question. -->
+    <string name="Feed_Delete">删除</string>
+
+    <!-- Bar at the foot of the feed or your profile page after deleting one of your own posts. -->
+    <string name="Feed_Deleted">你的帖子已删除。</string>
+
+    <!-- Heading of the username field, on the profile setup and the edit page. -->
+    <string name="Profile_Username">用户名</string>
+
+    <!-- Heading of the display name field, on the profile setup and the edit page. -->
+    <string name="Profile_DisplayName">显示名称</string>
+
+    <!-- Under the username field while it is still being chosen. -->
+    <string name="Profile_UsernameForGood">请慎重选择：用户名设置后无法更改。</string>
+
+    <!-- Under the username once it is set: it cannot be changed. -->
+    <string name="Profile_UsernameLocked">你的用户名永久属于你。</string>
+
+    <!-- Under the username field when what is typed is not a username. -->
+    <string name="Profile_UsernameRules">3 到 15 个字母、数字、_ 或 .</string>
+
+    <!-- Under the username field while the server is asked whether it is free. -->
+    <string name="Profile_UsernameChecking">正在检查…</string>
+
+    <!-- Under the username field when it is free. {0} is the username. -->
+    <string name="Profile_UsernameFree">\@%1$s 可以使用！</string>
+
+    <!-- Under the username field when somebody else has it. {0} is the username. -->
+    <string name="Profile_UsernameTaken">\@%1$s 已被使用，换一个试试吧！</string>
+
+    <!-- Under a username or display name field when it carries a word rpm does not allow. -->
+    <string name="Profile_NameNotAllowed">该名称不被允许，请换一个。</string>
+
+    <!-- Under the display name field while it can be changed. -->
+    <string name="Profile_NameEvery">显示名称每两周可以修改一次。</string>
+
+    <!-- Under the display name field while it cannot be changed yet. {0} is a date. -->
+    <string name="Profile_NameNextChange">你可以在 %1$s 再次修改显示名称。</string>
+
+    <!-- Shown when saving a new display name is refused because the last change was less than two weeks ago. -->
+    <string name="Profile_NameTooSoon">你的显示名称在两周内已修改过。</string>
+
+    <!-- Pill on a developer's profile page, beside their badge; also the accessibility label of the mark beside their name. -->
+    <string name="Profile_Developer">rpm 开发者</string>
+
+    <!-- A notification: somebody named the reader with @ in a post or a reply. {0} is their name. -->
+    <string name="Rpm_Notify_Mention">%1$s 提到了你</string>
+
+    <!-- Title of the question before a post that may offend goes out. -->
+    <string name="Feed_MayOffendTitle">这可能会冒犯到别人</string>
+
+    <!-- Under 'This might come across as offensive'. -->
+    <string name="Feed_MayOffendBody">你的帖子中有些词可能会让人不快。仍要发布吗？</string>
+
+    <!-- Key on the 'might come across as offensive' question that posts as it is. -->
+    <string name="Feed_PostAnyway">仍然发布</string>
+
+    <!-- Key on the 'might come across as offensive' question that goes back to the post box. -->
+    <string name="Feed_EditPost">修改帖子</string>
+
     <!-- Desktop Feed pane: the large heading over a person's page and over the edit page, in place of Feed. -->
     <string name="Rpm_Profile_Heading">主页</string>
 
@@ -2983,7 +3169,6 @@
 
     <!-- Settings, Profile page: line under the account, saying the display name and picture are public. -->
     <string name="Profile_WallDetail">你的显示名称和头像是公开的。</string>
-    <string name="Profile_DisplayName">显示名称</string>
     <string name="Profile_NameTaken">该名称已被占用。</string>
 
     <!-- Settings, profile: the display name typed is too short or too long. -->

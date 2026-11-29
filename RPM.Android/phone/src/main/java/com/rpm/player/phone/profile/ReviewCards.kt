@@ -228,7 +228,7 @@ internal fun ReviewAuthor(shown: FeedReview, images: ImageLoader, onPerson: () -
         verticalAlignment = Alignment.CenterVertically,
     ) {
         PersonPicture(if (shown.authorDeleted) null else rememberFace(shown.userId, shown.hasAvatar), name, 32.dp, images)
-        Byline(name, shown.createdAt, gold = shown.authorSupporter)
+        Byline(name, shown.createdAt, gold = shown.authorSupporter, developer = shown.authorDeveloper)
     }
 }
 

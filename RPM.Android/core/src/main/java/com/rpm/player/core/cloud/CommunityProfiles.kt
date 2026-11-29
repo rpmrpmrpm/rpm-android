@@ -81,10 +81,47 @@ data class PersonProfile(
     val badge: String = "",
     /** The badge's colour, `#RRGGBB`, or empty for the first of [ProfileBadges.colours]. */
     val badgeColour: String = "",
+    /**
+     * The @username, lower case, without the "@": unique, set once and never changed. Empty until it is chosen. It is
+     * what other people write after "@" to name this person in a post.
+     */
+    val username: String = "",
+    /** When the display name was last changed, in ms; 0 when it never was. It changes once every [NAME_EVERY_MS]. */
+    val displayNameChangedAt: Long = 0,
+    /** One of rpm's developers: only the admin site makes somebody one. Their name is drawn in the developers' colour. */
+    val developer: Boolean = false,
 ) {
     /** The banner shows the photo of the artist playing, and not an uploaded picture. */
     val bannerFollowsListening: Boolean get() = bannerSource == "listening"
+
+    /** When the display name may be changed again, in ms; 0 when it may be changed now. */
+    val nameNextChangeAt: Long get() = if (displayNameChangedAt > 0) displayNameChangedAt + NAME_EVERY_MS else 0
+
+    companion object {
+        /** A display name stands this long before it can be changed again: 14 days, as the server holds it. */
+        const val NAME_EVERY_MS = 14L * 24 * 60 * 60 * 1000
+
+        /** The longest username, and the shortest. */
+        const val USERNAME_MOST = 15
+        const val USERNAME_LEAST = 3
+
+        private val USERNAME = Regex("^[a-z0-9][a-z0-9_.]{1,13}[a-z0-9_]$")
+
+        /** A username as stored: trimmed, without a leading "@", lower case. */
+        fun normalUsername(typed: String): String = typed.trim().trimStart('@').lowercase()
+
+        /** 3 to 15 of a-z, 0-9, "_" and ".", starting with a letter or digit and not ending in "." (as the server holds it). */
+        fun isUsername(normal: String): Boolean = USERNAME.matches(normal)
+    }
 }
+
+/** Whether a username can be taken: [reason] is "invalid", "taken" or "offensive" when it cannot. */
+@Serializable
+data class NameAvailability(val available: Boolean = false, val reason: String? = null)
+
+/** Whose @username this is, for a tapped mention. */
+@Serializable
+data class PersonByUsername(val userId: String = "", val username: String = "", val displayName: String = "", val hasAvatar: Boolean = false)
 
 /** What a profile page is drawn on, read from [PersonProfile.pageGround]. A value this build cannot read is [Standard]. */
 sealed interface PageGround {
@@ -127,6 +164,8 @@ data class Post(
     val replyCount: Int = 0,
     val authorDeleted: Boolean = false,
     val authorSupporter: Boolean = false,
+    /** The author is one of rpm's developers ([PersonProfile.developer]). */
+    val authorDeveloper: Boolean = false,
 )
 
 /**
@@ -150,6 +189,7 @@ data class Reply(
     val authorDeleted: Boolean = false,
     val deleted: Boolean = false,
     val authorSupporter: Boolean = false,
+    val authorDeveloper: Boolean = false,
 )
 
 /** A review as a feed carries it: the review's own fields and the album's, side by side in one object. */
@@ -172,9 +212,10 @@ data class FeedReview(
     val albumTitle: String = "",
     val albumYear: Int = 0,
     val authorSupporter: Boolean = false,
+    val authorDeveloper: Boolean = false,
 ) {
     val review: Review
-        get() = Review(albumId, userId, authorName, hasAvatar, rating, body, createdAt, updatedAt, ups, downs, score, myVote, authorDeleted, authorSupporter)
+        get() = Review(albumId, userId, authorName, hasAvatar, rating, body, createdAt, updatedAt, ups, downs, score, myVote, authorDeleted, authorSupporter, authorDeveloper)
 
     /** The same entry with the review's counts and vote from [changed]. */
     fun with(changed: Review) = copy(ups = changed.ups, downs = changed.downs, score = changed.score, myVote = changed.myVote)
@@ -257,7 +298,10 @@ data class Notice(
         const val FRIEND_ACCEPTED = "friendAccepted"
         const val FRIEND_REVIEW = "friendReview"
         const val BADGE = "badge"
-        private val KINDS = setOf(REPLY, VOTE, FRIEND_REQUEST, FRIEND_ACCEPTED, FRIEND_REVIEW, BADGE)
+
+        /** Somebody named the reader with "@" in a post or a reply. */
+        const val MENTION = "mention"
+        private val KINDS = setOf(REPLY, VOTE, FRIEND_REQUEST, FRIEND_ACCEPTED, FRIEND_REVIEW, BADGE, MENTION)
     }
 }
 
@@ -277,10 +321,13 @@ private data class SharingBody(val sharesListening: Boolean)
 private data class CountsBody(val albums: Int, val tracks: Int)
 
 @Serializable
-private data class NewPostBody(val body: String, val song: Song? = null)
+private data class NewPostBody(val body: String, val song: Song? = null, val check: Boolean = false)
 
 @Serializable
-private data class NewReplyBody(val body: String, val parentId: String? = null)
+private data class NewReplyBody(val body: String, val parentId: String? = null, val check: Boolean = false)
+
+@Serializable
+private data class UsernameBody(val username: String)
 
 @Serializable
 private data class ValueBody(val value: Int)
@@ -330,6 +377,19 @@ suspend fun CommunityClient.deleteBanner() {
     send<Unit>("DELETE", "profile/banner", null, null)
 }
 
+/** Sets the reader's @username: once, for good. 409 when it is taken (or already set), 400 when it is not allowed. */
+suspend fun CommunityClient.setUsername(username: String): PersonProfile =
+    send("PUT", "profile/username", WireJson.encodeToString(UsernameBody.serializer(), UsernameBody(username)), PersonProfile.serializer())!!
+
+/** Whether the reader could take [username] now. Null when it could not be asked (a server without the route). */
+suspend fun CommunityClient.usernameAvailable(username: String): NameAvailability? =
+    runCatching { get("profile/username-available?username=" + java.net.URLEncoder.encode(username, "UTF-8"), NameAvailability.serializer()) }.getOrNull()
+
+/** Whose @username this is; null when it is nobody's, or could not be asked. */
+suspend fun CommunityClient.personByUsername(username: String): PersonByUsername? =
+    runCatching { get("people/by-username/" + escapeSegment(username), PersonByUsername.serializer()) }.getOrNull()
+
+/** Changes the display name; 409 while the last change is less than 14 days old, 400 for a name not allowed. */
 suspend fun CommunityClient.setDisplayName(name: String): PersonProfile =
     send("PUT", "profile", WireJson.encodeToString(DisplayNameBody.serializer(), DisplayNameBody(name)), PersonProfile.serializer())!!
 
@@ -405,8 +465,15 @@ private fun FeedPageWire.read(): FeedPage = FeedPage(
 )
 
 /** Posts on the reader's own page. */
-suspend fun CommunityClient.post(body: String, song: Song?): Post =
-    send("POST", "profile/posts", WireJson.encodeToString(NewPostBody.serializer(), NewPostBody(body, song)), Post.serializer())!!
+/**
+ * Posts on the reader's own page. With [check], a post that may offend is not posted: the server answers 422
+ * ([MAY_OFFEND]), and the app asks the reader first.
+ */
+suspend fun CommunityClient.post(body: String, song: Song?, check: Boolean = false): Post =
+    send("POST", "profile/posts", WireJson.encodeToString(NewPostBody.serializer(), NewPostBody(body, song, check)), Post.serializer())!!
+
+/** What the server answers a checked post or reply that may offend. */
+const val MAY_OFFEND = 422
 
 suspend fun CommunityClient.deletePost(postId: String) {
     send<Unit>("DELETE", "profile/posts/${escapeSegment(postId)}", null, null)
@@ -423,8 +490,8 @@ suspend fun CommunityClient.replies(ownerId: String, postId: String): List<Reply
     get(postPath(ownerId, postId) + "/replies", RepliesWire.serializer()).items
 
 /** [parentId]: the reply this answers; null for a reply to the post itself. */
-suspend fun CommunityClient.reply(ownerId: String, postId: String, parentId: String?, body: String): Reply =
-    send("POST", postPath(ownerId, postId) + "/replies", WireJson.encodeToString(NewReplyBody.serializer(), NewReplyBody(body, parentId)), Reply.serializer())!!
+suspend fun CommunityClient.reply(ownerId: String, postId: String, parentId: String?, body: String, check: Boolean = false): Reply =
+    send("POST", postPath(ownerId, postId) + "/replies", WireJson.encodeToString(NewReplyBody.serializer(), NewReplyBody(body, parentId, check)), Reply.serializer())!!
 
 suspend fun CommunityClient.deleteReply(ownerId: String, postId: String, replyId: String) {
     send<Unit>("DELETE", postPath(ownerId, postId) + "/replies/${escapeSegment(replyId)}", null, null)

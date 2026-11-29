@@ -61,7 +61,10 @@ import com.rpm.player.core.cloud.Post
 import com.rpm.player.core.cloud.Reply
 import com.rpm.player.core.cloud.avatarAddress
 import com.rpm.player.phone.design.GlassButton
+import com.rpm.player.phone.design.ActionSheet
+import com.rpm.player.phone.design.DialogKey
 import com.rpm.player.phone.design.Glyph
+import com.rpm.player.phone.design.KeyRole
 import com.rpm.player.phone.design.Ink
 import com.rpm.player.phone.design.OverChrome
 import com.rpm.player.phone.design.PageTitle
@@ -114,11 +117,23 @@ internal fun CloseKey(onClose: () -> Unit) {
  * @param me the reader's user id, to tell their own replies from other people's.
  */
 @Composable
-internal fun ThreadPage(page: PersonPage, post: Post, images: ImageLoader, me: String?, bottomRoom: Dp, ownerSupporter: Boolean, onOpenPerson: (String) -> Unit) {
+internal fun ThreadPage(
+    page: PersonPage,
+    post: Post,
+    images: ImageLoader,
+    me: String?,
+    bottomRoom: Dp,
+    ownerSupporter: Boolean,
+    onOpenPerson: (String) -> Unit,
+    /** Asks to delete the post open here; only for the reader's own post. */
+    onDeletePost: ((Post) -> Unit)? = null,
+) {
     val scope = rememberCoroutineScope()
     val backdrop = rememberBackdrop()
     var menu by remember { mutableStateOf<Pair<Reply, Rect>?>(null) }
     var reporting by remember { mutableStateOf<Reply?>(null) }
+    // Where the post's own menu key is, while its menu is open.
+    var postMenuAt by remember { mutableStateOf<Rect?>(null) }
     BackHandler { page.closeThread() }
 
     Box(Modifier.fillMaxSize()) {
@@ -126,8 +141,21 @@ internal fun ThreadPage(page: PersonPage, post: Post, images: ImageLoader, me: S
             // The page owner's chosen background, as on the page the thread belongs to.
             PageGroundView(page.profile?.pageGround.orEmpty())
             Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().imePadding()) {
-                Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp)) {
+                Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                     Spacer(Modifier.weight(1f))
+                    // The reader's own post can be deleted from here, as from its card.
+                    if (onDeletePost != null && post.ownerId == me) {
+                        var at by remember { mutableStateOf(Rect.Zero) }
+                        val more = stringResource(R.string.Common_MoreOptions)
+                        Box(
+                            Modifier
+                                .size(44.dp)
+                                .onGloballyPositioned { at = it.boundsInRoot() }
+                                .semantics { contentDescription = more }
+                                .clickable(remember { MutableInteractionSource() }, indication = null, role = Role.Button) { postMenuAt = at },
+                            contentAlignment = Alignment.Center,
+                        ) { BasicText(Glyph.more, style = icon(15f).copy(color = Ink.white(0xCC))) }
+                    }
                     CloseKey { page.closeThread() }
                 }
                 LazyColumn(Modifier.weight(1f).padding(horizontal = MARGIN)) {
@@ -159,6 +187,10 @@ internal fun ThreadPage(page: PersonPage, post: Post, images: ImageLoader, me: S
             }
             OverChrome { PullDownMenu(backdrop, at, items, onDismiss = { menu = null }) }
         }
+        postMenuAt?.let { at ->
+            val item = PullItem(stringResource(R.string.Rpm_Profile_DeletePost), destructive = true) { onDeletePost?.invoke(post) }
+            OverChrome { PullDownMenu(backdrop, at, listOf(item), onDismiss = { postMenuAt = null }) }
+        }
         reporting?.let { reply ->
             OverChrome {
                 ReportSheet(
@@ -184,11 +216,11 @@ private fun Head(post: Post, page: PersonPage, images: ImageLoader, me: String?,
         ) {
             PersonPicture(page.photo, name, 40.dp, images)
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                BasicText(name, style = system(15f, FontWeight.SemiBold).copy(color = if (supporter) Ink.gold else Color.White))
+                BasicText(name, style = system(15f, FontWeight.SemiBold).copy(color = if (post.authorDeveloper) DEVELOPER else if (supporter) Ink.gold else Color.White))
                 BasicText(written(post.createdAt), style = display(11f).copy(color = Ink.white(0x77)))
             }
         }
-        BasicText(post.body, style = display(15f).copy(color = Ink.white(0xEE)))
+        PostText(post.body, style = display(15f).copy(color = Ink.white(0xEE)))
         post.song?.let { song ->
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                 BasicText(Glyph.play, style = icon(9f).copy(color = Ink.white(0xAA)))
@@ -231,9 +263,9 @@ private fun ReplyRow(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         PersonPicture(if (reply.authorDeleted) null else rememberFace(reply.userId, reply.hasAvatar), name, 26.dp, images)
-                        Byline(name, reply.createdAt, gold = reply.authorSupporter)
+                        Byline(name, reply.createdAt, gold = reply.authorSupporter, developer = reply.authorDeveloper)
                     }
-                    BasicText(reply.body, style = display(14f).copy(color = Ink.white(0xE6)))
+                    PostText(reply.body, style = display(14f).copy(color = Ink.white(0xE6)))
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         VoteKeys(reply.ups, reply.downs, reply.myVote, enabled = !mine, onVote = onVote)
                         Spacer(Modifier.weight(1f))
@@ -371,6 +403,7 @@ private fun NoticeRow(note: Notice, images: ImageLoader, onOpen: () -> Unit, onA
         Notice.FRIEND_ACCEPTED -> stringResource(R.string.Rpm_Notify_FriendAccepted, who)
         Notice.FRIEND_REVIEW -> stringResource(R.string.Rpm_Notify_FriendReview, who, note.albumTitle.orEmpty())
         Notice.BADGE -> note.badgeId?.let(ProfileBadges::byId)?.let { stringResource(R.string.Rpm_Notify_Badge, stringResource(it.name)) }.orEmpty()
+        Notice.MENTION -> stringResource(R.string.Rpm_Notify_Mention, who)
         else -> ""
     }
     Row(
@@ -394,5 +427,39 @@ private fun NoticeRow(note: Notice, images: ImageLoader, onOpen: () -> Unit, onA
             }
         }
         if (!note.read) Box(Modifier.padding(top = 6.dp).size(8.dp).clip(CircleShape).background(Ink.red))
+    }
+}
+
+/**
+ * The question asked before one of the reader's own posts is deleted, on the Feed tab, their own page and the post's
+ * replies: a delete cannot be taken back, and takes the replies with it.
+ */
+@Composable
+internal fun DeletePostSheet(backdrop: com.rpm.player.phone.design.Backdrop, onDelete: () -> Unit, onCancel: () -> Unit) {
+    OverChrome {
+        ActionSheet(
+            backdrop,
+            stringResource(R.string.Feed_DeleteTitle),
+            stringResource(R.string.Feed_DeleteBody),
+            listOf(DialogKey(stringResource(R.string.Feed_Delete), KeyRole.Destructive, onDelete)),
+            DialogKey(stringResource(R.string.Common_Cancel), KeyRole.Cancel, onCancel),
+        )
+    }
+}
+
+/**
+ * The question asked when the server finds a post may offend: post it anyway, or go back and change it. The post is
+ * not sent until the writer says so.
+ */
+@Composable
+internal fun MayOffendSheet(backdrop: com.rpm.player.phone.design.Backdrop, onPostAnyway: () -> Unit, onEdit: () -> Unit) {
+    OverChrome {
+        ActionSheet(
+            backdrop,
+            stringResource(R.string.Feed_MayOffendTitle),
+            stringResource(R.string.Feed_MayOffendBody),
+            listOf(DialogKey(stringResource(R.string.Feed_PostAnyway), KeyRole.Destructive, onPostAnyway)),
+            DialogKey(stringResource(R.string.Feed_EditPost), KeyRole.Cancel, onEdit),
+        )
     }
 }
