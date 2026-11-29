@@ -50,9 +50,11 @@ class SignIn(
     private val scope: CoroutineScope,
     private val bringBack: () -> Unit,
     private val online: () -> Boolean = { true },
+    /** A new account was just made and confirmed: see [SignUp]. */
+    private val onNewAccount: () -> Unit = {},
 ) {
     /** Making an account, on the same screen. A sign-in of an account that was never confirmed opens its code step. */
-    val signUp = SignUp(auth, scope, online)
+    val signUp = SignUp(auth, scope, online, onNewAccount)
 
     /**
      * The text in the sign-in card's email field. It is held here and not by the card, so it is kept while the reset

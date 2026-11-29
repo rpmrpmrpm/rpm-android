@@ -26,6 +26,11 @@ class SignUp(
     private val auth: AuthClient,
     private val scope: CoroutineScope,
     private val online: () -> Boolean,
+    /**
+     * A new account was just confirmed. The welcome, the first-run hints and the Feed tab's introduction are kept per
+     * phone, so the app puts them back here: an account made on a phone that had rpm already starts at the beginning.
+     */
+    private val onNewAccount: () -> Unit = {},
 ) {
     /** Which card of sign-up is up. */
     sealed interface Step {
@@ -89,10 +94,14 @@ class SignUp(
             when (val answer = auth.confirm(at.email, code)) {
                 // The account is live: sign it in with the password it was made with. A second Confirm after a failed
                 // sign-in is safe, because the service answers a confirmed account as done.
-                SignUpAnswer.Done -> when (auth.login(at.email, at.password)) {
-                    is LoginAnswer.In -> go(null)
-                    LoginAnswer.WrongPassword -> trouble = Said(R.string.Login_WrongPassword)
-                    else -> trouble = Said(R.string.Login_Unable)
+                SignUpAnswer.Done -> {
+                    // Before the sign-in, so the new account's first screen already shows the welcome.
+                    onNewAccount()
+                    when (auth.login(at.email, at.password)) {
+                        is LoginAnswer.In -> go(null)
+                        LoginAnswer.WrongPassword -> trouble = Said(R.string.Login_WrongPassword)
+                        else -> trouble = Said(R.string.Login_Unable)
+                    }
                 }
                 else -> trouble = Said(said(answer))
             }

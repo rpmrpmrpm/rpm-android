@@ -55,7 +55,7 @@ class PhoneApplication : RpmApplication() {
      * while the browser is open.
      */
     val signIn: SignIn by lazy {
-        SignIn(services.auth, services.scope, bringBack = ::bringToFront, online = ::online)
+        SignIn(services.auth, services.scope, bringBack = ::bringToFront, online = ::online, onNewAccount = { settings.replayWelcome() })
     }
 
     /**
