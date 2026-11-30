@@ -299,6 +299,7 @@ private fun Results(
                 ResultRow(
                     title = albumTitle(album),
                     line = albumArtist(album),
+                    explicit = album.tracks.any { it.tags?.advisory == EXPLICIT },
                     onClick = { onOpenAlbum(album) },
                     onMenu = null,
                     modifier = firstOf(album),
@@ -365,6 +366,7 @@ private fun TrackRow(hit: TrackHit, collection: Collection, images: ImageLoader,
     }
     ResultRow(
         title = hit.track.title.orEmpty(),
+        explicit = hit.track.tags?.advisory == EXPLICIT,
         line = listOfNotNull(hit.track.artist?.takeIf { it.isNotBlank() }, hit.album.album.takeIf { it.isNotBlank() }).joinToString(" · ").ifEmpty { null },
         onClick = { actions.play(listOf(q), 0) },
         onMenu = { self ->
@@ -384,6 +386,7 @@ private fun TrackRow(hit: TrackHit, collection: Collection, images: ImageLoader,
 private fun ResultRow(
     title: String,
     line: String?,
+    explicit: Boolean = false,
     onClick: () -> Unit,
     onMenu: ((FocusRequester) -> Unit)?,
     modifier: Modifier,
@@ -413,7 +416,7 @@ private fun ResultRow(
             Box(Modifier.size(ROW_PICTURE)) { picture() }
             Spacer(Modifier.width(16.s))
             Column(verticalArrangement = Arrangement.spacedBy(2.s)) {
-                Text(title, style = ui(CARD_TITLE_TEXT, FontWeight.SemiBold), color = Ink.Card, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                MarkedTitle(title, explicit, ui(CARD_TITLE_TEXT, FontWeight.SemiBold), Ink.Card)
                 if (line != null) Text(line, style = ui(CARD_LINE_TEXT), color = Ink.Dim, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }

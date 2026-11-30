@@ -936,6 +936,14 @@ private fun QuickEntry(
     val picture: Any?
     val title: String
     val line: String
+    // The E after the title: a song by its own tags, a record or a list by any of its songs (as their cards on home are
+    // marked). A mixtape and a station are not marked: what they play is not known ahead.
+    val explicit = when (pick) {
+        is QuickPick.Song -> pick.track.tags?.advisory == EXPLICIT
+        is QuickPick.OfAlbum -> pick.album.tracks.any { it.tags?.advisory == EXPLICIT }
+        is QuickPick.OfList -> pick.list.tracks.any { it.tags?.advisory == EXPLICIT }
+        is QuickPick.OfStation, is QuickPick.Radio -> false
+    }
     when (pick) {
         is QuickPick.Song -> {
             picture = pick.album?.let { collection.cover(it) }
@@ -1006,7 +1014,7 @@ private fun QuickEntry(
             }
             Spacer(Modifier.width(14.px))
             Column(verticalArrangement = Arrangement.spacedBy(3.px)) {
-                Text(title, style = ui(CARD_TITLE_TEXT, FontWeight.SemiBold), color = Ink.Card, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                MarkedTitle(title, explicit, ui(CARD_TITLE_TEXT, FontWeight.SemiBold), Ink.Card)
                 Text(line, style = ui(CARD_LINE_TEXT), color = Ink.Dim, maxLines = 1, overflow = if (focused) TextOverflow.Clip else TextOverflow.Ellipsis, modifier = Modifier.readAcross(focused))
             }
         }

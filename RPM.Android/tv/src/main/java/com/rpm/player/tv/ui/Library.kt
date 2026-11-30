@@ -603,7 +603,7 @@ private fun SearchResults(
                             }
                             Spacer(Modifier.width(16.s))
                             Column(verticalArrangement = Arrangement.spacedBy(4.s)) {
-                                Text(albumTitle(album), style = ui(CARD_TITLE_TEXT, FontWeight.SemiBold), color = Ink.Card, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                MarkedTitle(albumTitle(album), album.tracks.any { it.tags?.advisory == EXPLICIT }, ui(CARD_TITLE_TEXT, FontWeight.SemiBold), Ink.Card, maxLines = 2)
                                 Text(albumArtist(album), style = ui(CARD_LINE_TEXT), color = Ink.Dim, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
                         }

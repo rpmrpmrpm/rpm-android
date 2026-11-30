@@ -191,3 +191,27 @@ fun ExplicitBadge(size: Dp) {
         )
     }
 }
+
+/**
+ * A row's title on one line, with the E after it when the song, record or list holds explicit lyrics: 6 after the
+ * title, 16 high, as the record page's rows have it ([ExplicitBadge]). The title gives way to the E, never the E to
+ * the title. Every list of songs outside the player marks them so: home's Quick selection, an artist's and a genre's
+ * popular songs, and the searches.
+ */
+@Composable
+fun MarkedTitle(text: String, explicit: Boolean, style: TextStyle, color: Color, maxLines: Int = 1) {
+    androidx.compose.foundation.layout.Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+        Text(
+            text,
+            style = style,
+            color = color,
+            maxLines = maxLines,
+            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f, fill = false),
+        )
+        if (explicit) {
+            androidx.compose.foundation.layout.Spacer(Modifier.size(width = 6.s, height = 1.s))
+            ExplicitBadge(16.s)
+        }
+    }
+}

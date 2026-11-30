@@ -519,7 +519,7 @@ private fun SongEntry(track: CloudTrack, album: CloudAlbum, collection: Collecti
             }
             Spacer(Modifier.width(14.px))
             Column(verticalArrangement = Arrangement.spacedBy(3.px)) {
-                Text(track.title.orEmpty(), style = ui(CARD_TITLE_TEXT, FontWeight.SemiBold), color = Ink.Card, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                MarkedTitle(track.title.orEmpty(), track.tags?.advisory == EXPLICIT, ui(CARD_TITLE_TEXT, FontWeight.SemiBold), Ink.Card)
                 Text(albumTitle(album), style = ui(CARD_LINE_TEXT), color = Ink.Dim, maxLines = 1, overflow = if (focused) TextOverflow.Clip else TextOverflow.Ellipsis, modifier = Modifier.readAcross(focused))
             }
         }
