@@ -61,6 +61,10 @@ class PlaylistMergeTest {
         val calm = GeneratedListLook.of("Calm", null, 0)!!
         assertEquals(false, calm.roomed)
         assertEquals(true, GeneratedListLook.of("RightNow", null, 0)!!.roomed)
+        // Every list made from listening stands on the room, not only "Your mix" and the first four.
+        for (kind in listOf("LateNight", "Rediscover", "MostPlayed", "RecentlyAdded", "NeverPlayed", "KeepSkipping")) {
+            assertEquals(kind, true, GeneratedListLook.of(kind, null, 0)!!.roomed)
+        }
         assertNull(GeneratedListLook.of("NoSuchKind", null, 0))
         // The lettering is readable on the border at large-text strength.
         assert(GeneratedListLook.contrast(calm.text, calm.border) >= 2.5)

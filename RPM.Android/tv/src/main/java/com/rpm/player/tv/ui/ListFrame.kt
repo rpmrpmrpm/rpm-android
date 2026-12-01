@@ -75,8 +75,8 @@ fun ListPicture(list: TrackList, collection: Collection, images: ImageLoader, dr
     }
 }
 
-/** The lists whose picture is a room rather than a figure (CoverOverlay.Roomed). */
-private val ROOMED = setOf("RightNow", "OnRepeat", "FavoriteTracks", "FirstListens", "LovedAndForgotten")
+/** The lists whose picture is a room rather than a figure (CoverOverlay.Roomed): the phone's own set. */
+private val ROOMED = com.rpm.player.core.library.GeneratedListLook.ROOMED
 
 /** Maps the frame's grey to a mix of [border] (black) and [text] (white), alpha kept: the desktop's
  * table filter, which is linear and so a colour matrix. */

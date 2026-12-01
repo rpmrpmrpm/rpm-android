@@ -70,11 +70,14 @@ object GeneratedListLook {
         return of(kind, list.genre, list.decade)
     }
 
-    /** The five lists that have nothing to put behind the window and stand on the room instead. Every
-     * generated list is framed; these get the frame and the room, and not a picture. */
+    /** The lists made from listening, which stand on the room (the desktop's CoverOverlay.Roomed). Every
+     * generated list is framed; these get the frame and the room, and not a picture. The mood lists keep theirs. */
     fun roomed(kind: String): Boolean = kind in ROOMED
 
-    private val ROOMED = setOf("RightNow", "OnRepeat", "FavoriteTracks", "FirstListens", "LovedAndForgotten")
+    val ROOMED = setOf(
+        "RightNow", "OnRepeat", "FavoriteTracks", "FirstListens", "LovedAndForgotten", "Rediscover", "LateNight",
+        "MostPlayed", "RecentlyAdded", "RecentlyPlayed", "NeverPlayed", "PlayedNotLoved", "KeepSkipping",
+    )
 
     /** Three neighbours off the ring, chosen by the seed, in light order. The span (one step or two) is rolled
      * from bit 11 of the seed, so the generated covers do not all have the same harmony. */
