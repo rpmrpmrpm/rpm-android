@@ -96,6 +96,68 @@ class ListensClientTest {
         assertNull(client(mutableListOf()) { 404 to "{}" }.nextReading("L", 1, "en", "UTC"))
     }
 
+    @Test fun listPlaysArePutWholeUnderTheDevice() = runTest {
+        val asked = mutableListOf<Request>()
+        val cloud = client(asked) { 200 to """{"stamp":1764500001}""" }
+
+        val stamp = cloud.putListPlays(ListPlaysReport("phone-1", listOf(ListPlaysEntry("generated:Calm||0", 3, 1_764_500_000_000))))
+
+        assertEquals(1_764_500_001, stamp)
+        val request = asked.single()
+        assertEquals("PUT", request.method)
+        assertEquals("/cloud/list-plays", request.url.encodedPath)
+        val json = Json.parseToJsonElement(body(request)).jsonObject
+        assertEquals("phone-1", json["deviceId"]!!.jsonPrimitive.content)
+        val row = json["lists"]!!.jsonArray.single().jsonObject
+        assertEquals("generated:Calm||0", row["key"]!!.jsonPrimitive.content)
+        assertEquals(3L, row["plays"]!!.jsonPrimitive.long)
+        assertEquals(1_764_500_000_000L, row["lastPlayedAt"]!!.jsonPrimitive.long)
+    }
+
+    @Test fun listPlaysAreReadSinceTheCursor() = runTest {
+        val asked = mutableListOf<Request>()
+        val cloud = client(asked) {
+            200 to """{"rows":[{"key":"playlist:p1","deviceId":"pc","plays":4,"lastPlayedAt":1764500000000,"updatedAt":1764500002}]}"""
+        }
+
+        val rows = cloud.listPlays(1_764_400_000)
+
+        assertEquals(listOf(ListPlaysRow("playlist:p1", "pc", 4, 1_764_500_000_000, 1_764_500_002)), rows)
+        val request = asked.single()
+        assertEquals("GET", request.method)
+        assertEquals("/cloud/list-plays", request.url.encodedPath)
+        assertEquals("1764400000", request.url.queryParameter("since"))
+    }
+
+    /** A pass reads the other devices' rows, moves the cursor, then sends this device's changed totals once. */
+    @Test fun aListPlaysPassReadsThenSendsWhatChanged() = runTest {
+        val asked = mutableListOf<Request>()
+        val cloud = client(asked) { request ->
+            if (request.method == "GET") 200 to """{"rows":[{"key":"generated:Calm||0","deviceId":"pc","plays":2,"lastPlayedAt":100,"updatedAt":50}]}"""
+            else 200 to """{"stamp":60}"""
+        }
+        val plays = com.rpm.player.core.library.ListPlays(
+            java.nio.file.Files.createTempDirectory("rpm-list-plays").toFile().resolve("list-plays.json"),
+            kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Unconfined),
+        )
+        plays.noteNow("u", "generated:Calm||0", 200)
+        val sync = com.rpm.player.core.library.ListPlaysSync(cloud, plays)
+
+        sync.run("u", "phone-1")
+
+        assertEquals(listOf("GET", "PUT"), asked.map { it.method })
+        assertEquals("0", asked[0].url.queryParameter("since"))
+        val row = Json.parseToJsonElement(body(asked[1])).jsonObject["lists"]!!.jsonArray.single().jsonObject
+        assertEquals(1L, row["plays"]!!.jsonPrimitive.long)
+        assertEquals(com.rpm.player.core.library.ListPlay(3, 200), plays.merged("u")["generated:Calm||0"])
+
+        // Nothing changed since: the next pass reads from the cursor and sends nothing.
+        asked.clear()
+        sync.run("u", "phone-1")
+        assertEquals(listOf("GET"), asked.map { it.method })
+        assertEquals("50", asked[0].url.queryParameter("since"))
+    }
+
     /** A cloud client whose every request is answered by [answer], with a signed-in session whose token is fresh. */
     private fun client(asked: MutableList<Request>, answer: (Request) -> Pair<Int, String>): CloudClient {
         val http = OkHttpClient.Builder()

@@ -112,7 +112,24 @@ class TrackActions(
     val rateAlbum: (CloudAlbum, Int) -> Unit,
     /** Start radio: the track plays now and the queue keeps filling with songs like whichever one is playing. */
     val startRadio: (Queued) -> Unit = {},
-)
+) {
+    /** These actions with [started] called after each [play]: a list's page, where every Play, Shuffle and song started
+     * is a start of the list ([com.rpm.player.core.library.ListStarts]). Play next and Add to queue are not. */
+    fun countingStarts(started: () -> Unit): TrackActions = TrackActions(
+        play = { queue, start ->
+            play(queue, start)
+            started()
+        },
+        playNext = playNext,
+        addToQueue = addToQueue,
+        mark = mark,
+        fileIn = fileIn,
+        fileNew = fileNew,
+        markAlbum = markAlbum,
+        rateAlbum = rateAlbum,
+        startRadio = startRadio,
+    )
+}
 
 /**
  * The record page, and the list page, which is the same page: the desktop's `Record.cs` and

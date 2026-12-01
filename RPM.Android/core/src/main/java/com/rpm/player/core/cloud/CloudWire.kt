@@ -155,6 +155,34 @@ data class ListensReport(val deviceId: String, val listens: List<CloudListen>)
 @Serializable
 data class ListensWritten(val receivedAt: Long = 0)
 
+/** This device's running total for one list, as `PUT cloud/list-plays` takes it: [key] is the list's key
+ * ([com.rpm.player.core.library.ListPlays.keyOf]), [lastPlayedAt] Unix milliseconds. Written whole, so sending the same
+ * row twice changes nothing. */
+@Serializable
+data class ListPlaysEntry(val key: String, val plays: Long, val lastPlayedAt: Long)
+
+/** One report of this device's list totals, at most 200 rows (the store refuses a larger one whole). */
+@Serializable
+data class ListPlaysReport(val deviceId: String, val lists: List<ListPlaysEntry>)
+
+@Serializable
+data class ListPlaysWritten(val stamp: Long = 0)
+
+/** One device's running total for one list, as `GET cloud/list-plays` returns it. [updatedAt] is the store's write
+ * stamp (Unix seconds), which the next read starts from. */
+@Serializable
+data class ListPlaysRow(
+    val key: String = "",
+    val deviceId: String = "",
+    val plays: Long = 0,
+    /** Unix milliseconds on the device that played it. */
+    val lastPlayedAt: Long = 0,
+    val updatedAt: Long = 0,
+)
+
+@Serializable
+data class ListPlaysPage(val rows: List<ListPlaysRow> = emptyList())
+
 /** A press of "Generate new" on one generated list: its [id], this device's own count of presses ([reading]), and the
  * app's language and IANA time zone. */
 @Serializable

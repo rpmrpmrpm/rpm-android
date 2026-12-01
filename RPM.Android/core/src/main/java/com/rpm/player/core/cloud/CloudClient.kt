@@ -139,6 +139,15 @@ class CloudClient(private val http: OkHttpClient, private val auth: AuthClient) 
     suspend fun putListens(report: ListensReport): Long =
         send("PUT", "cloud/listens", WireJson.encodeToString(ListensReport.serializer(), report), ListensWritten.serializer()).receivedAt
 
+    /** Every device's list play totals written at or after [since] (the store's stamp, Unix seconds; inclusive, so the
+     * newest row comes back on every read). 0 reads them all. */
+    suspend fun listPlays(since: Long): List<ListPlaysRow> =
+        get("cloud/list-plays?since=$since", ListPlaysPage.serializer()).rows
+
+    /** Writes this device's list play totals, at most 200 rows. Returns the store's stamp of the write. */
+    suspend fun putListPlays(report: ListPlaysReport): Long =
+        send("PUT", "cloud/list-plays", WireJson.encodeToString(ListPlaysReport.serializer(), report), ListPlaysWritten.serializer()).stamp
+
     /**
      * The generated lists, or null if there are none (404). [language] is the app's interface language and [zone] the
      * device's IANA time zone: the store names the lists it cuts in that language, and cuts Your mix and the holiday

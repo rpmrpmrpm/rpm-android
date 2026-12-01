@@ -6,6 +6,7 @@ import com.rpm.player.core.cloud.CloudClient
 import com.rpm.player.core.cloud.ListensReport
 import com.rpm.player.core.cloud.TrackPlaysEntry
 import com.rpm.player.core.cloud.TrackPlaysReport
+import com.rpm.player.core.library.ListPlaysSync
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -34,6 +35,8 @@ class TrackPlaysSync(
     private val listens: ListenLog,
     private val scope: CoroutineScope,
     private val clock: () -> Long,
+    /** The list plays, read and sent in the same pass under the same device id. */
+    private val lists: ListPlaysSync? = null,
 ) {
     private val passing = Mutex()
 
@@ -68,31 +71,45 @@ class TrackPlaysSync(
         val userId = auth.session.value?.userId ?: return@withLock
         lastPassMs = clock()
         try {
-            // A full report may leave more behind it, so the next one goes at once.
-            while (true) {
-                val (device, due) = log.forSync { deviceFor(userId) to unsent(MAX_ROWS) }
-                if (device == null || due.isEmpty()) break
-                cloud.putTrackPlays(TrackPlaysReport(device, due.map { TrackPlaysEntry(it.rpmId, it.plays, it.lastPlayedAt) }))
-                log.forSync { noteSent(due) }
-                Diag.i(TAG, "sent ${due.size} play totals")
-                if (due.size < MAX_ROWS) break
-            }
-
-            // The listens, under the device id the play totals go under. A device that has never counted a play has
-            // no id yet, and its listens wait for one: each listen that counted is also a play.
-            val device = log.forSync { deviceFor(userId) } ?: return@withLock
-            repeat(MAX_LISTEN_REPORTS) {
-                val due = listens.unsent(userId, MAX_LISTENS)
-                if (due.isEmpty()) return@withLock
-                cloud.putListens(ListensReport(device, due))
-                listens.noteSent(due)
-                Diag.i(TAG, "sent ${due.size} listens")
-                if (due.size < MAX_LISTENS) return@withLock
-            }
+            sendPlaysAndListens(userId)
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {
             // Nothing more is marked as sent. The next pass sends the same totals again.
+        }
+        // The list plays, under the same device id, in a step of their own: a store that refuses them does not hold
+        // back the listens, nor the other way round.
+        val lists = lists ?: return@withLock
+        try {
+            lists.run(userId, log.forSync { deviceFor(userId) })
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            // Read and sent again in the next pass.
+        }
+    }
+
+    private suspend fun sendPlaysAndListens(userId: String) {
+        // A full report may leave more behind it, so the next one goes at once.
+        while (true) {
+            val (device, due) = log.forSync { deviceFor(userId) to unsent(MAX_ROWS) }
+            if (device == null || due.isEmpty()) break
+            cloud.putTrackPlays(TrackPlaysReport(device, due.map { TrackPlaysEntry(it.rpmId, it.plays, it.lastPlayedAt) }))
+            log.forSync { noteSent(due) }
+            Diag.i(TAG, "sent ${due.size} play totals")
+            if (due.size < MAX_ROWS) break
+        }
+
+        // The listens, under the device id the play totals go under. A device that has never counted a play has
+        // no id yet, and its listens wait for one: each listen that counted is also a play.
+        val device = log.forSync { deviceFor(userId) } ?: return
+        repeat(MAX_LISTEN_REPORTS) {
+            val due = listens.unsent(userId, MAX_LISTENS)
+            if (due.isEmpty()) return
+            cloud.putListens(ListensReport(device, due))
+            listens.noteSent(due)
+            Diag.i(TAG, "sent ${due.size} listens")
+            if (due.size < MAX_LISTENS) return
         }
     }
 

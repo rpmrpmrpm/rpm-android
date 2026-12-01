@@ -481,6 +481,9 @@ private fun Shell(services: Services, settings: PhoneSettings, ready: LibrarySta
     // The question asked before a tap replaces a queue the person changed, while it is on screen (the iPhone's
     // `queueQuestion`). It is here and not on each page, because a tap on every page reaches [play].
     var queueQuestion by remember { mutableStateOf<QueueQuestion?>(null) }
+    // The list the question would start and what was tapped, counted as played only once an answer starts the list:
+    // Cancel starts nothing, and "Play now, keep queue" on a tapped song plays that song alone.
+    var questionList by remember { mutableStateOf<Pair<TrackList, Tapped>?>(null) }
     // The song the playlist picker is open for, or null while it is closed (the iPhone's `filing`). The song and not a
     // flag, because the picker needs to know only which song it is filing.
     var filing by remember { mutableStateOf<CloudTrack?>(null) }
@@ -522,12 +525,19 @@ private fun Shell(services: Services, settings: PhoneSettings, ready: LibrarySta
     val queueMenu = remember(songMenu) { songMenu.with(UpNext.ItIsTheQueue) }
 
     // Any list of songs from outside the queue: a record, a list, the marked songs. It replaces the queue, or asks
-    // first if the person changed the songs still to come (the iPhone's `AppModel.play`).
-    fun play(queue: List<Queued>, from: Int, tapped: Tapped) {
+    // first if the person changed the songs still to come (the iPhone's `AppModel.play`). A start of a whole [list] (its
+    // Play key, Shuffle, or a song tapped on its page) counts as one play of it ([ListStarts]).
+    fun play(queue: List<Queued>, from: Int, tapped: Tapped, list: TrackList? = null) {
         val player = controller ?: return
         when (val replacing = player.replacing(queue, from, tapped)) {
-            is Replacing.Clear -> player.start(replacing.start)
-            is Replacing.Asks -> queueQuestion = replacing.question
+            is Replacing.Clear -> {
+                player.start(replacing.start)
+                list?.let { services.listStarts.started(collection.shelf, it) }
+            }
+            is Replacing.Asks -> {
+                questionList = list?.let { it to tapped }
+                queueQuestion = replacing.question
+            }
         }
     }
 
@@ -607,10 +617,10 @@ private fun Shell(services: Services, settings: PhoneSettings, ready: LibrarySta
             images,
             playing,
             bottomRoom = chrome,
-            onPlay = { at -> play(queue(), at, Tapped.Song) },
-            onShuffle = { play(queue().shuffled(), 0, Tapped.List) },
+            onPlay = { at -> play(queue(), at, Tapped.Song, list) },
+            onShuffle = { play(queue().shuffled(), 0, Tapped.List, list) },
             onBack = onBack,
-            onPlayAll = { play(queue(), 0, Tapped.List) },
+            onPlayAll = { play(queue(), 0, Tapped.List, list) },
             framed = FramedList.of(list, shownName),
             // The menu at the top right. A generated list's other selection, only where the computer sent enough songs
             // for one.
@@ -1120,8 +1130,17 @@ private fun Shell(services: Services, settings: PhoneSettings, ready: LibrarySta
             onFiled = { filing = null },
             queueQuestion,
             onAnswered = { start ->
+                val asked = questionList
                 queueQuestion = null
-                start?.let { controller?.start(it) }
+                questionList = null
+                val player = controller
+                if (start != null && player != null) {
+                    player.start(start)
+                    // Discard replaces the queue with the list; keeping the queue plays the whole list only for a key.
+                    if (asked != null && (start is QueueStart.Replace || asked.second == Tapped.List)) {
+                        services.listStarts.started(collection.shelf, asked.first)
+                    }
+                }
             },
         )
         // The first-run hints, over everything but the phone on its side: the player's while it is up, the app's

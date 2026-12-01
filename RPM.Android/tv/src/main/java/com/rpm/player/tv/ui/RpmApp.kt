@@ -1017,8 +1017,13 @@ private fun Screens(
                                 classical = services.classicalMarks.isClassical(collection.shelf, it),
                             )
                         }
-                        is Route.OfList -> collection.list(route.listId)?.let {
-                            TrackPage(PageOf.OfList(it), collection, services.images, services.dossiers, services.albumFavourites, services.albumRatings, trackActions)
+                        is Route.OfList -> collection.list(route.listId)?.let { list ->
+                            // Play, Shuffle and a song started on a list's page each count as one start of the list,
+                            // on the person's own shelf ([com.rpm.player.core.library.ListStarts]).
+                            val counting = remember(trackActions, list, collection.shelf) {
+                                trackActions.countingStarts { if (controller != null) services.listStarts.started(collection.shelf, list) }
+                            }
+                            TrackPage(PageOf.OfList(list), collection, services.images, services.dossiers, services.albumFavourites, services.albumRatings, counting)
                         }
                         // The artists and genres screens. A page opened from them starts with no record to come back to.
                         Route.Artists -> ArtistsScreen(

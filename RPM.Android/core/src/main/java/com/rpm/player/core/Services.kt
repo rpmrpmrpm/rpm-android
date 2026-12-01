@@ -138,7 +138,14 @@ class Services(
     /** Every listen worth writing down, plays and skips, until the store's listening log has taken it. The store
      * cuts On repeat, Rediscover, Late night, First listens and the hourly lean of Your mix from it. */
     val listens = com.rpm.player.core.playback.ListenLog(File(context.filesDir, "listens.json"))
-    val trackPlaysSync = TrackPlaysSync(cloud, auth, trackPlays, listens, scope, clock)
+
+    /** How often each of the person's lists was started, here and on their other devices, which Quick selection on home
+     * is ranked by. Read and sent in the play totals' passes. */
+    val listPlays = com.rpm.player.core.library.ListPlays(File(context.filesDir, "list-plays.json"), scope)
+    val trackPlaysSync = TrackPlaysSync(cloud, auth, trackPlays, listens, scope, clock, com.rpm.player.core.library.ListPlaysSync(cloud, listPlays))
+
+    /** Where both apps count a list being started: every Play, Shuffle and song tapped on a list's page. */
+    val listStarts = com.rpm.player.core.library.ListStarts(auth, listPlays, clock) { trackPlaysSync.soon() }
 
     /** What this device plays in each part of the day, by genre, which the home banner's mood list is cut by. */
     val dayPartPlays = com.rpm.player.core.playback.DayPartPlays(File(context.filesDir, "day-part-plays.json"), scope)
@@ -169,7 +176,7 @@ class Services(
     val trackSources = TrackSources(computers, homeCatalogs, streamLinks, extension = TrackSources.extensionDecodes(), rate = streamRate, copies = copies)
 
     /** The cloud library with the paired computers' tracks merged in by rpmId. */
-    val library = LibraryRepository(cloud, auth, homeCatalogs, LibraryCache(context.cacheDir), scope, clock, dayPartPlays, starters, forceStarters) {
+    val library = LibraryRepository(cloud, auth, homeCatalogs, LibraryCache(context.cacheDir), scope, clock, dayPartPlays, starters, forceStarters, listPlays) {
         AppLanguage.of(context.resources.configuration.locales[0])
     }
 

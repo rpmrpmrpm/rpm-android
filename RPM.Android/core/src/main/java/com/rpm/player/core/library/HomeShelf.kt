@@ -90,8 +90,16 @@ object HomeShelf {
      * @param heard the plays to rank by: [Collection.plays], or those with the plays counted on this device since the
      *   collection was read laid over them ([Lists.withListens]), so what was played today is on home without reading
      *   the cloud again.
+     * @param listPlays every device's starts of each list, by its key ([ListPlays.merged]), which Quick selection's lists
+     *   on the person's own shelf are ranked by ([quickLists]).
      */
-    fun build(c: Collection, random: Random, moment: HomeMoment? = null, heard: Map<String, Plays> = c.plays): Home {
+    fun build(
+        c: Collection,
+        random: Random,
+        moment: HomeMoment? = null,
+        heard: Map<String, Plays> = c.plays,
+        listPlays: Map<String, ListPlay> = emptyMap(),
+    ): Home {
         // Each album's totals are worked out once, by its key. A comparator that summed an album's tracks on
         // every comparison took most of a second per row on a TV box. An album itself as a map key hashes
         // every one of its tracks on each lookup.
@@ -130,8 +138,8 @@ object HomeShelf {
         val taste = Taste.fromTaste(plays, traits, listenedKeys + suggested.map { it.key }, ROW_LENGTH, draw)
 
         val quick = when (c.shelf) {
-            // The lists as the iPhone deals them: the first generated lists, in the order the collection holds them.
-            Shelf.Own -> quick(c, heard, listened, c.lists.filter { it.generated }.take(QUICK_LISTS))
+            // The lists played last, on any device, then the first generated lists ([quickLists]).
+            Shelf.Own -> quick(c, heard, listened, quickLists(c.lists, listPlays))
             is Shelf.Borrowed -> recommendedQuick(c, madeForYou, shown = (suggested + added.take(ROW_LENGTH)).mapTo(HashSet()) { it.key }, draw)
         }
 
@@ -255,8 +263,34 @@ object HomeShelf {
         return if (name.isEmpty()) null else Taste.fold(artist) + "|" + name
     }
 
-    /** How many generated lists Quick selection deals from on the person's own shelf (`HomeSongs` on iPhone). */
-    private const val QUICK_LISTS = 8
+    /** How many lists Quick selection deals from on the person's own shelf (`HomeSongs` on iPhone). */
+    const val QUICK_LISTS = 8
+
+    /**
+     * The lists Quick selection deals on the person's own shelf, at most [QUICK_LISTS]: the lists started last on any
+     * device, newest first, generated and made alike (the desktop's `QueryMostPlayedPlaylists(count, newestFirst:
+     * true)`), then, while there is room, the first generated lists in the order the collection holds them, as before
+     * anything was counted. No list twice. A list never started, or one whose plays are not known here, only fills.
+     *
+     * @param plays every device's starts of each list, by its key ([ListPlays.keyOf]).
+     */
+    fun quickLists(lists: List<TrackList>, plays: Map<String, ListPlay>): List<TrackList> {
+        val played = if (plays.isEmpty()) emptyList() else lists
+            .mapNotNull { list -> ListPlays.keyOf(list)?.let(plays::get)?.takeIf { it.plays > 0 }?.let { list to it.lastPlayedAt } }
+            // Stable: two lists played at the same moment keep the collection's order.
+            .sortedByDescending { it.second }
+            .map { it.first }
+        val dealt = LinkedHashMap<String, TrackList>()
+        for (list in played) {
+            if (dealt.size >= QUICK_LISTS) break
+            dealt.putIfAbsent(list.id, list)
+        }
+        for (list in lists) {
+            if (dealt.size >= QUICK_LISTS) break
+            if (list.generated) dealt.putIfAbsent(list.id, list)
+        }
+        return dealt.values.toList()
+    }
 
     /** How many song radios Quick selection offers at most. The desktop's `QuickPicks.MostRadios`. */
     const val MOST_RADIOS = 2

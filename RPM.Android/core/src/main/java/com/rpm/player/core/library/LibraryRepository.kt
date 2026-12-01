@@ -102,6 +102,9 @@ class LibraryRepository(
     private val starters: List<com.rpm.player.core.cloud.CloudTrack> = emptyList(),
     /** Shows [starters] over a collection that has music too: a debuggable build's way to look at a new account. */
     private val forceStarters: Boolean = false,
+    /** How often each list was started on every device, which Quick selection on the own shelf is ranked by; null
+     * deals its lists as they come. */
+    private val listPlays: ListPlays? = null,
     /** The app's interface language, one of the five the strings come in. The store names the lists it cuts in it. */
     private val language: () -> String,
 ) {
@@ -236,11 +239,18 @@ class LibraryRepository(
 
     /** What [moment] was read from, which [freshenHome] compares with now: the mood clock's band, the part of the day,
      * the day, and the newest listen. */
-    private data class Stamp(val moods: List<Mood>, val part: DayPart, val day: Int, val newest: ListeningHistory.Listen?)
+    private data class Stamp(val moods: List<Mood>, val part: DayPart, val day: Int, val newest: ListeningHistory.Listen?, val newestList: Long)
 
     /** The moment home is built for ([HomeMoment]), with this device's listens (rpmId, Unix seconds) to lay over the
-     * plays, for one user and shelf. */
-    private class Moment(val user: String, val shelf: Shelf, val home: HomeMoment, val listens: List<Pair<String, Long>>, val stamp: Stamp)
+     * plays, and every device's list plays by key ([ListPlays.merged]), for one user and shelf. */
+    private class Moment(
+        val user: String,
+        val shelf: Shelf,
+        val home: HomeMoment,
+        val listens: List<Pair<String, Long>>,
+        val stamp: Stamp,
+        val lists: Map<String, ListPlay> = emptyMap(),
+    )
 
     /**
      * The moment home is built for, read at the first build of a load and kept for its other builds, so that a
@@ -296,7 +306,7 @@ class LibraryRepository(
 
     private fun stampNow(): Stamp {
         val local = Instant.ofEpochMilli(clock()).atZone(ZoneId.systemDefault())
-        return Stamp(MoodClock.order(local.hour), DayParts.of(local.hour), local.dayOfYear, ListeningHistory.listens.value.firstOrNull())
+        return Stamp(MoodClock.order(local.hour), DayParts.of(local.hour), local.dayOfYear, ListeningHistory.listens.value.firstOrNull(), listPlays?.newestAt() ?: 0)
     }
 
     /** The moment now, for [user]'s [shelf]. Reads [dayPartPlays], whose file is read the first time, so it runs off
@@ -309,15 +319,16 @@ class LibraryRepository(
         val own = shelf == Shelf.Own
         val genres = if (own) dayPartPlays?.genresAt(user, part).orEmpty() else emptyList()
         val listens = if (own) heard.filter { it.ref.shelf == Shelf.Own }.map { it.ref.rpmId to it.at } else emptyList()
-        val stamp = Stamp(MoodClock.order(local.hour), part, local.dayOfYear, heard.firstOrNull())
-        return Moment(user, shelf, HomeMoment(local.hour, local.dayOfYear, genres), listens, stamp)
+        val stamp = Stamp(MoodClock.order(local.hour), part, local.dayOfYear, heard.firstOrNull(), listPlays?.newestAt() ?: 0)
+        val lists = if (own) listPlays?.merged(user).orEmpty() else emptyMap()
+        return Moment(user, shelf, HomeMoment(local.hour, local.dayOfYear, genres), listens, stamp, lists)
     }
 
     private fun momentFor(user: String, shelf: Shelf): Moment =
         moment?.takeIf { it.user == user && it.shelf == shelf } ?: readMoment(user, shelf).also { moment = it }
 
     private fun homeOf(collection: Collection, seed: Long, moment: Moment, playsReadAt: Long): Home =
-        HomeShelf.build(collection, Random(seed), moment.home, Lists.withListens(collection.plays, moment.listens, playsReadAt / 1000))
+        HomeShelf.build(collection, Random(seed), moment.home, Lists.withListens(collection.plays, moment.listens, playsReadAt / 1000), moment.lists)
 
     init {
         scope.launch {
