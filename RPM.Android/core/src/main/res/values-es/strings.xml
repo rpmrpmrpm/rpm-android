@@ -5469,7 +5469,7 @@
     <string name="ProfileSetup_OnlineBody">Un punto junto a tu nombre se pone verde mientras usas rpm, para que tus amigos sepan que estás por aquí. Está desactivado hasta que lo actives y puedes cambiarlo cuando quieras en Ajustes.</string>
 
     <!-- Settings, My account: switch for the gold sparkles around a supporter's photo on their profile. -->
-    <string name="Rpm_Settings_ProfileGlow">Destellos alrededor de mi foto</string>
+    <string name="Rpm_Settings_ProfileGlow">Efecto de supporter en la foto de perfil</string>
 
     <!-- Settings, My account: hint under the Sparkle around my photo switch. -->
     <string name="Rpm_Settings_ProfileGlowHint">Como supporter, tu foto brilla con destellos dorados en tu perfil. Desactívalo y todos verán solo el anillo dorado.</string>

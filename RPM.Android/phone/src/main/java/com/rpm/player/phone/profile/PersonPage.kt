@@ -330,7 +330,7 @@ class PersonPage(
      */
     fun keepSwitches(found: PersonProfile) {
         if (!isOwn || found.userId != userId) return
-        profile = profile?.copy(sharesPresence = found.sharesPresence, glow = found.glow, supporter = found.supporter) ?: found
+        profile = profile?.copy(sharesPresence = found.sharesPresence, glow = found.glow) ?: found
     }
 
     /**

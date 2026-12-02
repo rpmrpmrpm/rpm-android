@@ -62,8 +62,9 @@ fun SettingsTab(
         }
     }
     val ownProfile = own?.profile
-    // The glow's switch is a supporter's only: whatever puts the sparkles on their own page.
-    val wearsGold = quota?.wearsMark == true || ownProfile?.supporter == true
+    // The glow's switch is a paying supporter's only (not a beta tester's), from the account's own plan: what puts the
+    // sparkles on their own page. The own profile carries no supporter field.
+    val wearsGold = quota?.wearsMark == true
 
     // Each time the tab is shown: how much the kept covers take (it asks the cache), and the plan again if the last
     // read failed.
