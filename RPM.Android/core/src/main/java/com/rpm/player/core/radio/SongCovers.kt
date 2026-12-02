@@ -1,12 +1,16 @@
 package com.rpm.player.core.radio
 
-import kotlinx.coroutines.delay
+import com.rpm.player.core.net.AnswerMarks
 import com.rpm.player.core.net.AppKey
 import com.rpm.player.core.net.Hosts
 import com.rpm.player.core.net.WireJson
 import com.rpm.player.core.net.await
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.Serializable
@@ -21,12 +25,18 @@ import java.text.Normalizer
  * the answer for every listener; a station repeats its songs, so most asks are answered from there at once.
  *
  * One ask per song for the life of the app, keyed on the artist and title folded (case, accents, spacing), and two
- * asks while the first is running share its answer. A song the API found no cover for is kept as having none; an
- * ask that failed (offline, refused) is forgotten, so the song is asked again the next time it plays.
+ * asks while the first is running share its answer. The ask runs in [scope], so a screen that is left does not stop it.
+ * A song the API found no cover for is kept as having none; an ask that failed (offline, refused) is forgotten, so the
+ * song is asked again the next time it plays. A busy answer (503, or no cover in a partial answer) is asked once more
+ * after the API's Retry-After; still busy then, it is forgotten like a failure.
  */
-class SongCovers(private val http: OkHttpClient) {
+class SongCovers(
+    private val http: OkHttpClient,
+    private val scope: CoroutineScope,
+    private val wait: suspend (Long) -> Unit = { delay(it) },
+) {
     private val lock = Mutex()
-    private val known = HashMap<String, CompletableDeferred<String?>>()
+    private val known = HashMap<String, Deferred<String?>>()
 
     /** The covers found so far, by the same key as [known], for [peek]: read on the main thread. */
     private val answered = java.util.concurrent.ConcurrentHashMap<String, String>()
@@ -38,34 +48,35 @@ class SongCovers(private val http: OkHttpClient) {
     suspend fun of(artist: String, title: String): String? {
         val key = keyOf(artist, title)
         if (key.isBlank()) return null
-        val (asked, mine) = lock.withLock {
-            known[key]?.let { it to false } ?: CompletableDeferred<String?>().also { known[key] = it }.let { it to true }
+        val asking = lock.withLock {
+            known[key] ?: scope.async(Dispatchers.IO) { settle(key, ask(artist, title)) }.also { known[key] = it }
         }
-        if (!mine) return asked.await()
-        val answer = try {
-            // A song nobody has asked about is looked up while the ask waits; one that takes longer than the API
-            // waits comes back "busy" (503), and is asked once more after the wait it names.
-            fetch(artist, title).let { first -> if (first == Answer.Busy) { delay(BUSY_WAIT_MS); fetch(artist, title) } else first }
-        } catch (e: CancellationException) {
-            lock.withLock { known.remove(key) }
-            asked.complete(null)
-            throw e
-        }
+        return asking.await()
+    }
+
+    /** One ask, and the one more after a busy answer. A song nobody has asked about is looked up while the ask waits;
+     * one that takes longer than the API waits comes back busy, and is asked once more after the wait it names. */
+    private suspend fun ask(artist: String, title: String): Answer {
+        val first = fetch(artist, title)
+        if (first !is Answer.Busy) return first
+        wait(first.retryAfterMs)
+        return fetch(artist, title)
+    }
+
+    private suspend fun settle(key: String, answer: Answer): String? {
         when (answer) {
             is Answer.Found -> answered[key] = answer.cover
-            Answer.Failed, Answer.Busy -> lock.withLock { known.remove(key) }
+            Answer.Failed, is Answer.Busy -> lock.withLock { known.remove(key) }
             Answer.None -> {}
         }
-        val cover = (answer as? Answer.Found)?.cover
-        asked.complete(cover)
-        return cover
+        return (answer as? Answer.Found)?.cover
     }
 
     private sealed interface Answer {
         data class Found(val cover: String) : Answer
         data object None : Answer
         data object Failed : Answer
-        data object Busy : Answer
+        data class Busy(val retryAfterMs: Long) : Answer
     }
 
     private suspend fun fetch(artist: String, title: String): Answer {
@@ -77,10 +88,12 @@ class SongCovers(private val http: OkHttpClient) {
         val request = Request.Builder().url(url).header(AppKey.HEADER, AppKey.VALUE).build()
         return try {
             http.newCall(request).await().use { response ->
-                if (response.code == 503) return Answer.Busy
+                val marks = AnswerMarks.of(response)
+                if (response.code == 503) return Answer.Busy(marks.retryAfterMs)
                 if (!response.isSuccessful) return Answer.Failed
                 val song = WireJson.decodeFromString(SongCover.serializer(), response.body.string())
-                song.cover?.takeIf { it.startsWith("https://") }?.let { Answer.Found(it) } ?: Answer.None
+                song.cover?.takeIf { it.startsWith("https://") }?.let { Answer.Found(it) }
+                    ?: if (marks.partial) Answer.Busy(marks.retryAfterMs) else Answer.None
             }
         } catch (e: CancellationException) {
             throw e
@@ -96,9 +109,6 @@ class SongCovers(private val http: OkHttpClient) {
     companion object {
         /** The size the cover is asked for: the player's sleeve on a 1080p screen, which the mini player shares. */
         const val COVER_SIZE = 600
-
-        /** How long a busy answer is waited out before the one more ask: the API's Retry-After. */
-        private const val BUSY_WAIT_MS = 5_000L
 
         /** The artist and title folded, so two spellings of one announcement share an answer. */
         fun keyOf(artist: String, title: String): String = fold(artist) + "\u0000" + fold(title)

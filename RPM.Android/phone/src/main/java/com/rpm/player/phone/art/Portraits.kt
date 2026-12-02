@@ -40,7 +40,8 @@ import kotlin.math.roundToInt
  *
  * The last [KEEP] cuts are kept in memory for the life of the app. The photograph each artist settled on
  * for each frame is kept too, so a page opened again is cut at once. A choice made while a photograph
- * could not be read is not stored, so the next request reads that photograph again.
+ * could not be read is not stored, so the next request reads that photograph again. Nor is a choice made
+ * from an answer the API marked as partial: the whole answer may name a square the part did not.
  */
 class Portraits(private val context: Context, private val images: ImageLoader, private val artwork: Artwork) {
 
@@ -86,29 +87,31 @@ class Portraits(private val context: Context, private val images: ImageLoader, p
         val ask = Ask(artist.lowercase(), scene)
         lock.withLock { settled[ask] }?.let { (url, fit) -> return cut(url, scene, fit) }
 
-        val said = artwork.of(artist, album) ?: return null
-        var allRead = true
+        val answer = artwork.said(artist, album) ?: return null
+        val said = answer.art
+        // A choice is kept only from a whole answer in which every square looked at could be read.
+        var settles = answer.whole
         var covered: String? = null
         for (square in said.thumbs.take(SQUARES_READ)) {
             val photograph = load(square)
             if (photograph == null) {
-                allRead = false
+                settles = false
                 continue
             }
             val faces = faces(photograph)
-            if (faces == null) allRead = false
+            if (faces == null) settles = false
             if (faces != null && ArtFrame.coversFace(faces.boxes, faces.width, faces.height, scene)) {
                 covered = covered ?: square
                 continue
             }
             val picture = filled(photograph, scene)
             remember(Cut(square, scene, Fit.FillFromTop), picture)
-            if (allRead) lock.withLock { settled[ask] = square to Fit.FillFromTop }
+            if (settles) lock.withLock { settled[ask] = square to Fit.FillFromTop }
             return picture
         }
         said.backgrounds.firstOrNull()?.let { backdrop ->
             cut(backdrop, scene, Fit.FindTheFace)?.let { picture ->
-                if (allRead) lock.withLock { settled[ask] = backdrop to Fit.FindTheFace }
+                if (settles) lock.withLock { settled[ask] = backdrop to Fit.FindTheFace }
                 return picture
             }
         }

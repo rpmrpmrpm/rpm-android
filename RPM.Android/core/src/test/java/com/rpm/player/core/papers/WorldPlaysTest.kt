@@ -3,7 +3,11 @@ package com.rpm.player.core.papers
 import com.rpm.player.core.cloud.CloudTrack
 import com.rpm.player.core.cloud.CloudTrackTags
 import com.rpm.player.core.library.CloudAlbum
+import com.rpm.player.core.net.Reply
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -28,7 +32,7 @@ class WorldPlaysTest {
 
     @Test fun aRecordIsAskedAboutOnce() = runBlocking {
         val asked = AtomicInteger()
-        val store = WorldPlays(scope) { asked.incrementAndGet(); PlaysAnswer(answer, partial = false) }
+        val store = WorldPlays(scope) { asked.incrementAndGet(); Reply(answer, whole = true, later = null) }
         assertEquals(first, store.plays(twentyOne))
         assertEquals(first, store.plays(twentyOne))
         assertEquals(1, asked.get())
@@ -37,7 +41,7 @@ class WorldPlaysTest {
 
     @Test fun noRecordIsKeptAsAnAnswer() = runBlocking {
         val asked = AtomicInteger()
-        val store = WorldPlays(scope) { asked.incrementAndGet(); PlaysAnswer(RecordPlays.EMPTY, partial = false) }
+        val store = WorldPlays(scope) { asked.incrementAndGet(); Reply(RecordPlays.EMPTY, whole = true, later = null) }
         assertEquals(emptyMap<TrackPlace, Long>(), store.plays(twentyOne))
         assertEquals(emptyMap<TrackPlace, Long>(), store.plays(twentyOne))
         assertEquals(1, asked.get())
@@ -54,17 +58,70 @@ class WorldPlaysTest {
 
     @Test fun aPartialAnswerIsNotKept() = runBlocking {
         val asked = AtomicInteger()
-        val store = WorldPlays(scope) { asked.incrementAndGet(); PlaysAnswer(answer, partial = true) }
+        val store = WorldPlays(scope) { asked.incrementAndGet(); Reply(answer, whole = false, later = null) }
         assertNotNull(store.plays(twentyOne))
         assertNull(store.cached(twentyOne))
         store.plays(twentyOne)
         assertEquals(2, asked.get())
     }
 
+    private val more = RecordPlays(
+        tracks = listOf(RecordPlays.Track(1, "Rolling in the Deep", "a")),
+        plays = listOf(RecordPlays.Plays("a", 9500, 101)),
+    )
+
+    /** A re-ask that has already answered [second]. */
+    private fun later(second: Reply<RecordPlays>?) = CompletableDeferred(second)
+
+    /** The one re-ask brings the whole answer: it is kept, and the screens are told. */
+    @Test fun aWholeReAskIsKeptAndTold() = runBlocking {
+        val second = CompletableDeferred<Reply<RecordPlays>?>()
+        val store = WorldPlays(scope) { Reply(answer, whole = false, later = second) }
+        val told = async { withTimeout(5_000) { store.arrivals.first() } }
+
+        assertEquals(first, store.plays(twentyOne))
+        second.complete(Reply(more, whole = true, later = null))
+        assertEquals(twentyOne, told.await())
+        assertEquals(mapOf(TrackPlace(1, 1) to 9500L), store.cached(twentyOne))
+    }
+
+    /** While the re-ask runs, the part is given again without a second request, and is not kept. */
+    @Test fun whileTheReAskRunsThePartIsNotAskedAgain() = runBlocking {
+        val asked = AtomicInteger()
+        val store = WorldPlays(scope) { asked.incrementAndGet(); Reply(answer, whole = false, later = CompletableDeferred()) }
+
+        store.plays(twentyOne)
+        assertEquals(first, store.plays(twentyOne))
+        assertEquals(1, asked.get())
+        assertNull(store.cached(twentyOne))
+    }
+
+    /** A re-ask that is still partial keeps nothing, so the next look asks the API again. */
+    @Test fun aReAskThatIsStillPartialKeepsNothing() = runBlocking {
+        val asked = AtomicInteger()
+        val store = WorldPlays(scope) { asked.incrementAndGet(); Reply(answer, whole = false, later = later(Reply(more, whole = false, later = null))) }
+
+        store.plays(twentyOne)
+        withTimeout(5_000) { while (asked.get() < 2) { delay(5); store.plays(twentyOne) } }
+        assertNull(store.cached(twentyOne))
+    }
+
+    /** A whole answer that arrives after sign-out belongs to the account that left. It is not kept. */
+    @Test fun aReAskThatArrivesAfterSignOutIsNotKept() = runBlocking {
+        val second = CompletableDeferred<Reply<RecordPlays>?>()
+        val store = WorldPlays(scope) { Reply(answer, whole = false, later = second) }
+
+        store.plays(twentyOne)
+        store.forget()
+        second.complete(Reply(more, whole = true, later = null))
+        delay(50)
+        assertNull(store.cached(twentyOne))
+    }
+
     @Test fun twoAsksAtOnceMakeOneRequest() = runBlocking {
         val asked = AtomicInteger()
         val gate = CompletableDeferred<Unit>()
-        val store = WorldPlays(scope) { asked.incrementAndGet(); gate.await(); PlaysAnswer(answer, partial = false) }
+        val store = WorldPlays(scope) { asked.incrementAndGet(); gate.await(); Reply(answer, whole = true, later = null) }
         val a = async { store.plays(twentyOne) }
         val b = async { store.plays(twentyOne) }
         gate.complete(Unit)
@@ -83,7 +140,7 @@ class WorldPlaysTest {
 
     @Test fun signingOutForgetsTheAnswers() = runBlocking {
         val asked = AtomicInteger()
-        val store = WorldPlays(scope) { asked.incrementAndGet(); PlaysAnswer(answer, partial = false) }
+        val store = WorldPlays(scope) { asked.incrementAndGet(); Reply(answer, whole = true, later = null) }
         store.plays(twentyOne)
         store.forget()
         store.plays(twentyOne)

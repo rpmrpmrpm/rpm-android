@@ -1,6 +1,7 @@
 package com.rpm.player.core.papers
 
 import com.rpm.player.core.cloud.ApiException
+import com.rpm.player.core.net.AnswerMarks
 import com.rpm.player.core.net.AppKey
 import com.rpm.player.core.net.Hosts
 import com.rpm.player.core.net.WireJson
@@ -49,8 +50,9 @@ data class Dossier(val article: EncyclopediaArticle?, val genres: List<String>) 
 }
 
 /** A dossier, and whether the papers it was built from were only part of an answer. A partial answer is
- * shown and kept nowhere: the API finishes it behind the reader, and the next read is served the rest. */
-data class DossierAnswer(val dossier: Dossier, val partial: Boolean)
+ * shown and kept nowhere: the API finishes it behind the reader. [Dossiers] asks once more after
+ * [retryAfterMs], the longest wait the API named. */
+data class DossierAnswer(val dossier: Dossier, val partial: Boolean, val retryAfterMs: Long = AnswerMarks.DEFAULT_WAIT_MS)
 
 /**
  * The Wikipedia text and the catalogue genres for a record, found the way the desktop finds them
@@ -75,15 +77,15 @@ class PapersClient(private val http: OkHttpClient) {
     suspend fun album(artist: String, album: String, tracks: Int, languages: List<String>): DossierAnswer {
         if (artist.isBlank() || album.isBlank()) return DossierAnswer(Dossier.NOTHING, partial = false)
 
-        val (papers, partial) = papers(artist, album, tracks)
+        val (papers, marks) = papers(artist, album, tracks)
 
         // The desktop drops a record with no title before it looks for its article
         // (`EncyclopediaLookup.Profile`), and its genres go with it.
         val record = papers.album?.takeIf { !it.title.isNullOrBlank() }
-            ?: return DossierAnswer(Dossier.NOTHING, partial)
+            ?: return DossierAnswer(Dossier.NOTHING, marks.partial, marks.retryAfterMs)
 
         val article = article(entity = null, record.links.orEmpty(), languages)
-        return DossierAnswer(Dossier(article, record.genres.orEmpty().filter { it.isNotBlank() }), partial)
+        return DossierAnswer(Dossier(article, record.genres.orEmpty().filter { it.isNotBlank() }), marks.partial, marks.retryAfterMs)
     }
 
     /**
@@ -104,15 +106,21 @@ class PapersClient(private val http: OkHttpClient) {
     suspend fun artist(name: String, records: List<AlbumSubject>, languages: List<String>): DossierAnswer {
         if (name.isBlank()) return DossierAnswer(Dossier.NOTHING, partial = false)
         var partial = false
+        var wait = 0L
         for (record in records.filter { !it.blank }.take(RECORDS_TRIED)) {
-            val (papers, part) = papers(record.artist, record.title, record.tracks)
-            partial = partial || part
+            val (papers, marks) = papers(record.artist, record.title, record.tracks)
+            if (marks.partial) {
+                partial = true
+                wait = maxOf(wait, marks.retryAfterMs)
+            }
             val act = recordsAct(papers) ?: continue
             val links = if (act.name.isNullOrBlank()) emptyList() else act.links.orEmpty()
-            return DossierAnswer(Dossier(article(act.wikidataId, links, languages), genres = emptyList()), partial)
+            return DossierAnswer(Dossier(article(act.wikidataId, links, languages), genres = emptyList()), partial, waitOf(partial, wait))
         }
-        return DossierAnswer(Dossier.NOTHING, partial)
+        return DossierAnswer(Dossier.NOTHING, partial, waitOf(partial, wait))
     }
+
+    private fun waitOf(partial: Boolean, wait: Long) = if (partial) wait else AnswerMarks.DEFAULT_WAIT_MS
 
     /** The act [papers]' record names, by the id it carries: the act half of the answer where that is the same act,
      * else the act asked for by the id (`metadata/artist/{mbid}`). Null where the record names no act or the catalogue
@@ -144,7 +152,7 @@ class PapersClient(private val http: OkHttpClient) {
     }
 
     /** The catalogue half: `metadata/papers` for an act, or for one of their records. */
-    private suspend fun papers(artist: String, album: String?, tracks: Int): Pair<CatalogPapers, Boolean> {
+    private suspend fun papers(artist: String, album: String?, tracks: Int): Pair<CatalogPapers, AnswerMarks> {
         val url = (Hosts.API + "metadata/papers").toHttpUrl().newBuilder()
             .addQueryParameter("artist", artist)
             .apply { if (!album.isNullOrBlank()) addQueryParameter("album", album) }
@@ -153,7 +161,7 @@ class PapersClient(private val http: OkHttpClient) {
         val request = Request.Builder().url(url).header(AppKey.HEADER, AppKey.VALUE).build()
         return http.newCall(request).await().use { response ->
             if (response.code !in 200..299) throw ApiException.Status(response.code)
-            WireJson.decodeFromString(CatalogPapers.serializer(), response.body.string()) to (response.header(PARTIAL) != null)
+            WireJson.decodeFromString(CatalogPapers.serializer(), response.body.string()) to AnswerMarks.of(response)
         }
     }
 
@@ -201,9 +209,6 @@ class PapersClient(private val http: OkHttpClient) {
     }
 
     companion object {
-        /** The header the RPM API sets on an answer that is only part of one. */
-        const val PARTIAL = "X-RPM-Partial"
-
         /** How many of an act's records are asked about before the act is taken to be in no catalogue. A cold question
          * can take the server several seconds, and they are asked one after another. */
         const val RECORDS_TRIED = 3

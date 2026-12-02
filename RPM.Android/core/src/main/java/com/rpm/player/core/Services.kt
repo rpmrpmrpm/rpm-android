@@ -231,10 +231,10 @@ class Services(
     val stationBlurbs = StationBlurbs(http)
 
     /** The cover of a record the reader does not have, for a review on a profile page. */
-    val albumCovers = com.rpm.player.core.library.AlbumCovers(http) { auth.accessToken() }
+    val albumCovers = com.rpm.player.core.library.AlbumCovers(http, scope) { auth.accessToken() }
 
     /** The cover of the song a station says it is playing, for the player and the mini player. */
-    val songCovers = SongCovers(http)
+    val songCovers = SongCovers(http, scope)
 
     /** Artist photos and logos, from the rpm API, kept on disk so a photo's address is known at once. */
     val artwork = Artwork(http, File(context.cacheDir, "artist-artwork.json"), scope)

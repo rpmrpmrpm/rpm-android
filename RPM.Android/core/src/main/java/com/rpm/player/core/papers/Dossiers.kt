@@ -8,7 +8,11 @@ import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import java.io.File
@@ -73,7 +77,10 @@ private fun norm(text: String) = text.trim().lowercase()
  * something in it is kept for 30 days and an empty one for 5, so a record that gets written up next
  * week is found next week. A failed request is not kept at all: offline is a temporary condition,
  * and saving it would leave the page blank after the network came back. An answer that the API
- * marked partial is not kept either, because the API finishes it in the background.
+ * marked partial is not kept either, because the API finishes it in the background. It is asked once
+ * more after the wait the API named ([DossierAnswer.retryAfterMs]), and held while that re-ask runs, so
+ * a page opened meanwhile gets it without a request. A whole re-ask is kept and the subject's
+ * [PaperSubject.id] is sent on [arrivals], so a page that shows the part can read again.
  *
  * **Two reads, for the two moments a page needs one.** [cached] answers while the page is built,
  * from memory or a small file, and never asks the network, so a record opened before shows its text
@@ -91,10 +98,11 @@ class Dossiers(
     private val directory: File?,
     private val scope: CoroutineScope,
     private val clock: () -> Long,
+    private val wait: suspend (Long) -> Unit,
     private val fetch: suspend (PaperSubject, List<String>) -> DossierAnswer,
 ) {
     constructor(client: PapersClient, languages: List<String>, directory: File?, scope: CoroutineScope, clock: () -> Long) :
-        this(languages, directory, scope, clock, { subject, wikis ->
+        this(languages, directory, scope, clock, { delay(it) }, { subject, wikis ->
             when (subject) {
                 is AlbumSubject -> client.album(subject.artist, subject.title, subject.tracks, wikis)
                 is ArtistSubject -> client.artist(subject.name, subject.records, wikis)
@@ -122,6 +130,14 @@ class Dossiers(
     /** Requests in flight, keyed like the caches. Each request removes itself when it ends, whoever is waiting. */
     private val running = HashMap<String, Deferred<DossierAnswer>>()
 
+    /** Partial dossiers, held only while their re-ask runs. Keyed like the caches. */
+    private val settling = HashMap<String, Dossier>()
+
+    private val arrived = MutableSharedFlow<String>(extraBufferCapacity = 64)
+
+    /** The [PaperSubject.id] of each subject whose whole dossier arrived after a partial one was shown. */
+    val arrivals: SharedFlow<String> = arrived
+
     init {
         directory?.mkdirs()
     }
@@ -130,7 +146,7 @@ class Dossiers(
      * for a subject that is not asked about (a blank name). Reads one small file at most. */
     fun cached(subject: PaperSubject): Dossier? {
         val key = key(subject) ?: return null
-        return known(key)
+        return known(key) ?: synchronized(lock) { settling[key] }
     }
 
     /**
@@ -148,12 +164,14 @@ class Dossiers(
             // reading, and `keep` puts its answer in memory before the request leaves `running`. So here
             // there is always either the answer or the request in flight, never a second request.
             memory[key]?.let { return it }
+            settling[key]?.let { return it }
             running[key] ?: scope.async(Dispatchers.IO) {
                 try {
-                    fetch(subject, languages).also { answer ->
-                        // A partial answer is shown but not kept, not even in memory: the next page that
-                        // opens asks again and gets the full answer.
-                        if (!answer.partial) keep(key, answer.dossier)
+                    val wikis = languages
+                    fetch(subject, wikis).also { answer ->
+                        // A partial answer is shown but not kept, not even in memory. It is held while its
+                        // one re-ask runs.
+                        if (!answer.partial) keep(key, answer.dossier) else settle(key, subject, wikis, answer)
                     }
                 } finally {
                     synchronized(lock) { running.remove(key) }
@@ -170,6 +188,27 @@ class Dossiers(
             null
         } catch (_: Exception) {
             null
+        }
+    }
+
+    /** Holds a partial dossier while the re-ask runs, and keeps the re-ask's answer when it is whole. The re-ask
+     * is one more read of the whole subject; its own answer is not asked again. */
+    private fun settle(key: String, subject: PaperSubject, wikis: List<String>, part: DossierAnswer) {
+        synchronized(lock) { settling[key] = part.dossier }
+        scope.launch(Dispatchers.IO) {
+            val second = try {
+                wait(part.retryAfterMs)
+                fetch(subject, wikis)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                null
+            }
+            synchronized(lock) { settling.remove(key) }
+            if (second != null && !second.partial) {
+                keep(key, second.dossier)
+                arrived.tryEmit(subject.id)
+            }
         }
     }
 

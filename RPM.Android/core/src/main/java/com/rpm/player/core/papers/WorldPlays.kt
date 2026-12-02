@@ -2,17 +2,24 @@ package com.rpm.player.core.papers
 
 import com.rpm.player.core.cloud.ApiException
 import com.rpm.player.core.library.CloudAlbum
+import com.rpm.player.core.net.AnswerMarks
 import com.rpm.player.core.net.AppKey
 import com.rpm.player.core.net.Hosts
+import com.rpm.player.core.net.Reply
 import com.rpm.player.core.net.WireJson
 import com.rpm.player.core.net.await
+import com.rpm.player.core.net.reAsk
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
@@ -68,25 +75,37 @@ data class PlaysRecord(val artist: String, val album: String, val tracks: Int, v
     }
 }
 
-/** The plays, and whether the API marked them as only part of an answer. */
-data class PlaysAnswer(val plays: RecordPlays, val partial: Boolean)
-
 /**
  * How often each song of a record has been listened to across all listeners, for an artist's popular
  * songs. It matches the iOS app's `WorldPlays`. Asked once per record for the life of the app and kept
  * in memory. A record that the catalogue does not know is kept as an answer (no plays). A failure is
  * not kept, and neither is an answer that the API marked partial, because the API finishes it in the
- * background. Two asks for one record at once make one request. The request runs in [scope], so a
- * page that is left before the answer arrives does not cancel it, and the answer is kept for the next ask.
+ * background. A partial answer is asked once more after the wait the API names ([Reply.later]); while
+ * that re-ask runs, the partial plays are given out again without a request. A whole re-ask is kept and
+ * its record is sent on [arrivals], so a page that ranked the part can rank again. Two asks for one record
+ * at once make one request. The request runs in [scope], so a page that is left before the answer arrives
+ * does not cancel it, and the answer is kept for the next ask.
  *
  * Thread-safe: the maps are touched under [lock] only, and nothing waits while holding it.
  */
-class WorldPlays(private val scope: CoroutineScope, private val fetch: suspend (PlaysRecord) -> PlaysAnswer) {
-    constructor(http: OkHttpClient, scope: CoroutineScope) : this(scope, { record -> ask(http, record) })
+class WorldPlays(private val scope: CoroutineScope, private val fetch: suspend (PlaysRecord) -> Reply<RecordPlays>) {
+    constructor(http: OkHttpClient, scope: CoroutineScope, wait: suspend (Long) -> Unit = { delay(it) }) :
+        this(scope, { record -> ask(http, scope, wait, record, second = false) })
 
     private val lock = Any()
     private val known = HashMap<PlaysRecord, Map<TrackPlace, Long>>()
-    private val running = HashMap<PlaysRecord, Deferred<PlaysAnswer>>()
+    private val running = HashMap<PlaysRecord, Deferred<Reply<RecordPlays>>>()
+
+    /** Partial plays, held only while their re-ask runs. */
+    private val settling = HashMap<PlaysRecord, Map<TrackPlace, Long>>()
+
+    /** Raised by [forget]. A re-ask started before it belongs to the account that signed out. */
+    private var account = 0
+
+    private val arrived = MutableSharedFlow<PlaysRecord>(extraBufferCapacity = 64)
+
+    /** The records whose whole plays arrived after partial ones were given out. */
+    val arrivals: SharedFlow<PlaysRecord> = arrived
 
     /** The plays if they are already known, without asking. */
     fun cached(record: PlaysRecord): Map<TrackPlace, Long>? = synchronized(lock) { known[record] }
@@ -95,10 +114,14 @@ class WorldPlays(private val scope: CoroutineScope, private val fetch: suspend (
     suspend fun plays(record: PlaysRecord): Map<TrackPlace, Long>? {
         val asking = synchronized(lock) {
             known[record]?.let { return it }
+            settling[record]?.let { return it }
             running[record] ?: scope.async(Dispatchers.IO) {
                 try {
                     fetch(record).also { answer ->
-                        if (!answer.partial) synchronized(lock) { known[record] = answer.plays.listensByPlace }
+                        val places = answer.value.listensByPlace
+                        synchronized(lock) {
+                            if (answer.whole) known[record] = places else answer.later?.let { settle(record, places, it) }
+                        }
                     }
                 } finally {
                     synchronized(lock) { running.remove(record) }
@@ -106,7 +129,7 @@ class WorldPlays(private val scope: CoroutineScope, private val fetch: suspend (
             }.also { running[record] = it }
         }
         return try {
-            asking.await().plays.listensByPlace
+            asking.await().value.listensByPlace
         } catch (e: CancellationException) {
             currentCoroutineContext().ensureActive()
             null
@@ -115,12 +138,39 @@ class WorldPlays(private val scope: CoroutineScope, private val fetch: suspend (
         }
     }
 
+    /** Holds the partial plays while the re-ask runs, and keeps the re-ask's answer when it is whole. Called under
+     * [lock]. */
+    private fun settle(record: PlaysRecord, places: Map<TrackPlace, Long>, later: Deferred<Reply<RecordPlays>?>) {
+        settling[record] = places
+        val account = this.account
+        scope.launch {
+            val second = try { later.await() } catch (e: CancellationException) { throw e } catch (_: Exception) { null }
+            synchronized(lock) {
+                if (account != this@WorldPlays.account) return@launch
+                settling.remove(record)
+                if (second == null || !second.whole) return@launch
+                known[record] = second.value.listensByPlace
+            }
+            arrived.tryEmit(record)
+        }
+    }
+
     /** Forgets every answer. Called on sign-out. */
-    fun forget() = synchronized(lock) { known.clear() }
+    fun forget() = synchronized(lock) {
+        known.clear()
+        settling.clear()
+        account++
+    }
 
     companion object {
-        private suspend fun ask(http: OkHttpClient, record: PlaysRecord): PlaysAnswer {
-            if (record.artist.isBlank() || record.album.isBlank()) return PlaysAnswer(RecordPlays.EMPTY, partial = false)
+        private suspend fun ask(
+            http: OkHttpClient,
+            scope: CoroutineScope,
+            wait: suspend (Long) -> Unit,
+            record: PlaysRecord,
+            second: Boolean,
+        ): Reply<RecordPlays> {
+            if (record.artist.isBlank() || record.album.isBlank()) return Reply(RecordPlays.EMPTY, whole = true, later = null)
             val url = (Hosts.API + "metadata/plays").toHttpUrl().newBuilder()
                 .addQueryParameter("artist", record.artist)
                 .addQueryParameter("album", record.album)
@@ -130,7 +180,13 @@ class WorldPlays(private val scope: CoroutineScope, private val fetch: suspend (
             val request = Request.Builder().url(url).header(AppKey.HEADER, AppKey.VALUE).build()
             return http.newCall(request).await().use { response ->
                 if (response.code !in 200..299) throw ApiException.Status(response.code)
-                PlaysAnswer(WireJson.decodeFromString(RecordPlays.serializer(), response.body.string()), response.header(PapersClient.PARTIAL) != null)
+                val plays = WireJson.decodeFromString(RecordPlays.serializer(), response.body.string())
+                val marks = AnswerMarks.of(response)
+                when {
+                    !marks.partial -> Reply(plays, whole = true, later = null)
+                    second -> Reply(plays, whole = false, later = null)
+                    else -> Reply(plays, whole = false, later = reAsk(scope, marks, wait) { ask(http, scope, wait, record, second = true) })
+                }
             }
         }
     }

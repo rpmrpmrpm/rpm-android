@@ -1,6 +1,9 @@
 package com.rpm.player.core.papers
 
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -25,8 +28,12 @@ class DossiersTest {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val day = 24L * 3600 * 1000
 
-    private fun store(dir: File?, clock: () -> Long = System::currentTimeMillis, fetch: suspend (PaperSubject, List<String>) -> DossierAnswer) =
-        Dossiers(listOf("en"), dir, scope, clock, fetch)
+    private fun store(
+        dir: File?,
+        clock: () -> Long = System::currentTimeMillis,
+        wait: suspend (Long) -> Unit = { awaitCancellation() },
+        fetch: suspend (PaperSubject, List<String>) -> DossierAnswer,
+    ) = Dossiers(listOf("en"), dir, scope, clock, wait, fetch)
 
     @Test fun anAnswerIsKeptAndReadBackWithoutAsking() = runBlocking {
         val dir = createTempDirectory("papers").toFile()
@@ -62,13 +69,40 @@ class DossiersTest {
         assertEquals(1, asking)
     }
 
+    /** A partial answer is shown, and given again while its re-ask runs, but never written down. */
     @Test fun aPartialAnswerIsShownAndNotKept() = runBlocking {
+        val dir = createTempDirectory("papers").toFile()
         val asked = AtomicInteger()
-        val dossiers = store(createTempDirectory("papers").toFile()) { _, _ -> asked.incrementAndGet(); DossierAnswer(found, partial = true) }
+        val dossiers = store(dir) { _, _ -> asked.incrementAndGet(); DossierAnswer(found, partial = true) }
         assertEquals(found, dossiers.read(record) {})
-        assertNull(dossiers.cached(record))
-        dossiers.read(record) {}
+        assertEquals(found, dossiers.read(record) {})
+        assertEquals(1, asked.get())
+        assertNull(store(dir) { _, _ -> error("asked") }.cached(record))
+    }
+
+    /** The one re-ask brings the whole answer: it is kept, and the pages are told. */
+    @Test fun aWholeReAskIsKeptAndTold() = runBlocking {
+        val asked = AtomicInteger()
+        val more = Dossier(found.article, listOf("rock", "pop"))
+        val dossiers = store(null, wait = {}) { _, _ ->
+            if (asked.incrementAndGet() == 1) DossierAnswer(found, partial = true) else DossierAnswer(more, partial = false)
+        }
+        val told = async { withTimeout(5_000) { dossiers.arrivals.first() } }
+
+        assertEquals(found, dossiers.read(record) {})
+        assertEquals(record.id, told.await())
+        assertEquals(more, dossiers.cached(record))
         assertEquals(2, asked.get())
+    }
+
+    /** A re-ask that is still partial keeps nothing: the next read asks the API again. */
+    @Test fun aReAskThatIsStillPartialKeepsNothing() = runBlocking {
+        val asked = AtomicInteger()
+        val dossiers = store(null, wait = {}) { _, _ -> asked.incrementAndGet(); DossierAnswer(found, partial = true) }
+
+        dossiers.read(record) {}
+        // The first ask, its re-ask, and a later read that asks again (which starts its own re-ask).
+        withTimeout(5_000) { while (asked.get() < 3) { delay(5); dossiers.read(record) {} } }
     }
 
     @Test fun aFailedRequestIsNullAndNotKept() = runBlocking {

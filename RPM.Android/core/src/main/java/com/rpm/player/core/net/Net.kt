@@ -1,15 +1,23 @@
 package com.rpm.player.core.net
 
 import com.rpm.player.core.BuildConfig
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.serialization.json.Json
 import okhttp3.Call
 import okhttp3.Callback
 import okhttp3.Dispatcher
 import okhttp3.HttpUrl.Companion.toHttpUrl
+import okhttp3.Interceptor
 import okhttp3.OkHttpClient
 import okhttp3.Response
 import java.io.IOException
+import java.time.ZonedDateTime
+import java.time.format.DateTimeFormatter
 import java.util.concurrent.TimeUnit
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
@@ -51,7 +59,98 @@ fun httpClient(): OkHttpClient = OkHttpClient.Builder()
     .connectTimeout(20, TimeUnit.SECONDS)
     .readTimeout(20, TimeUnit.SECONDS)
     .dispatcher(Dispatcher().apply { maxRequestsPerHost = PER_HOST })
+    .addInterceptor(entriesHeader())
     .build()
+
+/** Tells the rpm API that this app understands rpm's own ids ([EntryIds]). Sent to the API's host only. */
+internal fun entriesHeader(): Interceptor {
+    val api = Hosts.API.toHttpUrl().host
+    return Interceptor { chain ->
+        val request = chain.request()
+        if (request.url.host != api || request.header(EntryIds.HEADER) != null) {
+            chain.proceed(request)
+        } else {
+            chain.proceed(request.newBuilder().header(EntryIds.HEADER, EntryIds.VALUE).build())
+        }
+    }
+}
+
+/**
+ * What the rpm API says about an answer: whether it is only part of one, and how long to wait before asking again.
+ *
+ * A partial answer carries `X-RPM-Partial` and `Retry-After`; a whole answer carries neither. The API also lists the
+ * pending parts in the body (`pending`). It sets that list exactly when it sets the header, so the header alone is read.
+ * The matching code on the other heads is `AnswerMarks` in RPM.Core and in the iOS app's RPMKit.
+ */
+data class AnswerMarks(val partial: Boolean, val retryAfterMs: Long) {
+    companion object {
+        const val PARTIAL_HEADER = "X-RPM-Partial"
+
+        /** The wait when the API names none, or names one that cannot be read. */
+        const val DEFAULT_WAIT_MS = 5_000L
+
+        /** The shortest wait: a zero or a date in the past must not make a loop of requests. */
+        const val MIN_WAIT_MS = 1_000L
+
+        /** The longest wait. Play counts say 31 seconds; nothing the API asks takes longer. */
+        const val MAX_WAIT_MS = 60_000L
+
+        fun of(response: Response, now: Long = System.currentTimeMillis()) =
+            AnswerMarks(response.header(PARTIAL_HEADER) != null, waitMs(response.header("Retry-After"), now))
+
+        /** The Retry-After header as a wait in milliseconds: seconds, or an HTTP date. Kept between [MIN_WAIT_MS] and
+         * [MAX_WAIT_MS]. */
+        fun waitMs(header: String?, now: Long): Long {
+            val text = header?.trim().orEmpty()
+            val named = text.toLongOrNull()?.let { minOf(it, MAX_WAIT_MS / 1000) * 1000 }
+                ?: runCatching { ZonedDateTime.parse(text, DateTimeFormatter.RFC_1123_DATE_TIME).toInstant().toEpochMilli() - now }
+                    .getOrNull()
+            return (named ?: DEFAULT_WAIT_MS).coerceIn(MIN_WAIT_MS, MAX_WAIT_MS)
+        }
+    }
+}
+
+/**
+ * An answer from the rpm API that may be only part of one.
+ *
+ * Show [value] at once. Keep it (in memory, on disk) only when [whole]: a partial answer kept as whole would hide the
+ * rest for as long as it is kept. [later] is the one re-ask after the wait the API names ([reAsk]). It runs in the app's
+ * scope, so a screen that closes does not stop it, and its answer can be kept for the next screen. It gives null when the
+ * re-ask was not answered. It is null for a whole answer and for the re-ask's own answer: there is only one re-ask.
+ */
+class Reply<out T>(val value: T, val whole: Boolean, val later: Deferred<Reply<T>?>?)
+
+/**
+ * The one re-ask after a partial answer: [ask] again after the wait [marks] name, in [scope], which lives as long as
+ * the app. Its answer carries no re-ask of its own. Null when it fails.
+ */
+fun <T> reAsk(scope: CoroutineScope, marks: AnswerMarks, wait: suspend (Long) -> Unit, ask: suspend () -> Reply<T>): Deferred<Reply<T>?> =
+    scope.async(Dispatchers.IO) {
+        wait(marks.retryAfterMs)
+        try {
+            ask().let { Reply(it.value, it.whole, later = null) }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+/**
+ * Ids of rpm's own records. The API gives them only to an app that sends [HEADER]. They start with [RPM_PREFIX] and are
+ * not MusicBrainz ids: they never go into a MusicBrainz tag or field. They may be sent back to the rpm API, which knows
+ * them.
+ */
+object EntryIds {
+    const val HEADER = "X-RPM-Entries"
+    const val VALUE = "rpm"
+    const val RPM_PREFIX = "rpm-"
+
+    fun isRpm(id: String?): Boolean = id?.trim()?.startsWith(RPM_PREFIX, ignoreCase = true) == true
+
+    /** [id] where it may stand in a MusicBrainz field, else null. */
+    fun musicBrainzOnly(id: String?): String? = if (isRpm(id)) null else id
+}
 
 /**
  * The client the image loader fetches with: [base] with the app key on every request to the API's own host. The API's
