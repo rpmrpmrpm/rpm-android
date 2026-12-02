@@ -385,21 +385,9 @@ private class Cards(
     ) {
         Card(Glyph.play, stringResource(R.string.Rpm_Tab_Profile)) {
             Toggle(stringResource(R.string.Rpm_Settings_ShareListening), on, onChange)
-            if (presence != null) {
-                Toggle(stringResource(R.string.Rpm_Settings_ShowOnline), presence, onPresence)
-                Hint(stringResource(R.string.Rpm_Settings_ShowOnlineHint))
-            }
-            if (glow != null) {
-                Toggle(stringResource(R.string.Rpm_Settings_ProfileGlow), glow, onGlow)
-                Hint(stringResource(R.string.Rpm_Settings_ProfileGlowHint))
-            }
+            if (presence != null) Toggle(stringResource(R.string.Rpm_Settings_ShowOnline), presence, onPresence)
+            if (glow != null) Toggle(stringResource(R.string.Rpm_Settings_ProfileGlow), glow, onGlow)
         }
-    }
-
-    /** A line under a switch that says what it does. */
-    @Composable
-    private fun Hint(text: String) {
-        BasicText(text, Modifier.padding(end = 61.dp), style = display(11f).copy(color = Ink.white(0x88)))
     }
 
     @Composable
