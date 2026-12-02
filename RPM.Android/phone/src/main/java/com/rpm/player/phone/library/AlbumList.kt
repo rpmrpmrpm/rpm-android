@@ -1,5 +1,7 @@
 package com.rpm.player.phone.library
 
+import com.rpm.player.phone.downloads.MARK_ROOM
+import com.rpm.player.phone.ui.PlayingBars
 import com.rpm.player.core.library.isExplicit
 import com.rpm.player.phone.design.MarkedTitle
 import androidx.annotation.StringRes
@@ -281,6 +283,7 @@ private fun SongLine(track: CloudTrack, at: Int, album: CloudAlbum, playing: Boo
             horizontalArrangement = Arrangement.spacedBy(10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
+            PlayingSlot(playing)
             val tagged = track.tags?.trackNumber ?: 0
             BasicText(
                 (if (tagged > 0) tagged else at + 1).toString(),
@@ -296,7 +299,6 @@ private fun SongLine(track: CloudTrack, at: Int, album: CloudAlbum, playing: Boo
             }
             BasicText(length(track.tags?.durationSeconds ?: 0.0), style = display(13f).copy(color = Ink.white(0x66)))
         }
-        if (playing) PlayingMark(Modifier.align(Alignment.CenterStart))
     }
 }
 
@@ -317,6 +319,7 @@ private fun SongAlone(track: CloudTrack, on: CloudAlbum, collection: Collection,
             horizontalArrangement = Arrangement.spacedBy(14.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
+            PlayingSlot(playing)
             PlaylistSleeve(collection.cover(on), Glyph.record, edge = 44.dp, mark = 16f, images)
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
                 MarkedTitle(track.title.orEmpty(), track.isExplicit, display(16f).copy(color = Color.White))
@@ -329,15 +332,15 @@ private fun SongAlone(track: CloudTrack, on: CloudAlbum, collection: Collection,
             }
             BasicText(length(track.tags?.durationSeconds ?: 0.0), style = display(13f).copy(color = Ink.white(0x66)))
         }
-        if (playing) PlayingMark(Modifier.align(Alignment.CenterStart))
     }
 }
 
-/** The playing mark in the margin, 12 dp left of the row: three points of white, which is what playing looks like
- * everywhere in this app. */
+/** The slot at the front of a song's row, at the list's margin as the length's end is at the right: the playing bars
+ * on the song that plays, which is what playing looks like everywhere in this app; empty on the others, so every row's
+ * title starts at the same place. */
 @Composable
-private fun PlayingMark(modifier: Modifier) {
-    Box(modifier.offset(x = (-12).dp).size(width = 3.dp, height = 24.dp).clip(RoundedCornerShape(percent = 50)).background(Color.White))
+private fun PlayingSlot(playing: Boolean) {
+    Box(Modifier.width(MARK_ROOM), contentAlignment = Alignment.Center) { if (playing) PlayingBars() }
 }
 
 // ── the rail ──

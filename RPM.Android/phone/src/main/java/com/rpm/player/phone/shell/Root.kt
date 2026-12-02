@@ -35,6 +35,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -169,6 +170,7 @@ import com.rpm.player.core.cloud.ProfileSample
 import com.rpm.player.core.cloud.ProfileBadges
 import com.rpm.player.core.cloud.Song
 import com.rpm.player.core.cloud.Presence
+import com.rpm.player.phone.ui.LocalPlaybackMoving
 import com.rpm.player.core.cloud.stampPresence
 import com.rpm.player.phone.player.NowPlayingSheet
 import com.rpm.player.phone.player.LandscapeStyle
@@ -918,7 +920,9 @@ private fun Shell(services: Services, settings: PhoneSettings, ready: LibrarySta
     // of a page's header ([TopTaps]).
     val topTaps = remember { Tab.entries.associateWith { TopTaps() } }
     // The covers of the songs stations announce reach the mini player and the player through LocalSongCovers.
-    CompositionLocalProvider(LocalPlayable provides downloads.playable, LocalOverChrome provides overChrome, LocalSongCovers provides services.songCovers, LocalCoachTargets provides coachTargets, LocalProfileMusic provides profileMusic) {
+    // Whether the music moves, for the playing bars: they bob while it plays and hold still while it is paused.
+    val moving = rememberUpdatedState(now?.playing == true)
+    CompositionLocalProvider(LocalPlayable provides downloads.playable, LocalOverChrome provides overChrome, LocalSongCovers provides services.songCovers, LocalCoachTargets provides coachTargets, LocalProfileMusic provides profileMusic, LocalPlaybackMoving provides moving) {
     Box(Modifier.fillMaxSize()) {
         Box(Modifier.fillMaxSize().backdropSource(backdrop)) {
           CompositionLocalProvider(LocalSongMenu provides songMenu, LocalTopTaps provides topTaps.getValue(tab), LocalHoldMenus provides holdMenus, LocalHolds provides holds, LocalStationHolds provides stationHolds) {

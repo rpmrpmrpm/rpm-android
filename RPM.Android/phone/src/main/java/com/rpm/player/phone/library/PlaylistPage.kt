@@ -104,7 +104,7 @@ import com.rpm.player.phone.design.system
 import com.rpm.player.phone.ui.LiveRoom
 import com.rpm.player.phone.downloads.DownloadButton
 import com.rpm.player.phone.downloads.DownloadKey
-import com.rpm.player.phone.downloads.RowDownloadMark
+import com.rpm.player.phone.downloads.RowMarkSlot
 import com.rpm.player.phone.ui.rememberRoomColours
 import com.rpm.player.core.room.RoomPalette
 import kotlin.math.roundToInt
@@ -451,11 +451,12 @@ internal fun ListHead(
 private val SQUARE_UNDER_LIST_PICTURE = 196.dp
 
 /**
- * One song: the playing mark in the margin, the cover of its record, the title (with an E after it for
+ * One song: the playing bars in the margin, the cover of its record, the title (with an E after it for
  * explicit lyrics), the artist and record below it, and the length. The row is lit while a finger is on it.
  *
- * On a playlist's page, what its download key cannot say about this one song is a small mark in the trailing margin,
- * where it moves nothing ([RowDownloadMark]). The queue passes no [download], and its rows have no mark.
+ * On a playlist's page, what its download key cannot say about this one song is a small mark in the same margin, where
+ * the playing bars are, while the song is not the one playing ([RowMarkSlot]). The queue passes no [download], and its
+ * rows have no mark.
  */
 @Composable
 internal fun ListSongRow(track: CloudTrack, cover: Cover?, images: ImageLoader, playing: Boolean, download: DownloadKey? = null, onClick: () -> Unit) {
@@ -469,12 +470,13 @@ internal fun ListSongRow(track: CloudTrack, cover: Cover?, images: ImageLoader, 
             .songPress(track, presses, onClick),
         contentAlignment = Alignment.CenterEnd,
     ) {
+        // The mark in front stands as far from the left edge as the length's end from the right.
         Row(
-            Modifier.fillMaxWidth().padding(start = 8.dp, end = 20.dp),
+            Modifier.fillMaxWidth().padding(horizontal = 20.dp),
             horizontalArrangement = Arrangement.spacedBy(14.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Box(Modifier.width(3.dp).height(28.dp).clip(RoundedCornerShape(percent = 50)).background(if (playing) Color.White else Color.Transparent))
+            RowMarkSlot(playing, download, track.rpmId, tall = 28.dp)
             PlaylistSleeve(cover, Glyph.record, edge = 40.dp, mark = 16f, images)
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -487,7 +489,6 @@ internal fun ListSongRow(track: CloudTrack, cover: Cover?, images: ImageLoader, 
             }
             BasicText(length(track.tags?.durationSeconds ?: 0.0), style = display(13f).copy(color = Ink.white(0x66)))
         }
-        RowDownloadMark(download, track.rpmId)
     }
 }
 

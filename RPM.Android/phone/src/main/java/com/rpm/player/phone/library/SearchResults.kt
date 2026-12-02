@@ -1,5 +1,6 @@
 package com.rpm.player.phone.library
 
+import com.rpm.player.phone.downloads.RowMarkSlot
 import com.rpm.player.core.frames.FramedList
 import com.rpm.player.core.library.isExplicit
 import com.rpm.player.phone.design.MarkedTitle
@@ -346,7 +347,7 @@ private fun Entry(
         horizontalArrangement = Arrangement.spacedBy(10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(Modifier.width(3.dp).height(26.dp).clip(RoundedCornerShape(50)).background(if (mark) Color.White else Color.Transparent))
+        RowMarkSlot(mark, null, "", tall = 26.dp, room = 3.dp)
         Box(Modifier.padding(start = 9.dp)) { picture() }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
             MarkedTitle(title, explicit, display(15f).copy(color = Color.White))

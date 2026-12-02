@@ -113,7 +113,7 @@ import com.rpm.player.phone.design.rememberBackdrop
 import com.rpm.player.phone.design.scrolled
 import com.rpm.player.phone.downloads.DownloadButton
 import com.rpm.player.phone.downloads.DownloadKey
-import com.rpm.player.phone.downloads.RowDownloadMark
+import com.rpm.player.phone.downloads.RowMarkSlot
 import com.rpm.player.phone.ui.ArtGround
 import com.rpm.player.phone.home.AlbumRow
 import com.rpm.player.phone.design.system
@@ -763,14 +763,14 @@ private fun DiscHeading(number: Int) {
 }
 
 /**
- * One song: the playing mark in the margin, the track number in a fixed column, the title (with the E for explicit
+ * One song: the playing bars in the margin, the track number in a fixed column, the title (with the E for explicit
  * lyrics after it) over the track's own artist, and the length. The artist line is on every row, so all rows have
  * the same height. On a classical record the small line is the composer under a piece and nothing under a
  * movement, whose work has said who wrote it; a piece is set in the weight of a work's heading, and a movement is
  * set in. The row is lit while a finger is on it.
  *
- * What the page's download key cannot say about this one song is a small mark in the trailing margin, where it moves
- * nothing ([RowDownloadMark]).
+ * What the page's download key cannot say about this one song is a small mark in the same margin, where the playing
+ * bars are, and only while the song is not the one playing ([RowMarkSlot]).
  */
 @Composable
 private fun SongRow(line: AlbumLine.Song, playing: Boolean, enabled: Boolean, download: DownloadKey?, onClick: () -> Unit) {
@@ -786,12 +786,13 @@ private fun SongRow(line: AlbumLine.Song, playing: Boolean, enabled: Boolean, do
             .then(if (enabled) Modifier.songPress(track, presses, onClick) else Modifier),
         contentAlignment = Alignment.CenterEnd,
     ) {
+        // The mark in front stands as far from the left edge as the length's end from the right.
         Row(
-            Modifier.fillMaxWidth().padding(start = 8.dp, end = 20.dp),
+            Modifier.fillMaxWidth().padding(horizontal = 20.dp),
             horizontalArrangement = Arrangement.spacedBy(14.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Box(Modifier.width(3.dp).height(28.dp).clip(RoundedCornerShape(percent = 50)).background(if (playing) Color.White else Color.Transparent))
+            RowMarkSlot(playing, download, track.rpmId, tall = 28.dp)
             BasicText(
                 track.tags?.trackNumber?.takeIf { it > 0 }?.toString().orEmpty(),
                 Modifier.padding(start = if (line.level == SongLevel.Movement) MOVEMENT_INDENT else 0.dp).width(22.dp),
@@ -815,7 +816,6 @@ private fun SongRow(line: AlbumLine.Song, playing: Boolean, enabled: Boolean, do
             }
             BasicText(length(track.tags?.durationSeconds ?: 0.0), style = display(13f).copy(color = Ink.white(0x66)))
         }
-        RowDownloadMark(download, track.rpmId)
     }
 }
 

@@ -14,7 +14,9 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -37,6 +39,7 @@ import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.rpm.player.core.R
 import com.rpm.player.core.downloads.AlbumDownloads.Standing
@@ -46,6 +49,7 @@ import com.rpm.player.phone.design.GlassButton
 import com.rpm.player.phone.design.Glyph
 import com.rpm.player.phone.design.Ink
 import com.rpm.player.phone.design.icon
+import com.rpm.player.phone.ui.PlayingBars
 
 /**
  * What the download key on a record's page or a playlist's page needs, as the iPhone's `DownloadKey`
@@ -190,16 +194,35 @@ private fun Ring(fraction: Float, preparing: Boolean) {
 /** The side of a row's download mark: about the size of the length's figures beside it. */
 private val ROW_MARK = 11.dp
 
-/** The room a row's download mark is centred in: the row's trailing margin. */
-val ROW_MARK_ROOM = 20.dp
+/**
+ * The slot in the margin at the start of a song's row, where the playing mark is: the playing bars ([PlayingBars]) on
+ * the song that plays; on any other song its download mark ([RowDownloadMark]); else nothing. Never both.
+ *
+ * The slot takes [room] in the row whatever it shows, so a mark that comes, goes or changes never moves the number or
+ * the title. The record's and the playlist's rows give it [MARK_ROOM], as wide as the bars, and stand it as far from
+ * the left edge as the length is from the right. A row that keeps an older, narrower slot (the search's, the radio's)
+ * passes that, and the mark is centred on it and stands wider, into the margin around it.
+ */
+@Composable
+fun RowMarkSlot(playing: Boolean, key: DownloadKey?, rpmId: String, tall: Dp, modifier: Modifier = Modifier, room: Dp = MARK_ROOM) {
+    Box(
+        modifier.width(room).height(tall).wrapContentWidth(Alignment.CenterHorizontally, unbounded = true),
+        contentAlignment = Alignment.Center,
+    ) {
+        if (playing) PlayingBars() else RowDownloadMark(key, rpmId)
+    }
+}
+
+/** The width of a row's mark slot: the playing bars' (the download marks are a little narrower). */
+val MARK_ROOM = 12.dp
 
 /**
- * The small mark at the end of a song's row on a record's page or a playlist's page (the iPhone's `RowDownloadMark`):
- * what the page's download key cannot say about one song. [TrackDownloadMark.of] decides which mark a row shows.
+ * The small mark in a song's row on a record's page or a playlist's page (the iPhone's `RowDownloadMark`): what the
+ * page's download key cannot say about one song. [TrackDownloadMark.of] decides which mark a row shows. It stands in
+ * the row's mark slot ([RowMarkSlot]), and only while the song is not the one playing.
  *
- * The row draws it over its own trailing margin, [ROW_MARK_ROOM] wide, so a mark that comes or goes never moves the
- * title or the length. Nothing is drawn where there is no key (a borrowed shelf, the queue, the favourite songs) or no
- * mark. The song's state is read here and not in the row, so a song that moves on recomposes this mark alone.
+ * Nothing is drawn where there is no key (a borrowed shelf, the queue, the favourite songs) or no mark. The song's state
+ * is read here and not in the row, so a song that moves on recomposes this mark alone.
  */
 @Composable
 fun RowDownloadMark(key: DownloadKey?, rpmId: String, modifier: Modifier = Modifier) {
@@ -216,7 +239,6 @@ fun RowDownloadMark(key: DownloadKey?, rpmId: String, modifier: Modifier = Modif
     )
     Box(
         modifier
-            .width(ROW_MARK_ROOM)
             .semantics {
                 contentDescription = label
                 // How much of a song that is arriving has come, which TalkBack reads as a percentage.

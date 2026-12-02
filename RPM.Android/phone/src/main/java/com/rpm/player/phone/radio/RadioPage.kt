@@ -1,5 +1,6 @@
 package com.rpm.player.phone.radio
 
+import com.rpm.player.phone.downloads.RowMarkSlot
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -602,7 +603,7 @@ private fun StationRow(
         horizontalArrangement = Arrangement.spacedBy(10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(Modifier.width(3.dp).height(26.dp).clip(RoundedCornerShape(50)).background(if (playing) Color.White else Color.Transparent))
+        RowMarkSlot(playing, null, "", tall = 26.dp, room = 3.dp)
         Logo(station, images, logoStamp)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
             // The AD mark is right after the name. A long name gives way to it; the mark is not cut.
