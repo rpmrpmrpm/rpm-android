@@ -5450,6 +5450,30 @@
     <!-- Profile page tabs (All posts, Reviews, Favourites, Replies, Recommendations): the link that opens a whole Favourites section. -->
     <string name="Rpm_Profile_ShowAll">Alle anzeigen</string>
 
+    <!-- Profile page: what the green dot left of the name says to a screen reader and on hover. -->
+    <string name="Rpm_Profile_PresenceOnline">Online</string>
+
+    <!-- Profile page: what the grey dot left of the name says to a screen reader and on hover. -->
+    <string name="Rpm_Profile_PresenceOffline">Offline</string>
+
+    <!-- Settings, My account, and the profile setup: switch for the online dot on your profile. -->
+    <string name="Rpm_Settings_ShowOnline">Zeigen, wann ich online bin</string>
+
+    <!-- Settings, My account: hint under the Show when I'm online switch. -->
+    <string name="Rpm_Settings_ShowOnlineHint">Ein Punkt neben deinem Namen auf deinem Profil wird grün, solange du rpm benutzt.</string>
+
+    <!-- Profile setup: title of the step that turns on the online dot. -->
+    <string name="ProfileSetup_OnlineTitle">Zeigen, wann du online bist?</string>
+
+    <!-- Profile setup: words under the title of the online dot step. -->
+    <string name="ProfileSetup_OnlineBody">Ein Punkt neben deinem Namen wird grün, solange du rpm benutzt, damit deine Freunde wissen, dass du da bist. Er bleibt aus, bis du ihn einschaltest, und du kannst das jederzeit in den Einstellungen ändern.</string>
+
+    <!-- Settings, My account: switch for the gold sparkles around a supporter's photo on their profile. -->
+    <string name="Rpm_Settings_ProfileGlow">Funkeln um mein Foto</string>
+
+    <!-- Settings, My account: hint under the Sparkle around my photo switch. -->
+    <string name="Rpm_Settings_ProfileGlowHint">Als Supporter funkelt dein Foto auf deinem Profil mit goldenen Lichtern. Schalte es aus, und alle sehen nur den goldenen Ring.</string>
+
     <!-- Subtitle of the iPhone queue panel when one track is left after this one. -->
     <string name="Rpm_Queue_ToComeOne">Noch 1 Titel</string>
 
