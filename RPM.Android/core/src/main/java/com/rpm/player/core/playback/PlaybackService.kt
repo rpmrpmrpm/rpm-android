@@ -21,6 +21,7 @@ import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
+import androidx.media3.common.Tracks
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.FileDataSource
@@ -213,12 +214,35 @@ class PlaybackService : MediaSessionService() {
 
             override fun onPlayerError(error: PlaybackException) {
                 val mediaId = player.currentMediaItem?.mediaId?.takeIf { StationItems.uuidOf(it) == null } ?: return
-                // A computer that went away, or a download removed while it played: the cloud has the track.
-                val failed = sources.sourceOf(mediaId)
-                if (failed !is TrackSource.Computer && failed !is TrackSource.Local) return
+                val failed = sources.sourceOf(mediaId) ?: return
                 // Offline the cloud cannot have it either; the error stands.
                 if (offline?.isOffline == true) return
+                // An original this device does not decode (ALAC or Dolby without the FFmpeg extension, a Dolby decoder
+                // that refuses the stream): the cloud's AAC copy of the same track, at once (TrackSources.undecodable).
+                if (TrackSources.refusedHere(error.errorCode) && sources.undecodable(mediaId)) {
+                    player.prepare()
+                    return
+                }
+                // A computer that went away, or a download removed while it played: the cloud has the track.
+                if (failed !is TrackSource.Computer && failed !is TrackSource.Local) return
                 sources.useCloud(mediaId)
+                player.prepare()
+            }
+
+            /**
+             * An original whose audio no renderer here can play is not an error to Media3: the track is not selected,
+             * and the item sits there without a sound. Media3 says so in the tracks it reports, and the item is opened
+             * again from the cloud's AAC copy, as for a decoder that failed (above).
+             */
+            override fun onTracksChanged(tracks: Tracks) {
+                if (!tracks.containsType(C.TRACK_TYPE_AUDIO) ||
+                    tracks.isTypeSupported(C.TRACK_TYPE_AUDIO, /* allowExceedsCapabilities = */ true)
+                ) return
+                val mediaId = player.currentMediaItem?.mediaId?.takeIf { TrackRef.parse(it) != null } ?: return
+                if (offline?.isOffline == true) return
+                if (!sources.undecodable(mediaId)) return
+                // Stopped and prepared again, which keeps the queue and the position and opens the item anew.
+                player.stop()
                 player.prepare()
             }
         })

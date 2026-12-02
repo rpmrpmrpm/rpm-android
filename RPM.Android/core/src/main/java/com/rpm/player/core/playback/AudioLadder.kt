@@ -27,6 +27,15 @@ object AudioLadder {
     const val FRUGAL = 128
 
     /**
+     * What to ask the store for one track, given the rate the settings settled on: the setting, except that the original
+     * is not asked for when this device does not decode it ([decodesOriginal]). That track is asked for at the top AAC
+     * rung instead, which every phone decodes and a supporter is served. A free account never settles on the original,
+     * so it is not affected. The iPhone's `AudioLadder.asked(_:for:found:)`.
+     */
+    fun asked(setting: Int, decodesOriginal: Boolean): Int =
+        if (setting == ORIGINAL && !decodesOriginal) rates.last() else setting
+
+    /**
      * The rates one account may choose between, and whether the choice is theirs to make. An account whose plan has
      * not been read is offered [UNREAD], the whole ladder: the store caps the serving anyway, and telling a supporter
      * they are on the free plan because a request timed out is the worse of the two mistakes.

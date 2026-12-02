@@ -292,6 +292,14 @@ class LibraryRepository(
         }
     }
 
+    /** The catalogue row of [ref], or null: a track of a shelf that is not the one loaded, or a collection not loaded
+     * yet. The player reads its file type and codec to know whether this device decodes the original. */
+    fun trackOf(ref: TrackRef): com.rpm.player.core.cloud.CloudTrack? {
+        val ready = current.value as? LibraryState.Ready ?: return null
+        if (ready.collection.shelf != ref.shelf) return null
+        return ready.collection.tracksById[ref.rpmId]
+    }
+
     /**
      * The genre of the record [ref] is on, as the genres list files it ([GenreWall.genreOf]), or null: a track of a
      * shelf that is not the one on screen, a collection not loaded yet, or a record whose tags name no genre the app

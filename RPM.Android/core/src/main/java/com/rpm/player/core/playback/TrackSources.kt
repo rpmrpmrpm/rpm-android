@@ -4,7 +4,9 @@ import com.rpm.player.core.cloud.Shelf
 import android.net.Uri
 import androidx.annotation.OptIn
 import androidx.media3.common.MimeTypes
+import androidx.media3.common.PlaybackException
 import androidx.media3.common.util.UnstableApi
+import com.rpm.player.core.cloud.CloudTrack
 import androidx.media3.datasource.DataSource
 import androidx.media3.datasource.DataSpec
 import androidx.media3.datasource.HttpDataSource
@@ -45,6 +47,11 @@ sealed interface TrackSource {
  * A file on this device is chosen first, when the track is the person's own and was downloaded ([copies]). It plays
  * with no network and costs no data. Otherwise a computer is chosen when it is paired, on the network, not failed
  * recently, holds the track, and the track's format plays here; otherwise the cloud.
+ *
+ * The cloud is asked for the rate the settings chose, except that the original is not asked for a track whose original
+ * this device does not decode: by its catalogue row ([decodesOriginal]), or because this device was given it once and
+ * could not decode it ([undecodable]). That track is asked for at the top AAC rung, as on the iPhone. A computer
+ * serves the original too, so it is not chosen for such a track either.
  */
 class TrackSources(
     private val computers: Computers,
@@ -56,9 +63,20 @@ class TrackSources(
     private val rate: StreamRate = StreamRate(PlaybackService.STREAM_KILOBITS),
     /** The tracks downloaded to this device. None on the TV. */
     private val copies: LocalCopies = LocalCopies.None,
+    /** The cloud catalogue's row for a track, when the app has its shelf loaded, or null. Its file type and codec say
+     * whether this device decodes the original. */
+    private val catalogued: (TrackRef) -> CloudTrack? = { null },
 ) {
     /** Keyed by media id, so the same track on two shelves is two choices. */
     private val chosen = ConcurrentHashMap<String, TrackSource>()
+
+    /**
+     * Tracks whose original this device was given and could not decode, by media id, for as long as the app runs: the
+     * iPhone's `FoundUndecodable`. The catalogue can be silent or wrong, and a device can lack a decoder the catalogue
+     * cannot know about (a build without the FFmpeg extension), so the player finds out from the decoder and notes it
+     * here ([undecodable]). Every later open of the track then asks the cloud for its AAC copy at once.
+     */
+    private val found: MutableSet<String> = ConcurrentHashMap.newKeySet()
 
     /**
      * The rate each cloud track was first opened at, kept for as long as its source choice. A seek opens the track again
@@ -103,18 +121,49 @@ class TrackSources(
                         "&t=" + Uri.encode(PeerWire.mediaTicket(token, PeerWire.TRACK_ROUTE, ref.rpmId)),
                 )
             }
-            TrackSource.Cloud -> streamLinks.resolveBlocking(ref, kilobits = rates.getOrPut(ref.mediaId) { rate.kilobits })
+            TrackSource.Cloud -> streamLinks.resolveBlocking(ref, kilobits = rates.getOrPut(ref.mediaId) { asked(ref) })
             is TrackSource.Local -> StreamLink(Uri.fromFile(source.file).toString())
             is TrackSource.Bundled -> StreamLink("asset:///" + source.asset)
         }
     }
 
+    /** The rate to ask the cloud for [ref]: the setting, or the top AAC rung when this device does not decode the
+     * original. A row the app has not loaded says nothing, and the original is asked for; the decoder then finds out. */
+    private fun asked(ref: TrackRef): Int {
+        val setting = rate.kilobits
+        if (setting != AudioLadder.ORIGINAL) return setting
+        val decodes = ref.mediaId !in found &&
+            catalogued(ref)?.let { decodesOriginal(it.tags?.extension?.takeIf(String::isNotBlank) ?: it.relativePath, it.tags?.codecDescription, extension) } != false
+        return AudioLadder.asked(setting, decodes)
+    }
+
+    /**
+     * This device could not decode what [mediaId] was opened at. When that was an original (a computer's file, a
+     * download, or the cloud's original), the track is noted and the cloud chosen for it, and the answer is true: open
+     * it again, and the cloud's AAC copy is asked for. Otherwise (the cloud's AAC copy, a starter track, a track not
+     * opened yet) nothing changes and the answer is false: the failure stands.
+     */
+    fun undecodable(mediaId: String): Boolean {
+        val original = when (chosen[mediaId]) {
+            is TrackSource.Computer, is TrackSource.Local -> true
+            TrackSource.Cloud -> rates[mediaId] == AudioLadder.ORIGINAL
+            is TrackSource.Bundled, null -> false
+        }
+        if (!original) return false
+        found.add(mediaId)
+        useCloud(mediaId)
+        com.rpm.player.core.diag.Diag.d(TAG, "$mediaId does not decode here; its AAC copy is asked for")
+        return true
+    }
+
     /** A track on a shelf another account shares always plays from the cloud: the computers on this
-     * network hold the person's own music, not the owner's. A starter track is in the app and nowhere else. */
+     * network hold the person's own music, not the owner's. A starter track is in the app and nowhere else.
+     * A computer serves the original, so it is not chosen for a track whose original did not decode here. */
     private fun choose(ref: TrackRef): TrackSource {
         if (ref.shelf != Shelf.Own) return TrackSource.Cloud
         StarterTracks.assetOf(ref.rpmId)?.let { return TrackSource.Bundled(it) }
         copies.fileOf(ref.rpmId)?.let { return TrackSource.Local(it) }
+        if (ref.mediaId in found) return TrackSource.Cloud
         return HeldCatalog.nasFirst(catalogs.here.value.values).firstOrNull { catalog ->
             catalog.tracks[ref.rpmId]?.let { playsHere(it, extension) } == true && computers.usable(catalog.computer) != null
         }?.let { TrackSource.Computer(it.computer) } ?: TrackSource.Cloud
@@ -140,16 +189,48 @@ class TrackSources(
         /** File types Media3 reads without the FFmpeg extension. */
         private val CONTAINERS = setOf("flac", "mp3", "m4a", "m4b", "mp4", "aac", "ogg", "oga", "opus", "wav")
 
-        /** Whether this TV can decode the computer's file: its container, and, for ALAC, AC-3 or E-AC-3
-         * (TagLib names the MP4 sample entry in the codec text, "MPEG-4 Audio (alac)"), only with the
+        /** Words in a codec text that name a format only the FFmpeg extension decodes here: ALAC, AC-3 and E-AC-3. TagLib
+         * names the MP4 sample entry ("MPEG-4 Audio (alac)", "MPEG-4 Audio (ec-3)"); other readers write the name out
+         * ("Apple Lossless", "Dolby Digital Plus", "E-AC-3", "ATSC A/52"). The iPhone's `PlaysHere.dolby`, and ALAC. */
+        private val NEEDS_EXTENSION = listOf(
+            "alac", "apple lossless", "ac-3", "ac3", "ac 3", "ec-3", "eac3", "dolby", "enhanced ac", "a/52", "a52",
+        )
+
+        /** Whether this TV can decode the computer's file: its container, and, for ALAC, AC-3 or E-AC-3, only with the
          * FFmpeg [extension]. A track that does not play here plays from the cloud's AAC instead. */
-        fun playsHere(track: PeerTrack, extension: Boolean): Boolean {
-            val container = track.path.substringAfterLast('.', "").lowercase()
-            if (container !in CONTAINERS) return false
+        fun playsHere(track: PeerTrack, extension: Boolean): Boolean = decodesOriginal(track.path, track.codec, extension)
+
+        /**
+         * Whether this device decodes an original file as it is, without a copy made by the cloud: the iPhone's
+         * `PlaysHere.decodes`. [file] is the file's type or its path ("m4a", ".m4a", "Album/01 Song.m4a"); a file
+         * whose type is not known does not play here. [codec] is the catalogue's codec text, null when not known.
+         */
+        fun decodesOriginal(file: String?, codec: String?, extension: Boolean): Boolean {
+            val name = file?.trim()?.lowercase().orEmpty()
+            val type = if ('.' in name) name.substringAfterLast('.') else name
+            if (type !in CONTAINERS) return false
             if (extension) return true
-            val codec = track.codec?.lowercase().orEmpty()
-            return listOf("alac", "ac-3", "ec-3").none { it in codec }
+            val said = codec?.lowercase().orEmpty()
+            return NEEDS_EXTENSION.none { it in said }
         }
+
+        /**
+         * Whether a playback error says this device cannot play the format it was given (no decoder, a decoder that
+         * would not start or refused the stream, an output that would not take the encoded audio, a container no
+         * extractor reads), and not that the network, the store or the file failed. Such a track is played from the
+         * cloud's AAC copy instead ([undecodable]).
+         */
+        fun refusedHere(errorCode: Int): Boolean = errorCode in REFUSALS
+
+        private val REFUSALS = setOf(
+            PlaybackException.ERROR_CODE_PARSING_CONTAINER_UNSUPPORTED,
+            PlaybackException.ERROR_CODE_DECODER_INIT_FAILED,
+            PlaybackException.ERROR_CODE_DECODER_QUERY_FAILED,
+            PlaybackException.ERROR_CODE_DECODING_FAILED,
+            PlaybackException.ERROR_CODE_DECODING_FORMAT_EXCEEDS_CAPABILITIES,
+            PlaybackException.ERROR_CODE_DECODING_FORMAT_UNSUPPORTED,
+            PlaybackException.ERROR_CODE_AUDIO_TRACK_INIT_FAILED,
+        )
 
         /** Whether the FFmpeg extension loaded and decodes the three formats it was built for. */
         fun extensionDecodes(): Boolean = try {

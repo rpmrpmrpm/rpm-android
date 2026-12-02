@@ -173,7 +173,11 @@ class Services(
     val streamRate = com.rpm.player.core.playback.StreamRate(com.rpm.player.core.playback.PlaybackService.STREAM_KILOBITS)
 
     /** Which source each track plays from: a computer or the cloud. */
-    val trackSources = TrackSources(computers, homeCatalogs, streamLinks, extension = TrackSources.extensionDecodes(), rate = streamRate, copies = copies)
+    val trackSources = TrackSources(
+        computers, homeCatalogs, streamLinks, extension = TrackSources.extensionDecodes(), rate = streamRate, copies = copies,
+        // Read when a track is opened, by which time the library below exists.
+        catalogued = { ref -> library.trackOf(ref) },
+    )
 
     /** The cloud library with the paired computers' tracks merged in by rpmId. */
     val library = LibraryRepository(cloud, auth, homeCatalogs, LibraryCache(context.cacheDir), scope, clock, dayPartPlays, starters, forceStarters, listPlays) {
