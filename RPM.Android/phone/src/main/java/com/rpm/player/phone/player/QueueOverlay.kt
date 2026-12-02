@@ -102,9 +102,11 @@ private val ROW = 54.dp
  * its own, so the marks would sit too close to it at a page's inset. */
 private val QUEUE_INSET = 12.dp
 
-/** Where a row's mark slot starts inside the panel's own 18 dp margin: [MARK_EDGE] from the screen's edge, as on every
- * page, plus [QUEUE_INSET]. A part's heading starts where the titles do. */
-private val SLOT_IN = MARK_EDGE - 18.dp + QUEUE_INSET
+/** Where a row's mark slot starts. The list runs from edge to edge of the drawer (it is not inside the heading's 18 dp
+ * margin), so this is the whole distance from the screen's edge: [MARK_EDGE], as on every page, plus [QUEUE_INSET]. The
+ * row's right end has the same distance ([ROW_END]). A part's heading starts where the titles do. */
+private val SLOT_IN = MARK_EDGE + QUEUE_INSET
+private val ROW_END = MARK_EDGE + QUEUE_INSET
 private val TITLE_IN = SLOT_IN + MARK_ROOM + MARK_GAP
 
 /** `spring(duration: 0.32)`, the drawer's own spring. */
@@ -443,8 +445,8 @@ private fun Song(row: QueueRow<QueueEntry>, trailingRoom: Boolean, onClick: () -
             .height(ROW)
             // A long press opens the song menu the row was given ([LocalSongMenu]).
             .songPress(track, remember { MutableInteractionSource() }, onClick)
-            // The same inset on the right as on the left ([QUEUE_INSET]).
-            .padding(end = (if (trailingRoom) 18.dp else 0.dp) + QUEUE_INSET),
+            // The same distance on the right as on the left ([ROW_END]). While rearranging, the drag handle takes the end.
+            .padding(end = if (trailingRoom) ROW_END else QUEUE_INSET),
         horizontalArrangement = Arrangement.spacedBy(MARK_GAP),
         verticalAlignment = Alignment.CenterVertically,
     ) {
