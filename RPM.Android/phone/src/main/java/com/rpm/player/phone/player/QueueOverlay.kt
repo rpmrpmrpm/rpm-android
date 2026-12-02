@@ -98,9 +98,13 @@ private val PANEL = 520.dp
 /** Every row is one line of title over one of artist, so every row is this tall, which is what a drag counts in. */
 private val ROW = 54.dp
 
+/** How much further in the rows sit than on a page, on both sides. The drawer's glass has rounded corners and an edge of
+ * its own, so the marks would sit too close to it at a page's inset. */
+private val QUEUE_INSET = 12.dp
+
 /** Where a row's mark slot starts inside the panel's own 18 dp margin: [MARK_EDGE] from the screen's edge, as on every
- * page. A part's heading starts where the titles do. */
-private val SLOT_IN = MARK_EDGE - 18.dp
+ * page, plus [QUEUE_INSET]. A part's heading starts where the titles do. */
+private val SLOT_IN = MARK_EDGE - 18.dp + QUEUE_INSET
 private val TITLE_IN = SLOT_IN + MARK_ROOM + MARK_GAP
 
 /** `spring(duration: 0.32)`, the drawer's own spring. */
@@ -439,7 +443,8 @@ private fun Song(row: QueueRow<QueueEntry>, trailingRoom: Boolean, onClick: () -
             .height(ROW)
             // A long press opens the song menu the row was given ([LocalSongMenu]).
             .songPress(track, remember { MutableInteractionSource() }, onClick)
-            .padding(end = if (trailingRoom) 18.dp else 0.dp),
+            // The same inset on the right as on the left ([QUEUE_INSET]).
+            .padding(end = (if (trailingRoom) 18.dp else 0.dp) + QUEUE_INSET),
         horizontalArrangement = Arrangement.spacedBy(MARK_GAP),
         verticalAlignment = Alignment.CenterVertically,
     ) {
