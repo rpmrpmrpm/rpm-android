@@ -30,15 +30,16 @@ import com.rpm.player.phone.ui.PLAYING_BARS_TALL
 import com.rpm.player.phone.ui.PlayingBars
 
 /**
- * The marks drawn over the cover of a row that has one (search, Quick selection, an artist's popular songs), where the
- * other rows have a slot in front ([RowMarkSlot]):
+ * The marks drawn over the cover of a row that has one (search, Quick selection, an artist's popular songs, a
+ * playlist's songs), where the other rows have a slot in front ([RowMarkSlot]):
  * - while the song or the station plays, the playing bars in a dark circle in the middle of the cover
  *   ([CoverPlayingMark]);
  * - else, on a song with a download mark, that mark in a small dark circle on the cover's bottom right corner
  *   ([CoverDownloadBadge]): the tick while the song is on the phone, the ring while it arrives.
  *
- * Never both. The rest of the cover is left as it is. Give it [Modifier.matchParentSize] in a box that holds the cover,
- * and the cover's side as [edge].
+ * Never both. The rest of the cover is left as it is. A playlist's rows pass no [key]: their download marks stand at
+ * the row's end, before the length, as on a record's page. Give it [Modifier.matchParentSize] in a box that holds the
+ * cover, and the cover's side as [edge].
  */
 @Composable
 fun CoverMarks(playing: Boolean, key: DownloadKey?, rpmId: String, edge: Dp, modifier: Modifier = Modifier) {

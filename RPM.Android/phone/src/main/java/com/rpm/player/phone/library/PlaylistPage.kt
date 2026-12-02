@@ -105,9 +105,7 @@ import com.rpm.player.phone.ui.LiveRoom
 import com.rpm.player.phone.downloads.DownloadButton
 import com.rpm.player.phone.downloads.DownloadKey
 import com.rpm.player.phone.downloads.LocalSongDownloads
-import com.rpm.player.phone.downloads.MARK_EDGE
-import com.rpm.player.phone.downloads.MARK_GAP
-import com.rpm.player.phone.downloads.RowMarkSlot
+import com.rpm.player.phone.downloads.CoverMarks
 import com.rpm.player.phone.ui.rememberRoomColours
 import com.rpm.player.core.room.RoomPalette
 import kotlin.math.roundToInt
@@ -457,12 +455,13 @@ internal fun ListHead(
 private val SQUARE_UNDER_LIST_PICTURE = 196.dp
 
 /**
- * One song: the playing bars in the margin, the cover of its record, the title (with an E after it for
- * explicit lyrics), the artist and record below it, and the length. The row is lit while a finger is on it.
+ * One song: the cover of its record at the margin, with the playing bars on it while the song plays ([CoverMarks]), the
+ * title (with an E after it for explicit lyrics), the artist and record below it, and the length. The row is lit while
+ * a finger is on it.
  *
- * On a playlist's page, what its download key cannot say about this one song is a small mark in the same margin, where
- * the playing bars are, while the song is not the one playing ([RowMarkSlot]); on a list with no key, the tick on a song
- * that is on the phone. The queue passes no [download], and its rows have no download mark.
+ * On a playlist's page, what its download key cannot say about this one song is a small mark just before the length
+ * ([SongEnd]); on a list with no key, the tick on a song that is on the phone. The queue passes no [download], and its
+ * rows have no download mark.
  */
 @Composable
 internal fun ListSongRow(track: CloudTrack, cover: Cover?, images: ImageLoader, playing: Boolean, download: DownloadKey? = null, onClick: () -> Unit) {
@@ -476,14 +475,16 @@ internal fun ListSongRow(track: CloudTrack, cover: Cover?, images: ImageLoader, 
             .songPress(track, presses, onClick),
         contentAlignment = Alignment.CenterEnd,
     ) {
-        // The mark in front stands as far from the left edge as the length's end from the right.
+        // The cover stands as far from the left edge as the length's end from the right.
         Row(
-            Modifier.fillMaxWidth().padding(start = MARK_EDGE, end = 20.dp),
-            horizontalArrangement = Arrangement.spacedBy(MARK_GAP),
+            Modifier.fillMaxWidth().padding(horizontal = 20.dp),
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            RowMarkSlot(playing, download, track.rpmId, tall = 28.dp)
-            PlaylistSleeve(cover, Glyph.record, edge = 40.dp, mark = 16f, images)
+            Box(contentAlignment = Alignment.Center) {
+                PlaylistSleeve(cover, Glyph.record, edge = 40.dp, mark = 16f, images)
+                CoverMarks(playing, null, "", edge = 40.dp, modifier = Modifier.matchParentSize())
+            }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                     BasicText(track.title.orEmpty(), Modifier.weight(1f, fill = false), maxLines = 1, overflow = TextOverflow.Ellipsis, style = display(16f).copy(color = Color.White))
@@ -493,7 +494,7 @@ internal fun ListSongRow(track: CloudTrack, cover: Cover?, images: ImageLoader, 
                     BasicText(it, maxLines = 1, overflow = TextOverflow.Ellipsis, style = display(13f).copy(color = Ink.white(0x77)))
                 }
             }
-            BasicText(length(track.tags?.durationSeconds ?: 0.0), style = display(13f).copy(color = Ink.white(0x66)))
+            SongEnd(download, track)
         }
     }
 }

@@ -116,6 +116,7 @@ import com.rpm.player.phone.downloads.DownloadKey
 import com.rpm.player.phone.downloads.MARK_EDGE
 import com.rpm.player.phone.downloads.MARK_GAP
 import com.rpm.player.phone.downloads.MARK_ROOM
+import com.rpm.player.phone.downloads.RowDownloadMark
 import com.rpm.player.phone.downloads.RowMarkSlot
 import com.rpm.player.phone.ui.ArtGround
 import com.rpm.player.phone.home.AlbumRow
@@ -772,8 +773,8 @@ private fun DiscHeading(number: Int) {
  * movement, whose work has said who wrote it; a piece is set in the weight of a work's heading, and a movement is
  * set in. The row is lit while a finger is on it.
  *
- * What the page's download key cannot say about this one song is a small mark in the same margin, where the playing
- * bars are, and only while the song is not the one playing ([RowMarkSlot]).
+ * The margin in front holds the playing bars on the song that plays ([RowMarkSlot]). What the page's download key
+ * cannot say about this one song is a small mark at the row's end, just before the length ([RowDownloadMark]).
  */
 @Composable
 private fun SongRow(line: AlbumLine.Song, playing: Boolean, enabled: Boolean, download: DownloadKey?, onClick: () -> Unit) {
@@ -795,7 +796,7 @@ private fun SongRow(line: AlbumLine.Song, playing: Boolean, enabled: Boolean, do
             horizontalArrangement = Arrangement.spacedBy(MARK_GAP),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            RowMarkSlot(playing, download, track.rpmId, tall = 28.dp)
+            RowMarkSlot(playing, null, track.rpmId, tall = 28.dp)
             BasicText(
                 track.tags?.trackNumber?.takeIf { it > 0 }?.toString().orEmpty(),
                 Modifier.padding(start = if (line.level == SongLevel.Movement) MOVEMENT_INDENT else 0.dp).width(22.dp),
@@ -817,10 +818,25 @@ private fun SongRow(line: AlbumLine.Song, playing: Boolean, enabled: Boolean, do
                     BasicText(it, maxLines = 1, overflow = TextOverflow.Ellipsis, style = display(13f).copy(color = Ink.white(0x77)))
                 }
             }
-            BasicText(length(track.tags?.durationSeconds ?: 0.0), style = display(13f).copy(color = Ink.white(0x66)))
+            SongEnd(download, track)
         }
     }
 }
+
+/**
+ * The end of a song's row on a record's or a playlist's page: the song's download mark ([RowDownloadMark]), then its
+ * length. The mark takes no room while there is none, so the lengths stay on one line at the right.
+ */
+@Composable
+internal fun SongEnd(download: DownloadKey?, track: CloudTrack) {
+    Row(horizontalArrangement = Arrangement.spacedBy(END_MARK_GAP), verticalAlignment = Alignment.CenterVertically) {
+        RowDownloadMark(download, track.rpmId)
+        BasicText(length(track.tags?.durationSeconds ?: 0.0), style = display(13f).copy(color = Ink.white(0x66)))
+    }
+}
+
+/** The space between a song's download mark and its length. */
+private val END_MARK_GAP = 8.dp
 
 /** A song's length as minutes and seconds. It is blank when the catalogue gives no length. */
 internal fun length(seconds: Double): String {
