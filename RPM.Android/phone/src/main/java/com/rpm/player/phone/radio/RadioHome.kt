@@ -118,6 +118,8 @@ private const val POPULAR_ROW = 20
  * - **Quick selection**, drawn as home's is: the stations the person pinned, then their saved stations, then stations
  *   suggested from the genres they listen to ([RadioHomePicks.quick]). A long press on any station pins it here
  *   ([StationHolds]).
+ * - **A row of the saved stations**: every one of them, in the order they were saved, drawn as the local stations are.
+ *   Left out while there are none.
  * - **A row of local stations**: the most played stations of the listener's country. Left out when the directory has
  *   none for that country: the stations read then are the world's, and the last row already shows those.
  * - **A row of the world's most played stations**, without the local ones.
@@ -224,6 +226,9 @@ fun RadioHome(
                 Spacer(Modifier.height(heading + statusBar))
             }
             QuickStations(quick, images, rules.logoStamp, onTune)
+            if (savedShown.isNotEmpty()) {
+                StationShelf(stringResource(R.string.Radio_HomeSavedStations), savedShown, images, rules.logoStamp, onTune)
+            }
             if (local.isNotEmpty()) StationShelf(stringResource(R.string.Radio_HomeLocal), local, images, rules.logoStamp, onTune)
             if (popular.isNotEmpty()) StationShelf(stringResource(R.string.Radio_HomePopular), popular, images, rules.logoStamp, onTune)
             when {

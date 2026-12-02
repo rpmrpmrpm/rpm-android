@@ -8499,6 +8499,9 @@
     <!-- Heading over the row of the listener's country's most played stations on the phone's radio home. -->
     <string name="Radio_HomeLocal">本地电台</string>
 
+    <!-- Heading over the row of all the listener's saved (hearted) stations on the phone's radio home, drawn like the Local stations row (Radio_HomeLocal). -->
+    <string name="Radio_HomeSavedStations">你保存的电台</string>
+
     <!-- Heading over the row of the world's most played stations on the phone's radio home. -->
     <string name="Radio_HomePopular">最受欢迎</string>
 
