@@ -29,6 +29,8 @@ import com.rpm.player.core.cloud.favoriteSongs
 import com.rpm.player.core.cloud.favoriteStations
 import com.rpm.player.core.cloud.repliesBy
 import com.rpm.player.core.cloud.setSharesFavorites
+import com.rpm.player.core.cloud.setSharesPresence
+import com.rpm.player.core.cloud.setGlow
 import com.rpm.player.core.cloud.Friendship
 import com.rpm.player.core.cloud.Notice
 import com.rpm.player.core.cloud.PersonProfile
@@ -320,6 +322,52 @@ class PersonPage(
         if (!isOwn || profile != null) return
         val found = runCatching { community.ownPage() }.getOrNull() ?: return
         if (profile == null) profile = found
+    }
+
+    /**
+     * Keeps the reader's own switches from a read of their own profile made elsewhere (the settings tab), so the page and
+     * the heartbeat follow them without reading the profile again. The whole profile is kept when none was read yet.
+     */
+    fun keepSwitches(found: PersonProfile) {
+        if (!isOwn || found.userId != userId) return
+        profile = profile?.copy(sharesPresence = found.sharesPresence, glow = found.glow, supporter = found.supporter) ?: found
+    }
+
+    /**
+     * Turns the online dot on or off. The page and the heartbeat follow at once; a failed write puts the switch back.
+     * Returns whether it was stored. Only on the reader's own page.
+     */
+    suspend fun sharePresence(on: Boolean): Boolean {
+        if (!isOwn) return false
+        val before = profile?.sharesPresence ?: false
+        profile = profile?.copy(sharesPresence = on)
+        return try {
+            community.setSharesPresence(on)
+            true
+        } catch (stop: CancellationException) {
+            profile = profile?.copy(sharesPresence = before)
+            throw stop
+        } catch (_: Exception) {
+            profile = profile?.copy(sharesPresence = before)
+            false
+        }
+    }
+
+    /** Turns the sparkles around a supporter's photo on or off, at once on the page; a failed write puts it back. */
+    suspend fun showGlow(on: Boolean): Boolean {
+        if (!isOwn) return false
+        val before = profile?.glow ?: true
+        profile = profile?.copy(glow = on)
+        return try {
+            community.setGlow(on)
+            true
+        } catch (stop: CancellationException) {
+            profile = profile?.copy(glow = before)
+            throw stop
+        } catch (_: Exception) {
+            profile = profile?.copy(glow = before)
+            false
+        }
     }
 
     suspend fun more() {

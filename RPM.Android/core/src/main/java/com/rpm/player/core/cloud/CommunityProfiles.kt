@@ -99,6 +99,21 @@ data class PersonProfile(
     val sharesFavorites: Boolean = false,
     /** When the favourites were last turned on, in ms; 0 while they are off. Only on the reader's own profile. */
     val favoritesSince: Long = 0,
+    /**
+     * Whether the person shows when they are online (`PUT profile/presence-sharing`). Only on the reader's own profile.
+     * Off until they turn it on: a server without the field reads as off.
+     */
+    val sharesPresence: Boolean = false,
+    /**
+     * Whether the person has rpm open now, signed in (their app sent its heartbeat in the last five minutes). Null when
+     * they do not show it, or on a server without the field: the page then shows no dot at all. See [Presence].
+     */
+    val online: Boolean? = null,
+    /**
+     * Whether a supporter's photo sparkles on their page (`PUT profile/glow`). The gold ring stays either way. On until
+     * they turn it off: a server without the field reads as on.
+     */
+    val glow: Boolean = true,
 ) {
     /** The banner shows the photo of the artist playing, and not an uploaded picture. */
     val bannerFollowsListening: Boolean get() = bannerSource == "listening"
@@ -339,6 +354,12 @@ private data class PeopleWire(val items: List<PersonEntry> = emptyList())
 private data class SharingBody(val sharesListening: Boolean)
 
 @Serializable
+private data class PresenceSharingBody(val sharesPresence: Boolean)
+
+@Serializable
+private data class GlowBody(val glow: Boolean)
+
+@Serializable
 private data class CountsBody(val albums: Int, val tracks: Int)
 
 @Serializable
@@ -425,6 +446,29 @@ suspend fun CommunityClient.setDisplayName(name: String): PersonProfile =
 /** Turns sharing of what plays on or off, for every device of the account. Off also clears what is shown now. */
 suspend fun CommunityClient.setSharesListening(on: Boolean) {
     send<Unit>("PUT", "profile/sharing", WireJson.encodeToString(SharingBody.serializer(), SharingBody(on)), null)
+}
+
+/**
+ * Turns the online dot on or off, for every device of the account. On also marks the reader as here now; off clears
+ * that at once, so the dot is gone without waiting for it to go stale.
+ */
+suspend fun CommunityClient.setSharesPresence(on: Boolean) {
+    send<Unit>("PUT", "profile/presence-sharing", WireJson.encodeToString(PresenceSharingBody.serializer(), PresenceSharingBody(on)), null)
+}
+
+/** The heartbeat: the reader has rpm open now. The server keeps nothing while the dot is off. See [Presence]. */
+suspend fun CommunityClient.stampPresence() {
+    send<Unit>("PUT", "profile/presence", null, null)
+}
+
+/** The reader has left (a sign-out): the dot goes grey now, and not five minutes after the last heartbeat. */
+suspend fun CommunityClient.clearPresence() {
+    send<Unit>("DELETE", "profile/presence", null, null)
+}
+
+/** Whether a supporter's photo sparkles on their page. The gold ring stays either way. */
+suspend fun CommunityClient.setGlow(on: Boolean) {
+    send<Unit>("PUT", "profile/glow", WireJson.encodeToString(GlowBody.serializer(), GlowBody(on)), null)
 }
 
 /** What the reader plays now. The server ignores it while sharing is off. */

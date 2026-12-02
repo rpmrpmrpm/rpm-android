@@ -30,6 +30,8 @@ import kotlinx.coroutines.launch
  * @param downloaded how many albums and playlists are on the phone and what they take; the downloads page passes it.
  * @param onDownloads opens the downloads page; null until that page exists.
  * @param onFeedback opens Send feedback; null when this build does not offer it.
+ * @param own the reader's own page, which holds the online dot's switch and the glow's: the page and the heartbeat
+ * follow a change at once. Null while signed out.
  */
 @Composable
 fun SettingsTab(
@@ -40,6 +42,7 @@ fun SettingsTab(
     downloaded: com.rpm.player.phone.downloads.Downloaded = com.rpm.player.phone.downloads.Downloaded.None,
     onDownloads: (() -> Unit)? = null,
     onFeedback: (() -> Unit)?,
+    own: com.rpm.player.phone.profile.PersonPage? = null,
 ) {
     val account = (LocalContext.current.applicationContext as PhoneApplication).account
     val session by services.auth.session.collectAsStateWithLifecycle()
@@ -52,7 +55,15 @@ fun SettingsTab(
     var sharesListening by remember { mutableStateOf(true) }
     // The subscription sheet, over the page.
     var supporting by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) { runCatching { services.community.ownPage() }.onSuccess { sharesListening = it.sharesListening } }
+    LaunchedEffect(Unit) {
+        runCatching { services.community.ownPage() }.onSuccess {
+            sharesListening = it.sharesListening
+            own?.keepSwitches(it)
+        }
+    }
+    val ownProfile = own?.profile
+    // The glow's switch is a supporter's only: whatever puts the sparkles on their own page.
+    val wearsGold = quota?.wearsMark == true || ownProfile?.supporter == true
 
     // Each time the tab is shown: how much the kept covers take (it asks the cache), and the plan again if the last
     // read failed.
@@ -96,6 +107,11 @@ fun SettingsTab(
             sharesListening = on
             scope.launch { runCatching { services.community.setSharesListening(on) }.onFailure { sharesListening = before } }
         },
+        sharesPresence = ownProfile?.sharesPresence,
+        // In the app's scope: the write is not dropped when the tab changes while it is on its way.
+        onSharesPresence = { on -> services.scope.launch { own?.sharePresence(on) } },
+        glow = ownProfile?.glow?.takeIf { wearsGold },
+        onGlow = { on -> services.scope.launch { own?.showGlow(on) } },
         version = account.version,
         onClearCache = { scope.launch { account.clearCache() } },
         onSignOut = { services.scope.launch { account.signOut(controller) } },

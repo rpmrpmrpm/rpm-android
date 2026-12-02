@@ -76,6 +76,7 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.compose.currentStateAsState
 import androidx.media3.common.Player
 import com.rpm.player.core.R
 import com.rpm.player.core.Services
@@ -167,6 +168,8 @@ import com.rpm.player.core.cloud.FeedReview
 import com.rpm.player.core.cloud.ProfileSample
 import com.rpm.player.core.cloud.ProfileBadges
 import com.rpm.player.core.cloud.Song
+import com.rpm.player.core.cloud.Presence
+import com.rpm.player.core.cloud.stampPresence
 import com.rpm.player.phone.player.NowPlayingSheet
 import com.rpm.player.phone.player.LandscapeStyle
 import com.rpm.player.phone.player.OnListeningEnded
@@ -530,6 +533,20 @@ private fun Shell(services: Services, settings: PhoneSettings, ready: LibrarySta
         own.readOwnProfile()
     }
     val ownProfile = me?.profile
+    // The online dot's heartbeat: while signed in with the dot on, and while the app is on screen or plays. It stops
+    // otherwise, and the dot goes grey on its own five minutes after the last one.
+    val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
+    val life by lifecycle.currentStateAsState()
+    val beating = ownProfile?.sharesPresence == true &&
+        (life.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED) || now?.playing == true)
+    LaunchedEffect(beating, session?.userId) {
+        if (!beating) return@LaunchedEffect
+        Presence.beat {
+            // Asked again at each tick, and not only when the page is composed again: in the background that can wait.
+            val here = lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED) || controller?.isPlaying == true
+            if (here) services.community.stampPresence()
+        }
+    }
     LaunchedEffect(collection, favouriteRecords, ownProfile?.sharesFavorites, ownProfile?.favoritesSince, session?.userId) {
         val user = session?.userId ?: return@LaunchedEffect
         // Only the reader's own collection holds their hearts; a borrowed one would read as every heart taken back.
@@ -1049,6 +1066,7 @@ private fun Shell(services: Services, settings: PhoneSettings, ready: LibrarySta
                         downloaded = downloads.downloaded,
                         onDownloads = { showingDownloads = true },
                         onFeedback = openFeedback,
+                        own = me,
                     )
                 }
               }
@@ -1224,6 +1242,7 @@ private fun Shell(services: Services, settings: PhoneSettings, ready: LibrarySta
                     ownBadges = ownBadges,
                     playing = playingSong,
                     artistPhoto = { artist, album -> services.artwork.of(artist, album)?.backgrounds?.firstOrNull() },
+                    keep = services.scope,
                     onDone = { finished ->
                         settingUp = false
                         if (finished) {

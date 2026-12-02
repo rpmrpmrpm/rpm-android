@@ -225,6 +225,10 @@ fun SettingsPage(
     onKaraoke: (Boolean) -> Unit,
     sharesListening: Boolean? = null,
     onSharesListening: (Boolean) -> Unit = {},
+    sharesPresence: Boolean? = null,
+    onSharesPresence: (Boolean) -> Unit = {},
+    glow: Boolean? = null,
+    onGlow: (Boolean) -> Unit = {},
     openingSound: Boolean = true,
     onOpeningSound: (Boolean) -> Unit = {},
     articleLanguage: String = "",
@@ -288,7 +292,9 @@ fun SettingsPage(
                         SettingsSection.Downloads -> cards.Downloads(downloaded, onDownloads, onDownload, onRates)
                         SettingsSection.Account -> {
                             cards.Account(name, email, supporter = quota?.wearsMark == true, onSignOut, onDelete = { deletingAccount = true })
-                            if (sharesListening != null) cards.Sharing(sharesListening, onSharesListening)
+                            if (sharesListening != null) {
+                                cards.Sharing(sharesListening, onSharesListening, sharesPresence, onSharesPresence, glow, onGlow)
+                            }
                             cards.Storage(quota)
                             if (quota != null) cards.Plan(quota)
                         }
@@ -364,27 +370,36 @@ private class Cards(
     // ── account ──
 
     /**
-     * The switch for "listening to" on the profile page. It applies to every device of the account, because the server
-     * keeps it.
+     * The profile page's switches: "listening to", the online dot ([presence]) and, for a supporter, the sparkles
+     * around the photo ([glow]). They apply to every device of the account, because the server keeps them. A null
+     * switch is not shown: the online dot's until the own profile is read, the glow's for anyone who is not a supporter.
      */
     @Composable
-    fun Sharing(on: Boolean, onChange: (Boolean) -> Unit) {
-        val haptics = LocalHapticFeedback.current
+    fun Sharing(
+        on: Boolean,
+        onChange: (Boolean) -> Unit,
+        presence: Boolean?,
+        onPresence: (Boolean) -> Unit,
+        glow: Boolean?,
+        onGlow: (Boolean) -> Unit,
+    ) {
         Card(Glyph.play, stringResource(R.string.Rpm_Tab_Profile)) {
-            Row(
-                Modifier
-                    .fillMaxWidth()
-                    .clickable(remember { MutableInteractionSource() }, indication = null, role = Role.Switch) {
-                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                        onChange(!on)
-                    },
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                BasicText(stringResource(R.string.Rpm_Settings_ShareListening), Modifier.weight(1f), style = display(13f).copy(color = Ink.white(0xB3)))
-                Spacer(Modifier.width(10.dp))
-                Switch(on)
+            Toggle(stringResource(R.string.Rpm_Settings_ShareListening), on, onChange)
+            if (presence != null) {
+                Toggle(stringResource(R.string.Rpm_Settings_ShowOnline), presence, onPresence)
+                Hint(stringResource(R.string.Rpm_Settings_ShowOnlineHint))
+            }
+            if (glow != null) {
+                Toggle(stringResource(R.string.Rpm_Settings_ProfileGlow), glow, onGlow)
+                Hint(stringResource(R.string.Rpm_Settings_ProfileGlowHint))
             }
         }
+    }
+
+    /** A line under a switch that says what it does. */
+    @Composable
+    private fun Hint(text: String) {
+        BasicText(text, Modifier.padding(end = 61.dp), style = display(11f).copy(color = Ink.white(0x88)))
     }
 
     @Composable

@@ -65,6 +65,10 @@ import com.rpm.player.phone.design.kicker
 import com.rpm.player.phone.design.rememberBackdrop
 import com.rpm.player.phone.design.system
 import com.rpm.player.phone.player.Spinner
+import com.rpm.player.phone.settings.Switch
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
 /** The steps of the profile setup, in order. */
@@ -73,6 +77,7 @@ internal enum class SetupStep(@StringRes val title: Int, @StringRes val body: In
     PICTURES(R.string.ProfileSetup_PicturesTitle, R.string.ProfileSetup_PicturesBody),
     BADGE(R.string.ProfileSetup_BadgeTitle, R.string.ProfileSetup_BadgeBody),
     BACKGROUND(R.string.ProfileSetup_BackgroundTitle, R.string.ProfileSetup_BackgroundBody),
+    ONLINE(R.string.ProfileSetup_OnlineTitle, R.string.ProfileSetup_OnlineBody),
     POST(R.string.ProfileSetup_PostTitle, R.string.ProfileSetup_PostBody),
 }
 
@@ -87,18 +92,21 @@ private val MARGIN = 24.dp
 
 /**
  * The profile setup, opened from the last page of the Feed tab's introduction: the edit page's cards ([EditPage]), one
- * step at a time, with the welcome's "Step 2 of 5", its dots and its key that goes on.
+ * step at a time, with the welcome's "Step 2 of 6", its dots and its key that goes on.
  *
  * 1. **Name**: the @username, chosen once and checked with the server as it is typed, and the display name. The key
  *    that goes on waits for a username that is free and a display name the server takes.
  * 2. **Pictures**: the profile photo and the banner.
  * 3. **Badge**: the badge under the name and its colour.
  * 4. **Background**: what the page is drawn on. Every step stands on the background chosen, so a choice shows at once.
- * 5. **First post**: the post box, with a few first words to start from. Going on from the background saves the steps
- *    before it, so the first post goes out under the new name.
+ *    Going on from the background saves the steps before it, so the first post goes out under the new name.
+ * 5. **Online**: whether the dot by the name shows when the reader has rpm open. Off unless they turn it on; it is saved
+ *    on its own (`profile/presence-sharing`) when the step is left with the switch changed.
+ * 6. **First post**: the post box, with a few first words to start from.
  *
  * Closing (the cross, or Back on the first step) with changes not saved asks first, as the edit page does.
  *
+ * @param keep where the online switch is saved: a scope that outlives the setup, so closing it does not drop the write.
  * @param onDone ends the setup; true when it was gone through to the end, false when it was closed early.
  */
 @Composable
@@ -108,6 +116,7 @@ internal fun ProfileSetup(
     ownBadges: List<String>,
     playing: Song?,
     artistPhoto: (suspend (artist: String, album: String) -> String?)?,
+    keep: CoroutineScope,
     onDone: (finished: Boolean) -> Unit,
 ) {
     LaunchedEffect(page.userId) { if (page.profile == null) page.read() }
@@ -121,7 +130,7 @@ internal fun ProfileSetup(
         if (page.profile == null) {
             Waiting(page, onClose = { onDone(false) })
         } else {
-            Steps(page, images, ownBadges, playing, artistPhoto, onDone)
+            Steps(page, images, ownBadges, playing, artistPhoto, keep, onDone)
         }
     }
 }
@@ -146,6 +155,7 @@ private fun Steps(
     ownBadges: List<String>,
     playing: Song?,
     artistPhoto: (suspend (artist: String, album: String) -> String?)?,
+    keep: CoroutineScope,
     onDone: (finished: Boolean) -> Unit,
 ) {
     val scope = rememberCoroutineScope()
@@ -153,6 +163,8 @@ private fun Steps(
     // Made again after each save, so what was saved is what the next change is measured against.
     var edit by remember(page.userId) { mutableStateOf(PageEdit(page)) }
     var step by remember { mutableStateOf(SetupStep.NAME) }
+    // The online switch: off unless the reader already has it on.
+    var online by remember(page.userId) { mutableStateOf(page.profile?.sharesPresence == true) }
     var asking by remember { mutableStateOf(false) }
     var pictureFailed by remember { mutableStateOf(false) }
     // The first post, found to be one that may offend, waiting on the writer.
@@ -163,7 +175,13 @@ private fun Steps(
         value = if (listening != null) artistPhoto?.invoke(listening.artist, listening.album) else null
     }
 
+    /** Saves the online switch when the step is left with it changed. The own page follows at once. */
+    fun leaveOnline() {
+        if (step != SetupStep.ONLINE || online == (page.profile?.sharesPresence == true)) return
+        keep.launch { page.sharePresence(online) }
+    }
     fun close() {
+        leaveOnline()
         if (edit.changed) asking = true else onDone(false)
     }
     /** Saves what changed; true when there was nothing to save or all of it was saved. */
@@ -179,10 +197,14 @@ private fun Steps(
         when (step) {
             SetupStep.BACKGROUND -> scope.launch {
                 when {
-                    save() -> step = SetupStep.POST
+                    save() -> step = SetupStep.ONLINE
                     // A username taken in the meantime, or a name refused: back to the step that has it.
                     page.editTrouble in NAME_TROUBLES -> step = SetupStep.NAME
                 }
+            }
+            SetupStep.ONLINE -> {
+                leaveOnline()
+                step = SetupStep.POST
             }
             SetupStep.POST -> scope.launch {
                 if (page.draft.isBlank()) {
@@ -198,7 +220,14 @@ private fun Steps(
             else -> step = SetupStep.entries[step.ordinal + 1]
         }
     }
-    BackHandler { if (step == SetupStep.NAME) close() else step = SetupStep.entries[step.ordinal - 1] }
+    BackHandler {
+        if (step == SetupStep.NAME) {
+            close()
+        } else {
+            leaveOnline()
+            step = SetupStep.entries[step.ordinal - 1]
+        }
+    }
 
     Box(Modifier.fillMaxSize()) {
         Box(Modifier.fillMaxSize().backdropSource(backdrop)) {
@@ -236,6 +265,7 @@ private fun Steps(
                             }
                             SetupStep.BADGE -> BadgesCard(edit, unlocked = (page.profile?.badges.orEmpty() + ownBadges).distinct())
                             SetupStep.BACKGROUND -> BackgroundCard(edit, gold = page.profile?.supporter == true)
+                            SetupStep.ONLINE -> OnlineCard(online) { online = it }
                             SetupStep.POST -> FirstPost(page, playing)
                         }
                         val trouble = if (pictureFailed) R.string.Rpm_Profile_PictureFailed else page.editTrouble
@@ -279,6 +309,28 @@ private fun Steps(
                 ),
             )
         }
+    }
+}
+
+/** The online step's one switch, on a card as the other steps' are. */
+@Composable
+private fun OnlineCard(on: Boolean, onChange: (Boolean) -> Unit) {
+    val haptics = LocalHapticFeedback.current
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(22.dp))
+            .background(Ink.white(0x12))
+            .clickable(remember { MutableInteractionSource() }, indication = null, role = Role.Switch) {
+                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                onChange(!on)
+            }
+            .padding(horizontal = 16.dp, vertical = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        BasicText(stringResource(R.string.Rpm_Settings_ShowOnline), Modifier.weight(1f), style = display(15f).copy(color = Color.White))
+        Spacer(Modifier.width(10.dp))
+        Switch(on)
     }
 }
 

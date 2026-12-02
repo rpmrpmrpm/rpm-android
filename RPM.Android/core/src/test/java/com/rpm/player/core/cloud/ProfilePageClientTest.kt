@@ -5,6 +5,9 @@ import com.rpm.player.core.auth.AuthWire
 import com.rpm.player.core.auth.Session
 import com.rpm.player.core.auth.SessionStore
 import com.rpm.player.core.net.WireJson
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonObject
@@ -301,5 +304,85 @@ class ProfilePageClientTest {
         assertEquals("true", item.text("on"))
         assertEquals("Tago Mago", item.text("album"))
         assertNull(item["year"])
+    }
+
+    // ── the online dot and the glow ──
+
+    @Test fun aProfileWithoutThePresenceFieldsShowsNoDotAndKeepsTheGlow() {
+        val profile = WireJson.decodeFromString(PersonProfile.serializer(), fixture("profile-page"))
+        assertFalse(profile.sharesPresence)
+        assertNull(profile.online)
+        assertTrue(profile.glow)
+        assertNull(Presence.dot(profile, isOwn = false))
+    }
+
+    @Test fun someoneElsesDotIsWhatTheServerSays() {
+        val on = WireJson.decodeFromString(PersonProfile.serializer(), """{"userId":"u1","online":true,"glow":false}""")
+        assertEquals(true, on.online)
+        assertFalse(on.glow)
+        assertEquals(true, Presence.dot(on, isOwn = false))
+        val off = WireJson.decodeFromString(PersonProfile.serializer(), """{"userId":"u1","online":false}""")
+        assertEquals(false, Presence.dot(off, isOwn = false))
+        val hidden = WireJson.decodeFromString(PersonProfile.serializer(), """{"userId":"u1","online":null}""")
+        assertNull(Presence.dot(hidden, isOwn = false))
+    }
+
+    @Test fun theOwnDotFollowsTheOwnSwitchAndNotTheServer() {
+        val on = WireJson.decodeFromString(PersonProfile.serializer(), """{"userId":"u1","sharesPresence":true,"online":false}""")
+        assertTrue(on.sharesPresence)
+        assertEquals(true, Presence.dot(on, isOwn = true))
+        val off = WireJson.decodeFromString(PersonProfile.serializer(), """{"userId":"u1","sharesPresence":false,"online":true}""")
+        assertNull(Presence.dot(off, isOwn = true))
+    }
+
+    @Test fun thePresenceSwitchHeartbeatAndGlowGoToTheirRoutes() = runTest {
+        val client = community("""{"userId":"u1","sharesPresence":true}""")
+        client.setSharesPresence(true)
+        assertEquals("PUT", asked.last().method)
+        assertEquals("/profile/presence-sharing", asked.last().url.encodedPath)
+        assertEquals("true", sent(asked.last()).text("sharesPresence"))
+
+        client.setSharesPresence(false)
+        assertEquals("false", sent(asked.last()).text("sharesPresence"))
+
+        client.stampPresence()
+        assertEquals("PUT", asked.last().method)
+        assertEquals("/profile/presence", asked.last().url.encodedPath)
+        assertEquals(0L, asked.last().body!!.contentLength())
+
+        client.clearPresence()
+        assertEquals("DELETE", asked.last().method)
+        assertEquals("/profile/presence", asked.last().url.encodedPath)
+
+        client.setGlow(false)
+        assertEquals("PUT", asked.last().method)
+        assertEquals("/profile/glow", asked.last().url.encodedPath)
+        assertEquals("false", sent(asked.last()).text("glow"))
+    }
+
+    @Test fun theHeartbeatStampsAtOnceThenEveryTwoMinutesAndShrugsOffFailures() = runTest {
+        var stamps = 0
+        val beat = launch {
+            Presence.beat {
+                stamps++
+                if (stamps == 2) error("offline")
+            }
+        }
+        runCurrent()
+        assertEquals(1, stamps)
+        advanceTimeBy(Presence.EVERY_MS - 1)
+        runCurrent()
+        assertEquals(1, stamps)
+        advanceTimeBy(1)
+        runCurrent()
+        assertEquals(2, stamps)
+        // The failed stamp is not tried again before the next tick.
+        advanceTimeBy(Presence.EVERY_MS)
+        runCurrent()
+        assertEquals(3, stamps)
+        beat.cancel()
+        advanceTimeBy(Presence.EVERY_MS * 3)
+        runCurrent()
+        assertEquals(3, stamps)
     }
 }

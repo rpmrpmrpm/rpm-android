@@ -90,6 +90,7 @@ import com.rpm.player.phone.design.PageTabsMotion
 import com.rpm.player.core.cloud.FeedReview
 import com.rpm.player.core.cloud.Friendship
 import com.rpm.player.core.cloud.PersonProfile
+import com.rpm.player.core.cloud.Presence
 import com.rpm.player.core.cloud.Post
 import com.rpm.player.core.cloud.Song
 import com.rpm.player.core.library.CloudAlbum
@@ -638,7 +639,8 @@ private fun Top(page: PersonPage, images: ImageLoader, supporter: Boolean, banne
                 Box(Modifier.border(if (supporter) 3.dp else 2.dp, if (supporter) Ink.gold else Ink.white(0x33), CircleShape)) {
                     PersonPicture(page.photo ?: profile?.let { LocalSampleFaces.current[it.userId] }, profile?.displayName.orEmpty(), PHOTO, images)
                 }
-                if (supporter) SupporterSparkles(PHOTO)
+                // The sparkles unless the owner turned them off; the gold ring stays either way.
+                if (supporter && profile?.glow != false) SupporterSparkles(PHOTO)
             }
         }
         if (profile != null) {
@@ -651,6 +653,8 @@ private fun Top(page: PersonPage, images: ImageLoader, supporter: Boolean, banne
                     supporter -> Ink.gold
                     else -> Color.White
                 }
+                // Online or not, left of the name; no dot at all for someone who does not show it.
+                Presence.dot(profile, page.isOwn)?.let { PresenceDot(it) }
                 BasicText(profile.displayName, maxLines = 1, overflow = TextOverflow.Ellipsis, style = display(22f).copy(color = nameColour))
                 // The supporter's heart alone, in gold, as the badge in the settings carries it.
                 if (supporter) BasicText(Glyph.heart, style = icon(16f).copy(color = Ink.gold))
@@ -708,6 +712,23 @@ private fun Top(page: PersonPage, images: ImageLoader, supporter: Boolean, banne
             }
         }
     }
+}
+
+/** The green of the online dot (the iPhone's system green), and the dot's size. */
+private val ONLINE = Color(0xFF34C759)
+private val PRESENCE_DOT = 10.dp
+
+/** The dot by the name: green while the person has rpm open, a faint white while they do not. */
+@Composable
+private fun PresenceDot(online: Boolean) {
+    val label = stringResource(if (online) R.string.Rpm_Profile_PresenceOnline else R.string.Rpm_Profile_PresenceOffline)
+    Box(
+        Modifier
+            .size(PRESENCE_DOT)
+            .clip(CircleShape)
+            .background(if (online) ONLINE else Ink.white(0x59))
+            .semantics { contentDescription = label },
+    )
 }
 
 /**

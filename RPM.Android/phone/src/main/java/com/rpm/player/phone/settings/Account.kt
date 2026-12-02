@@ -13,6 +13,7 @@ import com.rpm.player.core.R
 import com.rpm.player.core.Services
 import com.rpm.player.core.auth.AuthClient
 import com.rpm.player.core.cloud.CloudQuota
+import com.rpm.player.core.cloud.clearPresence
 import com.rpm.player.core.library.LibraryState
 import com.rpm.player.core.net.NetworkReach
 import com.rpm.player.core.playback.AudioLadder
@@ -24,6 +25,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * The account and the settings that follow from it: the part of the iPhone's `AppModel` that the profile tab shows
@@ -146,6 +148,8 @@ class Account(
         settings.adoptSupporter(false)
         // The downloaded files are this account's music, and the next person who signs in on this phone must not find them.
         (context.applicationContext as com.rpm.player.phone.PhoneApplication).downloads.forgetEverything()
+        // The online dot goes grey now, while the session can still say so. Best effort: never more than two seconds.
+        withTimeoutOrNull(2_000) { runCatching { services.community.clearPresence() } }
         services.auth.signOut()
     }
 
