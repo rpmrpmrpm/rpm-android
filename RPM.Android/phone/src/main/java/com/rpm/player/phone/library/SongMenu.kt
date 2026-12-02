@@ -57,12 +57,13 @@ private fun playNextDeed(upNext: UpNext, track: CloudTrack): (() -> Unit)? = whe
 
 /**
  * The long-press menu on a song, wherever a song is listed: the iPhone's `TrackMenu` and `TrackActions`. The items are
- * the iPhone's, in its order: play next, start radio, the favourite mark, and add to playlist.
+ * the iPhone's, in its order: play next, start radio, the favourite mark, add to playlist, and the song's download.
  *
- * **Play next and start radio are on every row; the other two only on a song of this account's own shelf**
- * ([isMine]). A favourite mark is stored against an id, and a playlist names songs by id. A song on a shelf borrowed
- * from another account is not this account's, so the store would drop the write. The two items are left out there,
- * not dimmed: a dimmed item suggests "not now", but they never work from there.
+ * **Play next and start radio are on every row; the other three only on a song of this account's own shelf**
+ * ([isMine]). A favourite mark is stored against an id, a playlist names songs by id, and a download is signed as one
+ * of this account's own tracks. A song on a shelf borrowed from another account is not this account's, so the store
+ * would drop the write or refuse the download. The items are left out there, not dimmed: a dimmed item suggests "not
+ * now", but they never work from there.
  *
  * The app sets one menu at the root and hands it down the tree through [LocalSongMenu], as the iPhone hands down
  * `startRadio` through the environment. So every page that lists songs offers it without carrying five more
@@ -85,13 +86,18 @@ class SongMenu(
     val quick: ((CloudTrack) -> MenuItem?)? = null,
     /** The Recommend item for a song, which opens the compose step on the reader's page. Null leaves it out (signed out). */
     val recommend: ((CloudTrack) -> MenuItem?)? = null,
+    /** The download item for one of this account's own songs: Download song, Stop download or Remove download
+     * ([com.rpm.player.phone.downloads.DownloadsHere.songItem]). Null leaves it out, for every song or, where the
+     * function answers null, for that one. */
+    val download: ((CloudTrack) -> MenuItem?)? = null,
 ) {
     /** The same menu, with play next meaning [upNext] instead. */
-    fun with(upNext: UpNext) = SongMenu(isMarked, isMine, upNext, onMark, onFile, startRadio, shown, quick, recommend)
+    fun with(upNext: UpNext) = SongMenu(isMarked, isMine, upNext, onMark, onFile, startRadio, shown, quick, recommend, download)
 
     /** The same menu, opened in [shown] and with add to playlist doing [onFile] instead: for a layer drawn over the
      * rest, such as the player, which shows its own open menu over itself. */
-    fun drawnIn(shown: SongMenuShown, onFile: (CloudTrack) -> Unit) = SongMenu(isMarked, isMine, upNext, onMark, onFile, startRadio, shown, quick, recommend)
+    fun drawnIn(shown: SongMenuShown, onFile: (CloudTrack) -> Unit) =
+        SongMenu(isMarked, isMine, upNext, onMark, onFile, startRadio, shown, quick, recommend, download)
 }
 
 /**
@@ -214,6 +220,7 @@ fun SongMenuLayer(shown: SongMenuShown, backdrop: Backdrop) {
                 },
             )
             add(MenuItem(stringResource(R.string.Rpm_Track_AddToPlaylist), Glyph.playlists) { menu.onFile(track) })
+            menu.download?.invoke(track)?.let(::add)
         }
         menu.quick?.invoke(track)?.let(::add)
         // Any song, the borrowed ones too: a recommendation names the song, it writes nothing to the collection.

@@ -57,6 +57,23 @@ class TrackDownloadMarkTest {
         for (track in every - TrackDownload.OnPhone) assertNull(mark(null, track))
     }
 
+    /** A song downloaded on its own has no key to speak for it, so its row shows the whole of its own download, on a
+     * page nobody asked for and on a row outside any page alike. */
+    @Test fun aSongDownloadedOnItsOwnShowsItsWholeDownload() {
+        fun alone(track: TrackDownload) = TrackDownloadMark.of(null, { true }) { track }
+        assertEquals(TrackDownloadMark.Waiting, alone(TrackDownload.Waiting))
+        assertEquals(TrackDownloadMark.Preparing, alone(TrackDownload.Preparing))
+        assertEquals(TrackDownloadMark.Arriving(0.5), alone(TrackDownload.Arriving(0.5)))
+        assertEquals(TrackDownloadMark.Stuck, alone(TrackDownload.Stuck))
+        assertEquals(TrackDownloadMark.Done, alone(TrackDownload.OnPhone))
+        assertNull(alone(TrackDownload.Absent))
+    }
+
+    /** On a page whose record is on the phone, the key still speaks for every row, songs downloaded on their own too. */
+    @Test fun aPageOnThePhoneSpeaksForASongDownloadedOnItsOwn() {
+        for (track in every) assertNull(TrackDownloadMark.of(Standing.OnPhone, { true }) { track })
+    }
+
     /** The song's state is not read where the page alone decides, so those rows do not follow it. */
     @Test fun theSongIsNotReadWhenThePageIsOnThePhone() {
         var read = false

@@ -84,6 +84,7 @@ import com.rpm.player.core.Services
 import com.rpm.player.core.library.LibraryState
 import com.rpm.player.core.cloud.CloudTrack
 import com.rpm.player.core.cloud.Shelf
+import com.rpm.player.core.downloads.DownloadBook
 import com.rpm.player.core.library.ArtistWallItem
 import com.rpm.player.core.library.MarkedSongs
 import com.rpm.player.core.library.CloudAlbum
@@ -592,6 +593,8 @@ private fun Shell(services: Services, settings: PhoneSettings, ready: LibrarySta
             // A starter track goes away once the person has music, so it is not put on Quick selection.
             quick = { track -> if (StarterTracks.isStarter(track.rpmId)) null else holds.quick(QuickRef.of(track)) },
             recommend = { track -> recommender.menuItem(resources) { Recommender.of(track) } },
+            // Only reached for a song of this account's own shelf that is not a starter track (isMine above).
+            download = { track -> downloads.songItem(track, resources) },
         )
     }
     val queueMenu = remember(songMenu) { songMenu.with(UpNext.ItIsTheQueue) }
@@ -1274,7 +1277,12 @@ private fun Shell(services: Services, settings: PhoneSettings, ready: LibrarySta
         ) {
             DownloadsPage(
                 downloads.rows,
-                coverOf = { album -> collection.album(album.key)?.let(collection::cover) },
+                // A song downloaded on its own shows the cover of the record it is from.
+                coverOf = { album ->
+                    val record = collection.album(album.key)
+                        ?: album.tracks.singleOrNull()?.takeIf { DownloadBook.isSongKey(album.key) }?.let { collection.albumOf[it.rpmId] }
+                    record?.let(collection::cover)
+                },
                 images = images,
                 onRemove = downloads.engine::remove,
                 onClose = { showingDownloads = false },

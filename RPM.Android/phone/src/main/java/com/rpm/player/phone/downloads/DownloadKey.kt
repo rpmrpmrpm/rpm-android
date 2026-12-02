@@ -72,6 +72,10 @@ class DownloadKey(
     /** Where one of the page's songs stands on the phone, by its id: what the mark at the end of its row is made from
      * ([RowDownloadMark]). Read in the mark itself, so only the marks recompose while a song arrives, not the page. */
     val track: (String) -> TrackDownload = { TrackDownload.Absent },
+    /** Whether one of the page's songs was downloaded on its own, by its id
+     * ([com.rpm.player.core.downloads.DownloadBook.songKey]): its row then
+     * shows that download's progress where the page itself was not asked for. Read in the mark, as [track] is. */
+    val alone: (String) -> Boolean = { false },
 )
 
 /**
@@ -228,7 +232,8 @@ val MARK_GAP = 14.dp
 /**
  * The download marks of songs shown outside a record's or a playlist's page: search, the collection's song lists,
  * Quick selection and an artist's popular songs ([DownloadsHere.songs]). No page stands behind those rows, so a song is
- * marked only when it is on the phone. Null on a borrowed shelf, where no song is the account's own.
+ * marked only when it is on the phone, or while it comes when it was downloaded on its own from the song menu. Null on a
+ * borrowed shelf, where no song is the account's own.
  */
 val LocalSongDownloads = compositionLocalOf<DownloadKey?> { null }
 
@@ -261,7 +266,7 @@ fun StationMarkSlot(station: RadioStation, tall: Dp, modifier: Modifier = Modifi
 @Composable
 fun RowDownloadMark(key: DownloadKey?, rpmId: String, modifier: Modifier = Modifier) {
     key ?: return
-    val mark = TrackDownloadMark.of(key.standing) { key.track(rpmId) } ?: return
+    val mark = TrackDownloadMark.of(key.standing, { key.alone(rpmId) }) { key.track(rpmId) } ?: return
     val label = stringResource(
         when (mark) {
             TrackDownloadMark.Waiting -> R.string.Cloud_StateQueued

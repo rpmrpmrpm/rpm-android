@@ -361,4 +361,103 @@ class AlbumDownloadsTest {
         assertEquals(200L, downloads.bytes.value)
         assertEquals(setOf("t1", "t2"), downloads.held.value)
     }
+
+    // ── one song on its own ──
+
+    private fun song(id: String, album: String = "a") = CloudTrack(rpmId = id, title = "Song $id", artist = "Talk Talk", album = album)
+
+    /** A song is kept as an album of its one track, under its own key, named by its title and artist. */
+    @Test fun aSongIsDownloadedUnderItsOwnKey() = runTest {
+        val store = Store().apply { stored = true }
+        val downloads = downloads(store)
+        val track = song("t1")
+        downloads.download(track)
+        runCurrent()
+
+        val key = DownloadBook.songKey("t1")
+        assertEquals(AlbumDownloads.Standing.OnPhone, downloads.standing(key))
+        assertEquals(listOf("t1"), store.signed.map { it.first })
+        assertEquals(setOf("t1"), downloads.held.value)
+        val row = downloads.rows.value.single()
+        assertEquals(key, row.album.key)
+        assertEquals("Song t1", row.album.album)
+        assertEquals("Talk Talk", row.album.artist)
+        assertEquals(100L, row.bytes)
+        assertEquals(100L, downloads.bytes.value)
+        assertTrue("a song on its own is no record's or list's", downloads.bundled.value.isEmpty())
+        assertEquals("offline, the record the song is from is not all greyed", setOf(AlbumWall.key(track)), downloads.onPhone.value)
+    }
+
+    /** While it comes, the song's own key stands for it, which its row's mark and its menu read. */
+    @Test fun aSongThatIsPreparingSaysSo() = runTest {
+        val downloads = downloads(Store())
+        downloads.download(song("t1"))
+        runCurrent()
+
+        assertEquals(AlbumDownloads.Standing.Downloading(0, 1, 0.0, preparing = true), downloads.standing(DownloadBook.songKey("t1")))
+        assertEquals(TrackDownload.Preparing, downloads.track("t1"))
+    }
+
+    /** Removing the song takes its file off the phone and stops what was still coming for it. */
+    @Test fun removingASongTakesItsFileAway() = runTest {
+        val downloads = downloads(Store().apply { stored = true })
+        downloads.download(song("t1"))
+        runCurrent()
+
+        downloads.remove(setOf(DownloadBook.songKey("t1")))
+        runCurrent()
+
+        assertNull(downloads.standing(DownloadBook.songKey("t1")))
+        assertNull(book.held("t1"))
+        assertEquals(TrackDownload.Absent, downloads.track("t1"))
+        assertTrue(downloads.rows.value.isEmpty())
+        assertEquals(0L, downloads.bytes.value)
+    }
+
+    /** **A song in a downloaded record is that record's**: it is in [AlbumDownloads.bundled], and removing the song's
+     * own download leaves the record's file. Removing the record leaves the song's. */
+    @Test fun aSongAndItsRecordShareOneFile() = runTest {
+        val downloads = downloads(Store().apply { stored = true })
+        downloads.download(song("t1"))
+        downloads.download(album("a", listOf("t1", "t2")))
+        runCurrent()
+
+        assertEquals(setOf("t1", "t2"), downloads.bundled.value)
+        assertEquals("one file for the song and the record", 200L, downloads.bytes.value)
+
+        downloads.remove(setOf("a"))
+        runCurrent()
+        assertTrue(book.held("t1") != null)
+        assertNull(book.held("t2"))
+        assertTrue(downloads.bundled.value.isEmpty())
+
+        downloads.download(album("a", listOf("t1", "t2")))
+        runCurrent()
+        downloads.remove(setOf(DownloadBook.songKey("t1")))
+        runCurrent()
+        assertTrue(book.held("t1") != null)
+        assertEquals(AlbumDownloads.Standing.OnPhone, downloads.standing("a"))
+    }
+
+    /** A starter track is in the app already, and the cloud has nothing to download for it. */
+    @Test fun aStarterTrackIsNotDownloaded() = runTest {
+        val downloads = downloads(Store())
+        downloads.download(song(StarterTracks.PREFIX + "moonlight"))
+        runCurrent()
+
+        assertTrue(book.all.isEmpty())
+    }
+
+    /** Removing every download takes the songs on their own too. */
+    @Test fun forgettingEverythingTakesTheSongsToo() = runTest {
+        val downloads = downloads(Store().apply { stored = true })
+        downloads.download(song("t1"))
+        runCurrent()
+
+        downloads.forgetEverything()
+        runCurrent()
+
+        assertTrue(downloads.rows.value.isEmpty())
+        assertNull(book.held("t1"))
+    }
 }

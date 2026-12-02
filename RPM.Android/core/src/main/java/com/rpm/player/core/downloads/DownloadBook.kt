@@ -34,6 +34,9 @@ import java.io.File
  * **A playlist is kept as an album is**, under a key of its own ([playlistKey]), with its tracks as they were when it
  * was asked for. The two can share tracks. A track has one file, and that file stays while any album or playlist that
  * holds the track is still asked for.
+ *
+ * **So is a song downloaded on its own**, under [songKey], as an album of that one track. It shares the track's file
+ * with any record or playlist that also holds it.
  */
 class DownloadBook(private val root: File, private val clock: () -> Long = System::currentTimeMillis) : LocalCopies {
     @Serializable
@@ -49,6 +52,9 @@ class DownloadBook(private val root: File, private val clock: () -> Long = Syste
 
         /** Whether this is a playlist and not a record. See [playlistKey]. */
         val isPlaylist: Boolean get() = DownloadBook.isPlaylistKey(key)
+
+        /** Whether this is one song downloaded on its own, not a record. See [songKey]. */
+        val isSong: Boolean get() = DownloadBook.isSongKey(key)
     }
 
     @Serializable
@@ -280,6 +286,17 @@ class DownloadBook(private val root: File, private val clock: () -> Long = Syste
 
         /** Whether a key is one that [playlistKey] made. */
         fun isPlaylistKey(key: String): Boolean = key.startsWith(PLAYLIST_PREFIX)
+
+        private const val SONG_PREFIX = "song:"
+
+        /**
+         * The key a song downloaded on its own is kept under, from its track's id. It cannot be the key of a record or
+         * a playlist, for the reason [playlistKey] gives.
+         */
+        fun songKey(rpmId: String): String = SONG_PREFIX + rpmId
+
+        /** Whether a key is one that [songKey] made. */
+        fun isSongKey(key: String): Boolean = key.startsWith(SONG_PREFIX)
 
         /** One file per track, named by its id. Escaped, because the id comes from the store and nothing promises it
          * has no slash. */

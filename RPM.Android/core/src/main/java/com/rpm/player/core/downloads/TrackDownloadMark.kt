@@ -34,7 +34,8 @@ sealed interface TrackDownload {
  *
  * The page's download key already says where the page's own album or playlist stands. The rows add what the key cannot
  * say: which songs are still to come while it downloads, and which songs are on the phone through another album or
- * playlist when it was not asked for.
+ * playlist when it was not asked for. A song downloaded on its own ([DownloadBook.songKey]) has no key, so its row
+ * shows all of its own download: waiting, its ring, and the tick.
  */
 sealed interface TrackDownloadMark {
     /** A faint outline circle: the song waits for its turn. */
@@ -56,16 +57,21 @@ sealed interface TrackDownloadMark {
         /**
          * Which mark a row shows, or null for none.
          *
-         * @param page where the page's own album or playlist stands, or null when nobody asked for it.
+         * @param page where the page's own album or playlist stands, or null when nobody asked for it. Null for a row
+         * that is not on a record's or a playlist's page, such as a search result.
+         * @param alone whether the row's song was downloaded on its own ([DownloadBook.songKey]). Read only where the
+         * page is null.
          * @param track where the row's song stands. Read only when the answer needs it, so a page that shows no marks
          * does not read the songs' states, and is not drawn again when they change.
          */
-        fun of(page: Standing?, track: () -> TrackDownload): TrackDownloadMark? = when (page) {
+        fun of(page: Standing?, alone: () -> Boolean = { false }, track: () -> TrackDownload): TrackDownloadMark? = when {
             // The key says it all. A tick on every row would repeat it.
-            Standing.OnPhone -> null
-            // Not asked for: only the songs that another album or playlist brought are marked.
-            null -> if (track() == TrackDownload.OnPhone) Done else null
-            is Standing.Downloading, is Standing.Stuck -> when (val state = track()) {
+            page == Standing.OnPhone -> null
+            // Not asked for by the page, nor on its own: only the songs that another album or playlist brought are
+            // marked. Their progress belongs to that album or playlist.
+            page == null && !alone() -> if (track() == TrackDownload.OnPhone) Done else null
+            // The page is downloading or stuck, or the song was asked for on its own: the song's own state.
+            else -> when (val state = track()) {
                 TrackDownload.Absent -> null
                 TrackDownload.Waiting -> Waiting
                 TrackDownload.Preparing -> Preparing

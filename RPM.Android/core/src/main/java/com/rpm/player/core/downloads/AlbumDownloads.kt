@@ -2,6 +2,7 @@ package com.rpm.player.core.downloads
 
 import com.rpm.player.core.diag.Diag
 import com.rpm.player.core.cloud.ApiException
+import com.rpm.player.core.cloud.CloudTrack
 import com.rpm.player.core.cloud.Shelf
 import com.rpm.player.core.library.AlbumWall
 import com.rpm.player.core.library.CloudAlbum
@@ -32,6 +33,9 @@ import java.io.IOException
  * **Playlists are downloaded by the same machinery.** A playlist is kept in the book as an album under
  * [DownloadBook.playlistKey], so it has a [Standing] and a row in [rows] like any record. See the [download] that takes
  * a [TrackList], and [follow].
+ *
+ * **So is one song on its own**, from the song menu: it is kept as an album of one track under
+ * [DownloadBook.songKey]. See the [download] that takes a [CloudTrack], and [SongOffer] for what the menu offers.
  *
  * **What to fetch is worked out, never remembered.** The book says which tracks are wanted and which have a file;
  * [inFlight] says which are on their way. [pump] takes the difference whenever it is asked, so it is right to call
@@ -110,6 +114,7 @@ class AlbumDownloads(
     private val bytesFlow = MutableStateFlow(0L)
     private val busyFlow = MutableStateFlow(false)
     private val comingFlow = MutableStateFlow<Map<String, TrackDownload>>(emptyMap())
+    private val bundledFlow = MutableStateFlow<Set<String>>(emptySet())
 
     /** Every album with a standing, redrawn after each change. What the keys read. */
     val shown: StateFlow<Map<String, Standing>> = shownFlow.asStateFlow()
@@ -121,8 +126,8 @@ class AlbumDownloads(
     /** The tracks with a file on the phone: which songs of a record play offline. */
     val held: StateFlow<Set<String>> = heldFlow.asStateFlow()
 
-    /** The albums and playlists asked for, newest first, with what each takes on the phone. What the downloads page
-     * draws. A playlist's key is a [DownloadBook.playlistKey]. */
+    /** The albums, playlists and songs asked for, newest first, with what each takes on the phone. What the downloads
+     * page draws. A playlist's key is a [DownloadBook.playlistKey], and a song's a [DownloadBook.songKey]. */
     val rows: StateFlow<List<Row>> = rowsFlow.asStateFlow()
 
     /** Everything the downloads take on the phone. A track that an album and a playlist share is counted once, because
@@ -135,6 +140,10 @@ class AlbumDownloads(
     /** Where each wanted track without a file stands, redrawn with [shown]. What the rows of a page that is downloading
      * read, through [track]. A track with a file is not here: it is in [held]. */
     val coming: StateFlow<Map<String, TrackDownload>> = comingFlow.asStateFlow()
+
+    /** The tracks that a downloaded record or playlist asks for, with a file or not. A song in here is looked after by
+     * that record or playlist, so its menu offers nothing of its own ([SongOffer]). */
+    val bundled: StateFlow<Set<String>> = bundledFlow.asStateFlow()
 
     /** Tracks being transferred, or being signed for a transfer. */
     private val inFlight = HashSet<String>()
@@ -196,6 +205,14 @@ class AlbumDownloads(
     fun download(list: TrackList, name: String) {
         val entry = entry(list, name)
         if (entry.tracks.isNotEmpty()) want(entry)
+    }
+
+    /**
+     * Downloads one song on its own, or tries again for one that is stuck. Its standing is read under
+     * [DownloadBook.songKey] of its id. A starter track ([StarterTracks]) is in the app already and is not asked for.
+     */
+    fun download(track: CloudTrack) {
+        if (!StarterTracks.isStarter(track.rpmId)) want(entry(track))
     }
 
     /**
@@ -529,16 +546,18 @@ class AlbumDownloads(
         val files = HashSet<String>()
         val rows = ArrayList<Row>()
         val tracks = HashMap<String, TrackDownload>()
+        val bundled = HashSet<String>()
 
         for (album in book.all) {
             val count = book.count(album.key) ?: continue
             val (have, of) = count
-            if (album.isPlaylist) {
-                // A playlist is not on the wall. The records its tracks are from are.
+            if (album.isPlaylist || album.isSong) {
+                // A playlist or a song is not on the wall. The records its tracks are from are.
                 for (track in album.tracks) if (book.held(track.rpmId) != null) some += AlbumWall.key(track)
             } else if (have > 0) {
                 some += album.key
             }
+            if (!album.isSong) album.tracks.mapTo(bundled) { it.rpmId }
 
             val left = album.tracks.map { it.rpmId }.filter { book.held(it) == null }
             album.tracks.mapNotNullTo(files) { track -> track.rpmId.takeIf { it !in left } }
@@ -563,6 +582,7 @@ class AlbumDownloads(
         if (files != heldFlow.value) heldFlow.value = files
         if (rows != rowsFlow.value) rowsFlow.value = rows
         if (tracks != comingFlow.value) comingFlow.value = tracks
+        if (bundled != bundledFlow.value) bundledFlow.value = bundled
         val total = book.totalBytes
         if (total != bytesFlow.value) bytesFlow.value = total
         val working = inFlight.isNotEmpty() || !making.isEmpty
@@ -596,6 +616,13 @@ class AlbumDownloads(
             val tracks = list.tracks.filter { !StarterTracks.isStarter(it.rpmId) && seen.add(it.rpmId) }
             return CloudAlbum(DownloadBook.playlistKey(list.id), name, "", tracks)
         }
+
+        /**
+         * What a song downloaded on its own is kept as in the book: an album of that one track, named by the song's
+         * title and artist, which the downloads page shows.
+         */
+        fun entry(track: CloudTrack): CloudAlbum =
+            CloudAlbum(DownloadBook.songKey(track.rpmId), track.title.orEmpty(), track.artist.orEmpty(), listOf(track))
 
         /** How many tracks are transferred at once. Enough to keep a connection busy between one finishing and the
          * next being signed; few enough that every address is used well inside its signature's life. */

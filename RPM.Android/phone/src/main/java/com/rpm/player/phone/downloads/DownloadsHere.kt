@@ -1,6 +1,7 @@
 package com.rpm.player.phone.downloads
 
 import android.Manifest
+import android.content.res.Resources
 import android.content.pm.PackageManager
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -21,12 +22,16 @@ import com.rpm.player.core.cloud.CloudTrack
 import com.rpm.player.core.cloud.Shelf
 import com.rpm.player.core.downloads.AlbumDownloads
 import com.rpm.player.core.downloads.DownloadBook
+import com.rpm.player.core.downloads.SongOffer
 import com.rpm.player.core.downloads.TrackDownload
 import com.rpm.player.core.library.CloudAlbum
 import com.rpm.player.core.library.StarterTracks
 import com.rpm.player.core.library.TrackList
 import com.rpm.player.core.net.Reach
+import com.rpm.player.core.R
 import com.rpm.player.phone.PhoneApplication
+import com.rpm.player.phone.design.Glyph
+import com.rpm.player.phone.design.MenuItem
 
 /**
  * The downloads as the shell reads them: what the iPhone's `RootView` takes from `model.downloads` and
@@ -46,10 +51,14 @@ class DownloadsHere internal constructor(
     private val bytesNow: State<Long>,
     private val askToNotify: State<() -> Unit>,
     private val coming: State<Map<String, TrackDownload>>,
+    private val bundled: State<Set<String>>,
 ) {
     /** Where one song stands on the phone, for the mark at the end of its row ([RowDownloadMark]). It reads the states it
      * needs when it is asked, so only the mark that asks recomposes when they change. */
     private val track: (String) -> TrackDownload = { rpmId -> AlbumDownloads.trackOf(rpmId, coming.value, held.value) }
+
+    /** Whether one song was downloaded on its own, for the same mark. Read when it is asked, as [track] is. */
+    private val alone: (String) -> Boolean = { rpmId -> DownloadBook.songKey(rpmId) in shown.value }
 
     /** The settled reading ([PhoneApplication.line]): what the offline bar shows. */
     val online: Boolean get() = reach.value.isOnline
@@ -60,18 +69,14 @@ class DownloadsHere internal constructor(
     /** Whether one song plays now: anything online, and offline a song with a file on the phone. */
     val canPlay: (CloudTrack) -> Boolean = { track -> online || track.rpmId in held.value }
 
-    /** The albums and playlists asked for, newest first: the downloads page. */
+    /** The albums, playlists and songs asked for, newest first: the downloads page. */
     val rows: List<AlbumDownloads.Row> get() = rowsNow.value
 
     /** Everything the downloads take on the phone, a track that an album and a playlist share counted once. */
     val total: Long get() = bytesNow.value
 
-    /** How many albums and playlists are downloaded and what they take: the profile tab's downloads row. */
-    val downloaded: Downloaded
-        get() = rowsNow.value.let { rows ->
-            val playlists = rows.count { DownloadBook.isPlaylistKey(it.album.key) }
-            Downloaded(rows.size - playlists, playlists, bytesNow.value)
-        }
+    /** How many albums, playlists and songs are downloaded and what they take: the profile tab's downloads row. */
+    val downloaded: Downloaded get() = Downloaded.of(rowsNow.value.map { it.album.key }, bytesNow.value)
 
     /**
      * The download key for a record's page, or null on a shelf another account shares: a download is signed as one of
@@ -88,6 +93,7 @@ class DownloadsHere internal constructor(
             },
             onRemove = { engine.remove(setOf(album.key)) },
             track = track,
+            alone = alone,
         )
     }
 
@@ -97,7 +103,29 @@ class DownloadsHere internal constructor(
      * account shares, as [key] is.
      */
     fun songs(shelf: Shelf): DownloadKey? =
-        if (shelf != Shelf.Own) null else DownloadKey(standing = null, onDownload = {}, onRemove = {}, track = track)
+        if (shelf != Shelf.Own) null else DownloadKey(standing = null, onDownload = {}, onRemove = {}, track = track, alone = alone)
+
+    /**
+     * The download item of a song's long-press menu (the iPhone's `SongDownloads`): Download song, Stop download or
+     * Remove download, as [SongOffer] decides, or null for none. The song menu asks only for a song of the person's own
+     * shelf that is not a starter track, so the song can be signed as this account's own.
+     *
+     * The song downloads by itself, through the same downloader, rate setting and network rules as a record, and its
+     * row's mark shows it coming ([DownloadKey.alone]). Stopping or removing it asks nothing first, as the downloads
+     * page's swipe asks nothing: the item names what it does, and a song is quickly downloaded again.
+     */
+    fun songItem(song: CloudTrack, resources: Resources): MenuItem? {
+        val key = DownloadBook.songKey(song.rpmId)
+        return when (SongOffer.of(shown.value[key], song.rpmId in bundled.value)) {
+            null -> null
+            SongOffer.Download -> MenuItem(resources.getString(R.string.Rpm_Track_Download), Glyph.download) {
+                askToNotify.value()
+                engine.download(song)
+            }
+            SongOffer.Stop -> MenuItem(resources.getString(R.string.Rpm_Download_Stop), Glyph.close) { engine.remove(setOf(key)) }
+            SongOffer.Remove -> MenuItem(resources.getString(R.string.Rpm_Download_Remove), Glyph.remove) { engine.remove(setOf(key)) }
+        }
+    }
 
     /**
      * The download key for a playlist's page, as a record's page has one (the iPhone's `RootView.downloadKey(for:)`).
@@ -122,6 +150,7 @@ class DownloadsHere internal constructor(
             onRemove = { engine.remove(setOf(key)) },
             isPlaylist = true,
             track = track,
+            alone = alone,
         )
     }
 }
@@ -144,6 +173,7 @@ fun rememberDownloadsHere(): DownloadsHere {
     val rows = engine.rows.collectAsStateWithLifecycle()
     val bytes = engine.bytes.collectAsStateWithLifecycle()
     val coming = engine.coming.collectAsStateWithLifecycle()
+    val bundled = engine.bundled.collectAsStateWithLifecycle()
 
     LaunchedEffect(engine) { engine.begin() }
     LifecycleEventEffect(Lifecycle.Event.ON_START) { engine.pump() }
@@ -159,5 +189,5 @@ fun rememberDownloadsHere(): DownloadsHere {
         }
     }
 
-    return remember(engine) { DownloadsHere(engine, reach, onPhone, held, shown, rows, bytes, askToNotify, coming) }
+    return remember(engine) { DownloadsHere(engine, reach, onPhone, held, shown, rows, bytes, askToNotify, coming, bundled) }
 }

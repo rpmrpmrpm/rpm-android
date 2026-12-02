@@ -16,35 +16,44 @@ import com.rpm.player.core.library.TrackList
 import com.rpm.player.core.library.listName
 
 /**
- * How many albums and playlists are downloaded to this phone, and the space they take: the downloads card on the
- * profile tab, and the line at the top of the downloads page.
+ * How many albums, playlists and songs on their own are downloaded to this phone, and the space they take: the
+ * downloads card on the profile tab, and the line at the top of the downloads page.
  */
 @Immutable
-data class Downloaded(val albums: Int, val playlists: Int, val bytes: Long) {
+data class Downloaded(val albums: Int, val playlists: Int, val bytes: Long, val songs: Int = 0) {
     companion object {
         val None = Downloaded(0, 0, 0L)
+
+        /** The count of the downloads' rows, by their keys ([DownloadBook.playlistKey], [DownloadBook.songKey]). */
+        fun of(keys: List<String>, bytes: Long): Downloaded {
+            val playlists = keys.count(DownloadBook::isPlaylistKey)
+            val songs = keys.count(DownloadBook::isSongKey)
+            return Downloaded(keys.size - playlists - songs, playlists, bytes, songs)
+        }
     }
 }
 
 /**
- * How many albums and playlists are downloaded, and the space they use, as one line (the iPhone's
+ * How many albums, playlists and songs are downloaded, and the space they use, as one line (the iPhone's
  * `DownloadsPage.summary`). Read on the downloads page and on the profile tab's downloads card. With no downloads at
  * all it is the card's "none" line.
  *
- * Only albums: the album count. One playlist alone: that it is one playlist. Any other mix: how many downloads there
- * are.
+ * Only albums: the album count. One playlist alone: that it is one playlist. Only songs: the song count. Any other mix:
+ * how many downloads there are.
  *
  * @param size the space, worded as the caller's page words sizes.
  */
 @Composable
 fun downloadsSummary(downloaded: Downloaded, size: (Long) -> String): String {
-    val (albums, playlists, bytes) = downloaded
+    val (albums, playlists, bytes, songs) = downloaded
     return when {
-        albums + playlists == 0 -> stringResource(R.string.Rpm_Downloads_None)
-        playlists == 0 && albums == 1 -> stringResource(R.string.Rpm_Downloads_SummaryOne, size(bytes))
-        playlists == 0 -> stringResource(R.string.Rpm_Downloads_Summary, albums.toString(), size(bytes))
-        albums == 0 && playlists == 1 -> stringResource(R.string.Rpm_Downloads_SummaryOnePlaylist, size(bytes))
-        else -> stringResource(R.string.Rpm_Downloads_SummaryMixed, (albums + playlists).toString(), size(bytes))
+        albums + playlists + songs == 0 -> stringResource(R.string.Rpm_Downloads_None)
+        playlists == 0 && songs == 0 && albums == 1 -> stringResource(R.string.Rpm_Downloads_SummaryOne, size(bytes))
+        playlists == 0 && songs == 0 -> stringResource(R.string.Rpm_Downloads_Summary, albums.toString(), size(bytes))
+        albums == 0 && songs == 0 && playlists == 1 -> stringResource(R.string.Rpm_Downloads_SummaryOnePlaylist, size(bytes))
+        albums == 0 && playlists == 0 && songs == 1 -> stringResource(R.string.Rpm_Downloads_SummaryOneSong, size(bytes))
+        albums == 0 && playlists == 0 -> stringResource(R.string.Rpm_Downloads_SummarySongs, songs.toString(), size(bytes))
+        else -> stringResource(R.string.Rpm_Downloads_SummaryMixed, (albums + playlists + songs).toString(), size(bytes))
     }
 }
 
