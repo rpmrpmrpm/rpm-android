@@ -139,6 +139,9 @@ fun FeedScreen(
     val page = rememberBackdrop()
     val ground = rememberBackdrop()
     val list = rememberLazyListState()
+    // A touch anywhere on the tab but the post box, or a scroll, lets go of the box and puts the keyboard away.
+    val postBox = remember { PostBoxHold() }
+    LetGoOnScroll(postBox, list.interactionSource)
     LaunchedEffect(Unit) { feed.read() }
     // The first answer fades in over the waiting wheel, so the page does not change at once some time after it has slid
     // in (`FeedPage.settled` on iPhone). A feed already answered when the tab is shown, and a later read, change the
@@ -148,7 +151,7 @@ fun FeedScreen(
     LaunchedEffect(feed, settled) { if (settled) firstFade?.animateTo(1f, tween(FIRST_FADE_MS, easing = EaseOut)) }
     val fading = if (firstFade == null) Modifier else Modifier.graphicsLayer { alpha = firstFade.value }
 
-    Box(Modifier.fillMaxSize().backdropSource(page)) {
+    Box(Modifier.fillMaxSize().backdropSource(page).letsGoOfPostBox(postBox)) {
         UnderHeader(ground, ground = { VinylGround() }, header = {
             Column(Modifier.statusBarsPadding()) {
                 Box(Modifier.padding(start = MARGIN, end = 16.dp, bottom = 10.dp)) {
@@ -173,7 +176,7 @@ fun FeedScreen(
                 // read again so it stands at the top.
                 if (own != null) {
                     item(key = "box", contentType = "box") {
-                        PostBox(own, playing, Modifier.padding(horizontal = MARGIN).padding(bottom = 14.dp)) {
+                        PostBox(own, playing, Modifier.padding(horizontal = MARGIN).padding(bottom = 14.dp), hold = postBox) {
                             scope.launch { sendPost(own, ask = true) }
                         }
                     }

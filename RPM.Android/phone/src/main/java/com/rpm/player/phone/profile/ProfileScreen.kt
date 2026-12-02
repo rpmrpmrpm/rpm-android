@@ -41,6 +41,12 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.layout.isImeVisible
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -248,10 +254,14 @@ fun ProfileScreen(
         value = if (listening != null) artistPhoto?.invoke(listening.artist, listening.album) else null
     }
 
-    Box(Modifier.fillMaxSize()) {
+    // A touch anywhere on the page but the post box, or a scroll, lets go of the box and puts the keyboard away.
+    val postBox = remember { PostBoxHold() }
+    val list = rememberLazyListState()
+    LetGoOnScroll(postBox, list.interactionSource)
+    Box(Modifier.fillMaxSize().letsGoOfPostBox(postBox)) {
         Box(Modifier.fillMaxSize().backdropSource(backdrop)) {
             PageGroundView(page.profile?.pageGround.orEmpty())
-            LazyColumn(Modifier.fillMaxSize()) {
+            LazyColumn(Modifier.fillMaxSize(), state = list) {
                 item(key = "top", contentType = "top") {
                     // The sample page shows the badge, so the look can be seen; a real page shows it to supporters.
                     val supporter = page.profile?.supporter == true || (page.isOwn && ownWearsMark) || page.isSample
@@ -264,7 +274,7 @@ fun ProfileScreen(
                 val onAll = page.tab == ProfileTab.All
                 if (page.isOwn && onAll) {
                     item(key = "box", contentType = "box") {
-                        PostBox(page, playing, Modifier.padding(horizontal = MARGIN)) {
+                        PostBox(page, playing, Modifier.padding(horizontal = MARGIN), hold = postBox) {
                             scope.launch { if (page.post(playing) == PostResult.MayOffend) offending = true }
                         }
                     }
@@ -903,13 +913,38 @@ internal fun written(millis: Long): String {
 
 // ── the post box, on the own page ──
 
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
-internal fun PostBox(page: PersonPage, playing: Song?, modifier: Modifier, showSend: Boolean = true, onSend: () -> Unit) {
+internal fun PostBox(
+    page: PersonPage,
+    playing: Song?,
+    modifier: Modifier,
+    showSend: Boolean = true,
+    /** The page's hold on the box: a touch elsewhere on the page lets go of it ([letsGoOfPostBox]). Null: nothing does. */
+    hold: PostBoxHold? = null,
+    onSend: () -> Unit,
+) {
     val card = RoundedCornerShape(14.dp)
     val canSend = !page.sending && page.draft.isNotBlank()
+    val focus = LocalFocusManager.current
+    var focused by remember { mutableStateOf(false) }
+    DisposableEffect(hold) {
+        onDispose {
+            hold?.bounds = null
+            hold?.focused = false
+        }
+    }
+    // The keyboard put away with Back lets go of the box too, so it is at rest and not waiting with a cursor in it.
+    val keyboardUp = WindowInsets.isImeVisible
+    var keyboardWasUp by remember { mutableStateOf(false) }
+    LaunchedEffect(keyboardUp) {
+        if (keyboardWasUp && !keyboardUp && focused) focus.clearFocus()
+        keyboardWasUp = keyboardUp
+    }
     Column(
         modifier
             .fillMaxWidth()
+            .onGloballyPositioned { if (hold != null) hold.bounds = it.boundsInRoot() }
             .clip(card)
             .background(Ink.white(0x14))
             .border(1.dp, Ink.white(0x22), card)
@@ -920,7 +955,13 @@ internal fun PostBox(page: PersonPage, playing: Song?, modifier: Modifier, showS
             BasicTextField(
                 page.draft,
                 onValueChange = { page.draft = it.take(CommunityClient.LONGEST_WALL_POST) },
-                modifier = Modifier.weight(1f).padding(vertical = 6.dp),
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(vertical = 6.dp)
+                    .onFocusChanged {
+                        focused = it.isFocused
+                        hold?.focused = it.isFocused
+                    },
                 textStyle = display(15f).copy(color = Color.White),
                 cursorBrush = SolidColor(Color.White),
                 minLines = 1,
