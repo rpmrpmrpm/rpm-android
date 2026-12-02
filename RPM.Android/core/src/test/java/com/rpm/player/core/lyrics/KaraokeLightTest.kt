@@ -86,6 +86,37 @@ class KaraokeLightTest {
     }
 
     @Test
+    fun aHeldLastWordWaitsForTheLightToReachIt() {
+        // "to turn me on", with "on" held for 2.2 s. Swept a word at a time, the "o" of "on" started to arrive 1.1 s
+        // before its moment, so at 10.3 it was half lit while "me" was still unlit and "turn" not yet done.
+        val spans = listOf(
+            WordSpan(0, 2, 9.8, 10.0), WordSpan(3, 4, 10.0, 10.5),
+            WordSpan(8, 2, 10.5, 10.8), WordSpan(11, 2, 10.8, 13.0),
+        )
+        val into = FloatArray(KaraokeLight.letters(spans))
+        KaraokeLight.light(spans, 10.3, into, fades = false)
+        assertEquals("\"me\" is not reached yet", KaraokeLight.REST, into[6], 1e-6f)
+        assertEquals("so \"on\" waits", KaraokeLight.REST, into[8], 1e-6f)
+
+        // Through the whole line, no letter is ever brighter than one before it, so no word starts to light before
+        // every letter of the words before it has.
+        var now = 9.5
+        while (now < 14.0) {
+            KaraokeLight.light(spans, now, into, fades = false)
+            for (k in 1 until into.size) {
+                assertTrue("letter $k is ahead of letter ${k - 1} at $now", into[k] <= into[k - 1] + 1e-6f)
+            }
+            now += 0.01
+        }
+
+        // And the light is not late for it: each letter of "on" is still fully lit on its moment.
+        KaraokeLight.light(spans, 10.8, into, fades = false)
+        assertEquals(1f, into[8], 1e-6f)
+        KaraokeLight.light(spans, 11.9, into, fades = false)
+        assertEquals(1f, into[9], 1e-6f)
+    }
+
+    @Test
     fun lightFillsEveryLetterFromRestToOne() {
         val spans = LyricTiming.sweep("so far away", 0.0, 2.0)
         val into = FloatArray(KaraokeLight.letters(spans))
