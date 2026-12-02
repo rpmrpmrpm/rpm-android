@@ -33,6 +33,20 @@ private object Moving : State<Boolean> {
 }
 
 /**
+ * What has the playing mark: the song playing, by its rpmId, or the station playing, by the id the player gives it. A
+ * [State] read where the mark is drawn, so a change of track recomposes the marks and not the pages that hold them.
+ * Without a provider nothing has the mark.
+ */
+val LocalPlayingNow = staticCompositionLocalOf<State<PlayingNow>> { NothingPlays }
+
+/** The song or the station playing. Both are null while nothing plays. */
+data class PlayingNow(val song: String? = null, val station: String? = null)
+
+private object NothingPlays : State<PlayingNow> {
+    override val value = PlayingNow()
+}
+
+/**
  * One bar: its height at the tallest and at the shortest, in dp, the period of its bob in seconds, and where in the
  * cycle it starts. The desktop's `PlayingBars.Shape`: three periods that do not divide into one another, a third of a
  * turn apart, so the group never falls into step and reads as sound, not as a metronome.

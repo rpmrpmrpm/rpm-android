@@ -171,6 +171,8 @@ import com.rpm.player.core.cloud.ProfileBadges
 import com.rpm.player.core.cloud.Song
 import com.rpm.player.core.cloud.Presence
 import com.rpm.player.phone.ui.LocalPlaybackMoving
+import com.rpm.player.phone.ui.LocalPlayingNow
+import com.rpm.player.phone.ui.PlayingNow
 import com.rpm.player.core.cloud.stampPresence
 import com.rpm.player.phone.player.NowPlayingSheet
 import com.rpm.player.phone.player.LandscapeStyle
@@ -199,6 +201,7 @@ import com.rpm.player.phone.ui.VinylGround
 import com.rpm.player.phone.downloads.DownloadsPage
 import com.rpm.player.phone.downloads.FollowDownloadedLists
 import com.rpm.player.phone.downloads.LocalPlayable
+import com.rpm.player.phone.downloads.LocalSongDownloads
 import com.rpm.player.phone.downloads.OfflineBar
 import com.rpm.player.phone.downloads.rememberDownloadedLists
 import com.rpm.player.phone.downloads.rememberDownloadsHere
@@ -922,7 +925,10 @@ private fun Shell(services: Services, settings: PhoneSettings, ready: LibrarySta
     // The covers of the songs stations announce reach the mini player and the player through LocalSongCovers.
     // Whether the music moves, for the playing bars: they bob while it plays and hold still while it is paused.
     val moving = rememberUpdatedState(now?.playing == true)
-    CompositionLocalProvider(LocalPlayable provides downloads.playable, LocalOverChrome provides overChrome, LocalSongCovers provides services.songCovers, LocalCoachTargets provides coachTargets, LocalProfileMusic provides profileMusic, LocalPlaybackMoving provides moving) {
+    // What has the playing mark in every list, and the download marks of songs shown outside a record or a playlist.
+    val playingNow = rememberUpdatedState(PlayingNow(playing, now?.station?.logo?.uuid))
+    val songDownloads = remember(downloads, collection.shelf) { downloads.songs(collection.shelf) }
+    CompositionLocalProvider(LocalPlayable provides downloads.playable, LocalOverChrome provides overChrome, LocalSongCovers provides services.songCovers, LocalCoachTargets provides coachTargets, LocalProfileMusic provides profileMusic, LocalPlaybackMoving provides moving, LocalPlayingNow provides playingNow, LocalSongDownloads provides songDownloads) {
     Box(Modifier.fillMaxSize()) {
         Box(Modifier.fillMaxSize().backdropSource(backdrop)) {
           CompositionLocalProvider(LocalSongMenu provides songMenu, LocalTopTaps provides topTaps.getValue(tab), LocalHoldMenus provides holdMenus, LocalHolds provides holds, LocalStationHolds provides stationHolds) {

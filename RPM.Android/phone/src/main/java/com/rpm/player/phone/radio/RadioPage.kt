@@ -1,5 +1,7 @@
 package com.rpm.player.phone.radio
 
+import com.rpm.player.phone.downloads.MARK_EDGE
+import com.rpm.player.phone.downloads.MARK_GAP
 import com.rpm.player.phone.downloads.RowMarkSlot
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
@@ -599,11 +601,12 @@ private fun StationRow(
             .fillMaxWidth()
             .defaultMinSize(minHeight = 58.dp)
             .rowPress(held = holds?.let { { it.of(station) } }) { onTune(station) }
-            .padding(start = 6.dp, end = 14.dp),
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
+            .padding(start = MARK_EDGE, end = 14.dp),
+        horizontalArrangement = Arrangement.spacedBy(MARK_GAP),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        RowMarkSlot(playing, null, "", tall = 26.dp, room = 3.dp)
+        // The slot, its place and its gap are a record's rows' ([RowMarkSlot]), so the bars stand on the same line.
+        RowMarkSlot(playing, null, "", tall = 26.dp)
         Logo(station, images, logoStamp)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
             // The AD mark is right after the name. A long name gives way to it; the mark is not cut.

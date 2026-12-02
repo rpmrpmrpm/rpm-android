@@ -1,5 +1,8 @@
 package com.rpm.player.phone.library
 
+import com.rpm.player.phone.downloads.LocalSongDownloads
+import com.rpm.player.phone.downloads.MARK_EDGE
+import com.rpm.player.phone.downloads.MARK_GAP
 import com.rpm.player.phone.downloads.RowMarkSlot
 import com.rpm.player.core.frames.FramedList
 import com.rpm.player.core.library.isExplicit
@@ -343,12 +346,14 @@ private fun Entry(
             .defaultMinSize(minHeight = 58.dp)
             // A song found has the song menu on a long press; the other answers have none, as on iPhone.
             .then(if (song != null) Modifier.songPress(song, presses, onClick) else Modifier.clickable(presses, indication = null, onClick = onClick))
-            .padding(start = 8.dp, end = 16.dp),
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
+            .padding(start = MARK_EDGE, end = 16.dp),
+        horizontalArrangement = Arrangement.spacedBy(MARK_GAP),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        RowMarkSlot(mark, null, "", tall = 26.dp, room = 3.dp)
-        Box(Modifier.padding(start = 9.dp)) { picture() }
+        // The slot, its place and its gap are a record's rows' ([RowMarkSlot]), so the bars stand on the same line. A
+        // song found also shows the tick there while it is on the phone.
+        RowMarkSlot(mark, if (song != null) LocalSongDownloads.current else null, song?.rpmId.orEmpty(), tall = 26.dp)
+        picture()
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
             MarkedTitle(title, explicit, display(15f).copy(color = Color.White))
             BasicText(line, maxLines = 1, overflow = TextOverflow.Ellipsis, style = display(12f).copy(color = Ink.white(0x88)))

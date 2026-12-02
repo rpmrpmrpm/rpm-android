@@ -92,6 +92,14 @@ class DownloadsHere internal constructor(
     }
 
     /**
+     * The download marks of songs shown outside a record's or a playlist's page ([LocalSongDownloads]): no album or
+     * playlist stands behind those rows, so a song is marked only when it is on the phone. Null on a shelf another
+     * account shares, as [key] is.
+     */
+    fun songs(shelf: Shelf): DownloadKey? =
+        if (shelf != Shelf.Own) null else DownloadKey(standing = null, onDownload = {}, onRemove = {}, track = track)
+
+    /**
      * The download key for a playlist's page, as a record's page has one (the iPhone's `RootView.downloadKey(for:)`).
      *
      * Only for a list on the person's own shelf: a download is signed as one of this account's tracks. None for a list

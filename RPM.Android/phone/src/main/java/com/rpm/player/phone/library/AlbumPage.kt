@@ -113,6 +113,9 @@ import com.rpm.player.phone.design.rememberBackdrop
 import com.rpm.player.phone.design.scrolled
 import com.rpm.player.phone.downloads.DownloadButton
 import com.rpm.player.phone.downloads.DownloadKey
+import com.rpm.player.phone.downloads.MARK_EDGE
+import com.rpm.player.phone.downloads.MARK_GAP
+import com.rpm.player.phone.downloads.MARK_ROOM
 import com.rpm.player.phone.downloads.RowMarkSlot
 import com.rpm.player.phone.ui.ArtGround
 import com.rpm.player.phone.home.AlbumRow
@@ -586,7 +589,7 @@ private fun ArtistLine(name: String, artists: List<ArtistWallItem>, onArtist: (A
 
 /** How far a movement is set in from its work, and where a work's heading starts: the row's inset, the mark, the gap. */
 private val MOVEMENT_INDENT = 18.dp
-private val NUMBER_EDGE = (8 + 3 + 14).dp
+private val NUMBER_EDGE = MARK_EDGE + MARK_ROOM + MARK_GAP
 
 /** The line that opens a work: its name, who wrote it, and how long the whole piece runs. Nothing plays from it. */
 @Composable
@@ -788,8 +791,8 @@ private fun SongRow(line: AlbumLine.Song, playing: Boolean, enabled: Boolean, do
     ) {
         // The mark in front stands as far from the left edge as the length's end from the right.
         Row(
-            Modifier.fillMaxWidth().padding(horizontal = 20.dp),
-            horizontalArrangement = Arrangement.spacedBy(14.dp),
+            Modifier.fillMaxWidth().padding(start = MARK_EDGE, end = 20.dp),
+            horizontalArrangement = Arrangement.spacedBy(MARK_GAP),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             RowMarkSlot(playing, download, track.rpmId, tall = 28.dp)

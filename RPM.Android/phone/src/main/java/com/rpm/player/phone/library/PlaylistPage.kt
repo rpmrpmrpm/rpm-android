@@ -104,6 +104,9 @@ import com.rpm.player.phone.design.system
 import com.rpm.player.phone.ui.LiveRoom
 import com.rpm.player.phone.downloads.DownloadButton
 import com.rpm.player.phone.downloads.DownloadKey
+import com.rpm.player.phone.downloads.LocalSongDownloads
+import com.rpm.player.phone.downloads.MARK_EDGE
+import com.rpm.player.phone.downloads.MARK_GAP
 import com.rpm.player.phone.downloads.RowMarkSlot
 import com.rpm.player.phone.ui.rememberRoomColours
 import com.rpm.player.core.room.RoomPalette
@@ -252,6 +255,9 @@ fun PlaylistPage(
         }
         // The songs, or the line for an empty list, and room for the tab bar: the same rows on a tall page and on a
         // square one.
+        // The rows' download marks: the page's own key, or, on a list that has none (the favourite songs, the songs played
+        // lately), the tick on each song that is on the phone.
+        val rowMarks = download ?: LocalSongDownloads.current
         val songs: LazyListScope.() -> Unit = {
                 if (order.isEmpty()) {
                     item(key = "nothing") { Nothing(missing, adding != null) }
@@ -270,11 +276,11 @@ fun PlaylistPage(
                             val track = row.item
                             if (rearranging) {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Box(Modifier.weight(1f)) { ListSongRow(track, coverOf(track), images, playing = track.rpmId == playing, download = download) {} }
+                                    Box(Modifier.weight(1f)) { ListSongRow(track, coverOf(track), images, playing = track.rpmId == playing, download = rowMarks) {} }
                                     Grip(row.id, carry, rows, onDrop = { drop() })
                                 }
                             } else {
-                                SongSwipe(track) { ListSongRow(track, coverOf(track), images, playing = track.rpmId == playing, download = download) { onPlay(row.at) } }
+                                SongSwipe(track) { ListSongRow(track, coverOf(track), images, playing = track.rpmId == playing, download = rowMarks) { onPlay(row.at) } }
                             }
                         }
                     }
@@ -455,8 +461,8 @@ private val SQUARE_UNDER_LIST_PICTURE = 196.dp
  * explicit lyrics), the artist and record below it, and the length. The row is lit while a finger is on it.
  *
  * On a playlist's page, what its download key cannot say about this one song is a small mark in the same margin, where
- * the playing bars are, while the song is not the one playing ([RowMarkSlot]). The queue passes no [download], and its
- * rows have no mark.
+ * the playing bars are, while the song is not the one playing ([RowMarkSlot]); on a list with no key, the tick on a song
+ * that is on the phone. The queue passes no [download], and its rows have no download mark.
  */
 @Composable
 internal fun ListSongRow(track: CloudTrack, cover: Cover?, images: ImageLoader, playing: Boolean, download: DownloadKey? = null, onClick: () -> Unit) {
@@ -472,8 +478,8 @@ internal fun ListSongRow(track: CloudTrack, cover: Cover?, images: ImageLoader, 
     ) {
         // The mark in front stands as far from the left edge as the length's end from the right.
         Row(
-            Modifier.fillMaxWidth().padding(horizontal = 20.dp),
-            horizontalArrangement = Arrangement.spacedBy(14.dp),
+            Modifier.fillMaxWidth().padding(start = MARK_EDGE, end = 20.dp),
+            horizontalArrangement = Arrangement.spacedBy(MARK_GAP),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             RowMarkSlot(playing, download, track.rpmId, tall = 28.dp)

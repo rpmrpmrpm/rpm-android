@@ -31,6 +31,10 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import com.rpm.player.phone.downloads.MARK_EDGE
+import com.rpm.player.phone.downloads.MARK_GAP
+import com.rpm.player.phone.downloads.MARK_ROOM
+import com.rpm.player.phone.downloads.RowMarkSlot
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
@@ -93,6 +97,11 @@ private val PANEL = 520.dp
 
 /** Every row is one line of title over one of artist, so every row is this tall, which is what a drag counts in. */
 private val ROW = 54.dp
+
+/** Where a row's mark slot starts inside the panel's own 18 dp margin: [MARK_EDGE] from the screen's edge, as on every
+ * page. A part's heading starts where the titles do. */
+private val SLOT_IN = MARK_EDGE - 18.dp
+private val TITLE_IN = SLOT_IN + MARK_ROOM + MARK_GAP
 
 /** `spring(duration: 0.32)`, the drawer's own spring. */
 private const val DRAWER_STIFFNESS = 385f
@@ -283,7 +292,7 @@ private fun PartHeading(part: QueuePart, record: String?) {
         // What was played, where it carries on after the songs added before it: named by its record.
         QueuePart.List -> record?.takeIf { it.isNotBlank() } ?: return
     }
-    BasicText(said.uppercase(), Modifier.fillMaxWidth().padding(start = 22.dp, top = 14.dp, bottom = 4.dp), style = kicker())
+    BasicText(said.uppercase(), Modifier.fillMaxWidth().padding(start = TITLE_IN, top = 14.dp, bottom = 4.dp), style = kicker())
 }
 
 /**
@@ -431,16 +440,12 @@ private fun Song(row: QueueRow<QueueEntry>, trailingRoom: Boolean, onClick: () -
             // A long press opens the song menu the row was given ([LocalSongMenu]).
             .songPress(track, remember { MutableInteractionSource() }, onClick)
             .padding(end = if (trailingRoom) 18.dp else 0.dp),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        horizontalArrangement = Arrangement.spacedBy(MARK_GAP),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(
-            Modifier
-                .padding(start = 7.dp)
-                .size(3.dp, 26.dp)
-                .clip(RoundedCornerShape(percent = 50))
-                .background(if (row.state == QueueRow.State.Playing) Color.White else Color.Transparent),
-        )
+        // The slot of every song row ([RowMarkSlot]). The queue can hold one song twice, so the row's place says which
+        // one plays, not the song.
+        RowMarkSlot(row.state == QueueRow.State.Playing, null, "", tall = 26.dp, Modifier.padding(start = SLOT_IN))
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
             BasicText(track.title.orEmpty(), maxLines = 1, style = display(15f).copy(color = if (row.state == QueueRow.State.Played) Ink.white(0x77) else Color.White))
             BasicText(track.artist.orEmpty(), maxLines = 1, style = display(12f).copy(color = Ink.white(0x88)))

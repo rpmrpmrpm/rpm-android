@@ -1,7 +1,8 @@
 package com.rpm.player.phone.library
 
-import com.rpm.player.phone.downloads.MARK_ROOM
-import com.rpm.player.phone.ui.PlayingBars
+import com.rpm.player.phone.downloads.LocalSongDownloads
+import com.rpm.player.phone.downloads.MARK_GAP
+import com.rpm.player.phone.downloads.RowMarkSlot
 import com.rpm.player.core.library.isExplicit
 import com.rpm.player.phone.design.MarkedTitle
 import androidx.annotation.StringRes
@@ -280,10 +281,10 @@ private fun SongLine(track: CloudTrack, at: Int, album: CloudAlbum, playing: Boo
     ) {
         Row(
             Modifier.fillMaxWidth().defaultMinSize(minHeight = 40.dp),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            horizontalArrangement = Arrangement.spacedBy(MARK_GAP),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            PlayingSlot(playing)
+            PlayingSlot(playing, track.rpmId)
             val tagged = track.tags?.trackNumber ?: 0
             BasicText(
                 (if (tagged > 0) tagged else at + 1).toString(),
@@ -316,10 +317,10 @@ private fun SongAlone(track: CloudTrack, on: CloudAlbum, collection: Collection,
     ) {
         Row(
             Modifier.fillMaxWidth().defaultMinSize(minHeight = 58.dp),
-            horizontalArrangement = Arrangement.spacedBy(14.dp),
+            horizontalArrangement = Arrangement.spacedBy(MARK_GAP),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            PlayingSlot(playing)
+            PlayingSlot(playing, track.rpmId)
             PlaylistSleeve(collection.cover(on), Glyph.record, edge = 44.dp, mark = 16f, images)
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
                 MarkedTitle(track.title.orEmpty(), track.isExplicit, display(16f).copy(color = Color.White))
@@ -335,12 +336,12 @@ private fun SongAlone(track: CloudTrack, on: CloudAlbum, collection: Collection,
     }
 }
 
-/** The slot at the front of a song's row, at the list's margin as the length's end is at the right: the playing bars
- * on the song that plays, which is what playing looks like everywhere in this app; empty on the others, so every row's
- * title starts at the same place. */
+/** The slot at the front of a song's row, at the list's margin as the length's end is at the right, as on a record's
+ * page ([RowMarkSlot]): the playing bars on the song that plays, which is what playing looks like everywhere in this app;
+ * else the tick while the song is on the phone; else nothing, so every row's title starts at the same place. */
 @Composable
-private fun PlayingSlot(playing: Boolean) {
-    Box(Modifier.width(MARK_ROOM), contentAlignment = Alignment.Center) { if (playing) PlayingBars() }
+private fun PlayingSlot(playing: Boolean, rpmId: String) {
+    RowMarkSlot(playing, LocalSongDownloads.current, rpmId, tall = 28.dp)
 }
 
 // ── the rail ──

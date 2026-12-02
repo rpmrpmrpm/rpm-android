@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -45,10 +46,12 @@ import com.rpm.player.core.R
 import com.rpm.player.core.downloads.AlbumDownloads.Standing
 import com.rpm.player.core.downloads.TrackDownload
 import com.rpm.player.core.downloads.TrackDownloadMark
+import com.rpm.player.core.radio.RadioStation
 import com.rpm.player.phone.design.GlassButton
 import com.rpm.player.phone.design.Glyph
 import com.rpm.player.phone.design.Ink
 import com.rpm.player.phone.design.icon
+import com.rpm.player.phone.ui.LocalPlayingNow
 import com.rpm.player.phone.ui.PlayingBars
 
 /**
@@ -198,15 +201,15 @@ private val ROW_MARK = 11.dp
  * The slot in the margin at the start of a song's row, where the playing mark is: the playing bars ([PlayingBars]) on
  * the song that plays; on any other song its download mark ([RowDownloadMark]); else nothing. Never both.
  *
- * The slot takes [room] in the row whatever it shows, so a mark that comes, goes or changes never moves the number or
- * the title. The record's and the playlist's rows give it [MARK_ROOM], as wide as the bars, and stand it as far from
- * the left edge as the length is from the right. A row that keeps an older, narrower slot (the search's, the radio's)
- * passes that, and the mark is centred on it and stands wider, into the margin around it.
+ * The slot is [MARK_ROOM] wide whatever it shows, so a mark that comes, goes or changes never moves the number or the
+ * title. Every row that has one stands it [MARK_EDGE] from the left edge, as far as the row's end is from the right,
+ * with [MARK_GAP] after it, so the bars are on one line on every page: a record, a playlist, the collection's song
+ * lists, search, the tuner's list, Quick selection and the queue.
  */
 @Composable
-fun RowMarkSlot(playing: Boolean, key: DownloadKey?, rpmId: String, tall: Dp, modifier: Modifier = Modifier, room: Dp = MARK_ROOM) {
+fun RowMarkSlot(playing: Boolean, key: DownloadKey?, rpmId: String, tall: Dp, modifier: Modifier = Modifier) {
     Box(
-        modifier.width(room).height(tall).wrapContentWidth(Alignment.CenterHorizontally, unbounded = true),
+        modifier.width(MARK_ROOM).height(tall).wrapContentWidth(Alignment.CenterHorizontally, unbounded = true),
         contentAlignment = Alignment.Center,
     ) {
         if (playing) PlayingBars() else RowDownloadMark(key, rpmId)
@@ -216,12 +219,43 @@ fun RowMarkSlot(playing: Boolean, key: DownloadKey?, rpmId: String, tall: Dp, mo
 /** The width of a row's mark slot: the playing bars' (the download marks are a little narrower). */
 val MARK_ROOM = 12.dp
 
+/** How far a row's mark slot stands from the left edge: as far as the row's end stands from the right. */
+val MARK_EDGE = 20.dp
+
+/** The space between a row's mark slot and what follows it. */
+val MARK_GAP = 14.dp
+
+/**
+ * The download marks of songs shown outside a record's or a playlist's page: search, the collection's song lists,
+ * Quick selection and an artist's popular songs ([DownloadsHere.songs]). No page stands behind those rows, so a song is
+ * marked only when it is on the phone. Null on a borrowed shelf, where no song is the account's own.
+ */
+val LocalSongDownloads = compositionLocalOf<DownloadKey?> { null }
+
+/**
+ * The mark slot of a song's row that is not on a record's or a playlist's page: the playing bars while the song plays
+ * ([LocalPlayingNow]), else the tick when it is on the phone ([LocalSongDownloads]). It reads both itself, so a change
+ * of track recomposes the slot and not the row.
+ */
+@Composable
+fun SongMarkSlot(rpmId: String, tall: Dp, modifier: Modifier = Modifier) {
+    val playing = LocalPlayingNow.current.value.song == rpmId
+    RowMarkSlot(playing, LocalSongDownloads.current, rpmId, tall, modifier)
+}
+
+/** The mark slot of a station's row: the playing bars while the station plays ([LocalPlayingNow]), else nothing. */
+@Composable
+fun StationMarkSlot(station: RadioStation, tall: Dp, modifier: Modifier = Modifier) {
+    val tuned = LocalPlayingNow.current.value.station
+    RowMarkSlot(tuned != null && station.answersTo(tuned), null, "", tall, modifier)
+}
+
 /**
  * The small mark in a song's row on a record's page or a playlist's page (the iPhone's `RowDownloadMark`): what the
  * page's download key cannot say about one song. [TrackDownloadMark.of] decides which mark a row shows. It stands in
  * the row's mark slot ([RowMarkSlot]), and only while the song is not the one playing.
  *
- * Nothing is drawn where there is no key (a borrowed shelf, the queue, the favourite songs) or no mark. The song's state
+ * Nothing is drawn where there is no key (a borrowed shelf, the queue) or no mark. The song's state
  * is read here and not in the row, so a song that moves on recomposes this mark alone.
  */
 @Composable

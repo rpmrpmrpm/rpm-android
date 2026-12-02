@@ -3,6 +3,10 @@ package com.rpm.player.phone.home
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.BlendMode
+import com.rpm.player.phone.downloads.MARK_GAP
+import com.rpm.player.phone.downloads.RowMarkSlot
+import com.rpm.player.phone.downloads.SongMarkSlot
+import com.rpm.player.phone.downloads.StationMarkSlot
 import com.rpm.player.phone.design.holdPress
 import com.rpm.player.core.library.isExplicit
 import com.rpm.player.phone.design.MarkedTitle
@@ -1102,6 +1106,15 @@ private fun QuickLine(pick: QuickPick, collection: Collection, images: ImageLoad
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        // The mark slot of every song row, on the line the record's page has ([RowMarkSlot]): the bars on the song or the
+        // station that plays, the tick on a song that is on the phone. A record, a list and a mixtape keep it empty, so
+        // every line's square starts at the same place.
+        val slot = Modifier.padding(end = MARK_GAP - 12.dp)
+        when (pick) {
+            is QuickPick.Song -> SongMarkSlot(pick.track.rpmId, tall = 28.dp, slot)
+            is QuickPick.OfStation -> StationMarkSlot(pick.station, tall = 28.dp, slot)
+            else -> RowMarkSlot(false, null, "", tall = 28.dp, slot)
+        }
         // The rounding every cover has, from its size (CoverCorner).
         val shape = coverSquare(QUICK_ART)
         // A generated list's line wears the list's frame, as its square does everywhere else.
