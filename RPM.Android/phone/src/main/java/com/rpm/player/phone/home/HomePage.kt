@@ -3,10 +3,8 @@ package com.rpm.player.phone.home
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.BlendMode
-import com.rpm.player.phone.downloads.MARK_GAP
-import com.rpm.player.phone.downloads.RowMarkSlot
-import com.rpm.player.phone.downloads.SongMarkSlot
-import com.rpm.player.phone.downloads.StationMarkSlot
+import com.rpm.player.phone.downloads.SongCoverMarks
+import com.rpm.player.phone.downloads.StationCoverMark
 import com.rpm.player.phone.design.holdPress
 import com.rpm.player.core.library.isExplicit
 import com.rpm.player.phone.design.MarkedTitle
@@ -1106,37 +1104,37 @@ private fun QuickLine(pick: QuickPick, collection: Collection, images: ImageLoad
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        // The mark slot of every song row, on the line the record's page has ([RowMarkSlot]): the bars on the song or the
-        // station that plays, the tick on a song that is on the phone. A record, a list and a mixtape keep it empty, so
-        // every line's square starts at the same place.
-        val slot = Modifier.padding(end = MARK_GAP - 12.dp)
-        when (pick) {
-            is QuickPick.Song -> SongMarkSlot(pick.track.rpmId, tall = 28.dp, slot)
-            is QuickPick.OfStation -> StationMarkSlot(pick.station, tall = 28.dp, slot)
-            else -> RowMarkSlot(false, null, "", tall = 28.dp, slot)
-        }
         // The rounding every cover has, from its size (CoverCorner).
         val shape = coverSquare(QUICK_ART)
         // A generated list's line wears the list's frame, as its square does everywhere else.
         val framed = (pick as? QuickPick.OfList)?.let { FramedList.of(it.list, title) }
-        if (framed != null) PlaylistSleeve(picture, Glyph.playlists, QUICK_ART, mark = 15f, images, framed)
-        // A station's logo on its made ground, in the cover's square (`HomePicksRow.stationSquare` on iPhone).
-        else if (pick is QuickPick.OfStation) Box(Modifier.size(QUICK_ART).clip(shape).background(Color.Black.copy(alpha = 0x22 / 255f))) {
-            StationFace(pick.station, logoStamp, images, QUICK_ART, inset = QUICK_STATION_INSET, Modifier.fillMaxSize()) {
-                BasicText(Glyph.radio, style = icon(15f).copy(color = Ink.white(0x3A)))
+        // The marks stand on the square ([CoverMarks]): the bars in a dark circle on the song or the station that plays,
+        // the tick on the corner of a song that is on the phone. A record, a list and a mixtape have none.
+        Box(contentAlignment = Alignment.Center) {
+            if (framed != null) PlaylistSleeve(picture, Glyph.playlists, QUICK_ART, mark = 15f, images, framed)
+            // A station's logo on its made ground, in the cover's square (`HomePicksRow.stationSquare` on iPhone).
+            else if (pick is QuickPick.OfStation) Box(Modifier.size(QUICK_ART).clip(shape).background(Color.Black.copy(alpha = 0x22 / 255f))) {
+                StationFace(pick.station, logoStamp, images, QUICK_ART, inset = QUICK_STATION_INSET, Modifier.fillMaxSize()) {
+                    BasicText(Glyph.radio, style = icon(15f).copy(color = Ink.white(0x3A)))
+                }
             }
-        }
-        else Box(Modifier.size(QUICK_ART).clip(shape).background(Color.Black.copy(alpha = 0x22 / 255f)), contentAlignment = Alignment.Center) {
-            BasicText(glyph, style = icon(15f).copy(color = Ink.white(0x3A)))
-            if (picture != null) {
-                AsyncImage(
-                    model = rememberPicture(picture, QUICK_ART),
-                    contentDescription = null,
-                    imageLoader = images,
-                    contentScale = if (pick is QuickPick.OfStation) ContentScale.Fit else ContentScale.Crop,
-                    alignment = Alignment.TopCenter,
-                    modifier = if (pick is QuickPick.OfStation) Modifier.fillMaxSize().padding(4.dp) else Modifier.fillMaxSize(),
-                )
+            else Box(Modifier.size(QUICK_ART).clip(shape).background(Color.Black.copy(alpha = 0x22 / 255f)), contentAlignment = Alignment.Center) {
+                BasicText(glyph, style = icon(15f).copy(color = Ink.white(0x3A)))
+                if (picture != null) {
+                    AsyncImage(
+                        model = rememberPicture(picture, QUICK_ART),
+                        contentDescription = null,
+                        imageLoader = images,
+                        contentScale = if (pick is QuickPick.OfStation) ContentScale.Fit else ContentScale.Crop,
+                        alignment = Alignment.TopCenter,
+                        modifier = if (pick is QuickPick.OfStation) Modifier.fillMaxSize().padding(4.dp) else Modifier.fillMaxSize(),
+                    )
+                }
+            }
+            when (pick) {
+                is QuickPick.Song -> SongCoverMarks(pick.track.rpmId, QUICK_ART, Modifier.matchParentSize())
+                is QuickPick.OfStation -> StationCoverMark(pick.station, QUICK_ART, Modifier.matchParentSize())
+                else -> Unit
             }
         }
         Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {

@@ -1,9 +1,7 @@
 package com.rpm.player.phone.library
 
+import com.rpm.player.phone.downloads.CoverMarks
 import com.rpm.player.phone.downloads.LocalSongDownloads
-import com.rpm.player.phone.downloads.MARK_EDGE
-import com.rpm.player.phone.downloads.MARK_GAP
-import com.rpm.player.phone.downloads.RowMarkSlot
 import com.rpm.player.core.frames.FramedList
 import com.rpm.player.core.library.isExplicit
 import com.rpm.player.phone.design.MarkedTitle
@@ -256,8 +254,7 @@ private fun Heading(said: String, modifier: Modifier, toggle: String?, onToggle:
 }
 
 /**
- * One row: the playing mark in the margin (empty on a record's row, so both kinds of row start their covers on
- * the same line), a 40 dp cover, two text lines, and whatever goes at the end.
+ * One row: a 40 dp cover with the song's marks on it, two text lines, and whatever goes at the end.
  */
 @Composable
 private fun Line(
@@ -325,8 +322,8 @@ private fun albumCount(count: Int): String =
     if (count == 1) stringResource(R.string.Stats_AlbumsOne) else stringResource(R.string.Stats_Albums, count)
 
 /**
- * The shape every row of the results shares: the playing mark in the margin, a 40 dp [picture], two text lines, and
- * whatever goes at the [end].
+ * The shape every row of the results shares: a 40 dp [picture] at the margin, with the playing mark and a song's
+ * download mark on it ([CoverMarks]), two text lines, and whatever goes at the [end].
  */
 @Composable
 private fun Entry(
@@ -346,14 +343,22 @@ private fun Entry(
             .defaultMinSize(minHeight = 58.dp)
             // A song found has the song menu on a long press; the other answers have none, as on iPhone.
             .then(if (song != null) Modifier.songPress(song, presses, onClick) else Modifier.clickable(presses, indication = null, onClick = onClick))
-            .padding(start = MARK_EDGE, end = 16.dp),
-        horizontalArrangement = Arrangement.spacedBy(MARK_GAP),
+            .padding(start = 20.dp, end = 16.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        // The slot, its place and its gap are a record's rows' ([RowMarkSlot]), so the bars stand on the same line. A
-        // song found also shows the tick there while it is on the phone.
-        RowMarkSlot(mark, if (song != null) LocalSongDownloads.current else null, song?.rpmId.orEmpty(), tall = 26.dp)
-        picture()
+        // The marks stand on the picture, so it starts at the margin as the headings do ([CoverMarks]): the bars in a
+        // dark circle while the song plays, else a song found has the tick on its corner while it is on the phone.
+        Box(contentAlignment = Alignment.Center) {
+            picture()
+            CoverMarks(
+                mark,
+                if (song != null) LocalSongDownloads.current else null,
+                song?.rpmId.orEmpty(),
+                edge = 40.dp,
+                modifier = Modifier.matchParentSize(),
+            )
+        }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
             MarkedTitle(title, explicit, display(15f).copy(color = Color.White))
             BasicText(line, maxLines = 1, overflow = TextOverflow.Ellipsis, style = display(12f).copy(color = Ink.white(0x88)))

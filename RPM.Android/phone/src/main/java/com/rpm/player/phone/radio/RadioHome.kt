@@ -66,8 +66,7 @@ import com.rpm.player.core.radio.StationPick
 import com.rpm.player.core.radio.StationWhy
 import com.rpm.player.core.radio.countryName
 import com.rpm.player.phone.design.Backdrop
-import com.rpm.player.phone.downloads.MARK_GAP
-import com.rpm.player.phone.downloads.StationMarkSlot
+import com.rpm.player.phone.downloads.StationCoverMark
 import com.rpm.player.phone.design.GlassKey
 import com.rpm.player.phone.design.Glyph
 import com.rpm.player.phone.design.Ink
@@ -303,7 +302,7 @@ private fun QuickStations(picks: List<StationPick>, images: ImageLoader, logoSta
     }
 }
 
-/** One line of Quick selection: the playing mark, the station's logo, its name, and why it is there with its country. */
+/** One line of Quick selection: the station's logo with the playing mark on it, its name, and why it is there with its country. */
 @Composable
 private fun QuickStation(pick: StationPick, images: ImageLoader, logoStamp: String, onTune: (RadioStation) -> Unit) {
     val station = pick.station
@@ -325,13 +324,15 @@ private fun QuickStation(pick: StationPick, images: ImageLoader, logoStamp: Stri
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        // The bars while the station plays, in the slot home's Quick selection has ([RowMarkSlot]).
-        StationMarkSlot(station, tall = 28.dp, Modifier.padding(end = MARK_GAP - 12.dp))
-        // The rounding every cover has, from its size (CoverCorner).
-        Box(Modifier.size(QUICK_ART).clip(coverSquare(QUICK_ART)).background(Color.Black.copy(alpha = 0x22 / 255f))) {
-            StationFace(station, logoStamp, images, QUICK_ART, inset = QUICK_STATION_INSET, Modifier.fillMaxSize()) {
-                BasicText(Glyph.radio, style = icon(15f).copy(color = Ink.white(0x3A)))
+        Box(contentAlignment = Alignment.Center) {
+            // The rounding every cover has, from its size (CoverCorner).
+            Box(Modifier.size(QUICK_ART).clip(coverSquare(QUICK_ART)).background(Color.Black.copy(alpha = 0x22 / 255f))) {
+                StationFace(station, logoStamp, images, QUICK_ART, inset = QUICK_STATION_INSET, Modifier.fillMaxSize()) {
+                    BasicText(Glyph.radio, style = icon(15f).copy(color = Ink.white(0x3A)))
+                }
             }
+            // The bars in a dark circle on the logo while the station plays, as on home's Quick selection.
+            StationCoverMark(station, QUICK_ART, Modifier.matchParentSize())
         }
         Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
             // The AD mark right after the name, as on the radio page's rows.

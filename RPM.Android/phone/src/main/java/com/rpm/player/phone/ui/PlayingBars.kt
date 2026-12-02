@@ -77,6 +77,9 @@ val BARS_INK = Color(0xEEFFFFFF)
 /** The width the bars take: three bars and the two gaps between them. */
 val PLAYING_BARS_WIDE = (BAR_WIDE * BARS.size + BAR_GAP * (BARS.size - 1)).dp
 
+/** The height the bars take: the tallest bar's. */
+val PLAYING_BARS_TALL = TALLEST.dp
+
 /**
  * The playing mark: three bars standing on a common foot that bob at different rates, as the desktop's `PlayingBars`.
  * They bob while the music plays ([LocalPlaybackMoving]) and hold still where they are while it is paused. The bob is
