@@ -83,13 +83,15 @@ class SongMenu(
     /** The Quick selection item for a song: add it to home's Quick selection, or take it out. Null leaves it out, for
      * every song or, where the function answers null, for that one. */
     val quick: ((CloudTrack) -> MenuItem?)? = null,
+    /** The Recommend item for a song, which opens the compose step on the reader's page. Null leaves it out (signed out). */
+    val recommend: ((CloudTrack) -> MenuItem?)? = null,
 ) {
     /** The same menu, with play next meaning [upNext] instead. */
-    fun with(upNext: UpNext) = SongMenu(isMarked, isMine, upNext, onMark, onFile, startRadio, shown, quick)
+    fun with(upNext: UpNext) = SongMenu(isMarked, isMine, upNext, onMark, onFile, startRadio, shown, quick, recommend)
 
     /** The same menu, opened in [shown] and with add to playlist doing [onFile] instead: for a layer drawn over the
      * rest, such as the player, which shows its own open menu over itself. */
-    fun drawnIn(shown: SongMenuShown, onFile: (CloudTrack) -> Unit) = SongMenu(isMarked, isMine, upNext, onMark, onFile, startRadio, shown, quick)
+    fun drawnIn(shown: SongMenuShown, onFile: (CloudTrack) -> Unit) = SongMenu(isMarked, isMine, upNext, onMark, onFile, startRadio, shown, quick, recommend)
 }
 
 /**
@@ -214,6 +216,8 @@ fun SongMenuLayer(shown: SongMenuShown, backdrop: Backdrop) {
             add(MenuItem(stringResource(R.string.Rpm_Track_AddToPlaylist), Glyph.playlists) { menu.onFile(track) })
         }
         menu.quick?.invoke(track)?.let(::add)
+        // Any song, the borrowed ones too: a recommendation names the song, it writes nothing to the collection.
+        menu.recommend?.invoke(track)?.let(::add)
     }
     // Keyed by the opening, so a second long press while the first menu fades starts a fresh menu.
     androidx.compose.runtime.key(open) {

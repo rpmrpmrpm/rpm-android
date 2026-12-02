@@ -220,8 +220,9 @@ private fun Head(post: Post, page: PersonPage, images: ImageLoader, me: String?,
                 BasicText(written(post.createdAt), style = display(11f).copy(color = Ink.white(0x77)))
             }
         }
-        PostText(post.body, style = display(15f).copy(color = Ink.white(0xEE)))
-        post.song?.let { song ->
+        post.recommend?.let { RecommendBlock(it, images) }
+        if (post.body.isNotBlank() || post.recommend == null) PostText(post.body, style = display(15f).copy(color = Ink.white(0xEE)))
+        post.song?.takeIf { post.recommend == null }?.let { song ->
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                 BasicText(Glyph.play, style = icon(9f).copy(color = Ink.white(0xAA)))
                 BasicText(songLine(song), maxLines = 1, overflow = TextOverflow.Ellipsis, style = display(12f).copy(color = Ink.white(0xAA)))

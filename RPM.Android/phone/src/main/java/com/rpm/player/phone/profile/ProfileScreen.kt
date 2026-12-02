@@ -85,6 +85,8 @@ import coil3.compose.AsyncImage
 import com.rpm.player.core.R
 import com.rpm.player.core.cloud.CommunityClient
 import com.rpm.player.core.cloud.FeedItem
+import com.rpm.player.core.cloud.FavoriteKind
+import com.rpm.player.phone.design.PageTabsMotion
 import com.rpm.player.core.cloud.FeedReview
 import com.rpm.player.core.cloud.Friendship
 import com.rpm.player.core.cloud.PersonProfile
@@ -174,9 +176,22 @@ fun ProfileScreen(
     coverOf: (CloudAlbum) -> Cover? = { null },
     /** The cover of a record the reader does not have, by artist and title, for the reviews. */
     albumCover: (suspend (artist: String, title: String) -> String?)? = null,
+    /** Opens a post on another person's page with its replies: a reply on the Replies tab under someone else's post. */
+    onOpenPost: (Post) -> Unit = {},
+    /** Opens the recommendation picker, from the key on the reader's own Recommendations tab; null hides the key. */
+    onRecommend: (() -> Unit)? = null,
+    /** Sends what this phone has hearted once the reader turns their favourites on (the first publish). */
+    publishFavorites: suspend (PersonProfile) -> Unit = {},
 ) {
     val scope = rememberCoroutineScope()
     val backdrop = rememberBackdrop()
+    // Every page opens on All posts; the pill slides from there. Kept for the page, so it slides between tabs.
+    val tabsMotion = remember(page) {
+        page.tab = ProfileTab.All
+        PageTabsMotion(ProfileTab.entries.size, 0)
+    }
+    // The favourites of one kind in full, from Show all.
+    var showingAll by remember { mutableStateOf<FavoriteKind?>(null)}
     val context = LocalContext.current
     var menuAt by remember { mutableStateOf<Rect?>(null) }
     var postMenu by remember { mutableStateOf<Pair<Post, Rect>?>(null) }
@@ -203,6 +218,24 @@ fun ProfileScreen(
             page.open(post)
         }
     }
+    // A post handed to a page already open (a reply on another person's Replies tab under one of this person's posts).
+    LaunchedEffect(page.pendingPost) {
+        val post = page.pendingPost ?: return@LaunchedEffect
+        if (!page.answered) return@LaunchedEffect
+        page.pendingPost = null
+        page.open(post)
+    }
+    // The tab shown is read the first time it is picked, and again after the page was read again. Not while the
+    // person is blocked: the page says so on every tab.
+    val blocked = page.profile?.blocked == true
+    val known = page.profile != null
+    when (page.tab) {
+        ProfileTab.All -> Unit
+        ProfileTab.Reviews -> LaunchedEffect(page.reviews.due, blocked, known) { if (page.reviews.due && known && !blocked) page.reviews.first() }
+        ProfileTab.Recommendations -> LaunchedEffect(page.recommendations.due, blocked, known) { if (page.recommendations.due && known && !blocked) page.recommendations.first() }
+        ProfileTab.Replies -> LaunchedEffect(page.authored.due, blocked, known) { if (page.authored.due && known && !blocked) page.authored.first() }
+        ProfileTab.Favorites -> LaunchedEffect(page.favoritesDue, blocked, known) { if (page.favoritesDue && known && !blocked) page.readFavorites() }
+    }
     // Back goes to the page before, on someone else's page. The profile tab has no back.
     BackHandler(enabled = onBack != null) { onBack?.invoke() }
 
@@ -223,14 +256,19 @@ fun ProfileScreen(
                     val supporter = page.profile?.supporter == true || (page.isOwn && ownWearsMark) || page.isSample
                     Top(page, images, supporter, if (follows) playingPhoto else page.banner, onFriend = { step -> scope.launch { page.friend(step) } })
                 }
-                if (page.isOwn) {
+                item(key = "tabs", contentType = "tabs") {
+                    ProfileTabRow(page, tabsMotion, backdrop, Modifier.padding(top = 16.dp))
+                }
+                // The post box and the sample's note belong to All posts.
+                val onAll = page.tab == ProfileTab.All
+                if (page.isOwn && onAll) {
                     item(key = "box", contentType = "box") {
-                        PostBox(page, playing, Modifier.padding(horizontal = MARGIN).padding(top = 16.dp)) {
+                        PostBox(page, playing, Modifier.padding(horizontal = MARGIN)) {
                             scope.launch { if (page.post(playing) == PostResult.MayOffend) offending = true }
                         }
                     }
                 }
-                if (page.isSample) {
+                if (page.isSample && onAll) {
                     item(key = "sample") {
                         BasicText(
                             stringResource(R.string.Rpm_Profile_SampleNote),
@@ -251,6 +289,59 @@ fun ProfileScreen(
                     trouble != null -> item(key = "trouble") {
                         Quiet(stringResource(trouble), Modifier.padding(horizontal = MARGIN).padding(top = 16.dp))
                     }
+                    page.tab == ProfileTab.Reviews -> tabList("reviews", page.reviews, if (page.isOwn) R.string.Rpm_Profile_ReviewsEmptyOwn else R.string.Rpm_Profile_ReviewsEmpty, key = { it.key }) { item ->
+                        val review = (item as? FeedItem.OfReview)?.review ?: return@tabList
+                        ReviewRow(
+                            review, isOwn = page.isOwn, albumOf(review), coverOf, albumCover, images, Modifier.padding(horizontal = MARGIN).padding(top = 12.dp),
+                            onVote = { value -> scope.launch { page.voteReview(review.review, value) } },
+                            onRead = { readingReview = item.key },
+                        )
+                    }
+                    page.tab == ProfileTab.Recommendations -> {
+                        if (page.isOwn && onRecommend != null) {
+                            item(key = "recommend") { RecommendSomethingKey(Modifier.padding(horizontal = MARGIN).padding(top = 4.dp), onRecommend) }
+                        }
+                        tabList(
+                            "recommendations",
+                            page.recommendations,
+                            if (page.isOwn) R.string.Rpm_Profile_RecommendationsEmptyOwn else R.string.Rpm_Profile_RecommendationsEmpty,
+                            key = { it.key },
+                        ) { item ->
+                            val post = (item as? FeedItem.OfPost)?.post ?: return@tabList
+                            PostRow(
+                                post, page.photo, images, isOwn = page.isOwn,
+                                supporter = post.authorSupporter || page.profile?.supporter == true || (page.isOwn && ownWearsMark),
+                                Modifier.padding(horizontal = MARGIN).padding(top = 12.dp),
+                                onVote = { value -> scope.launch { page.vote(post, value) } },
+                                onOpen = { scope.launch { page.open(post) } },
+                                onMenu = { at -> postMenu = post to at },
+                            )
+                        }
+                    }
+                    page.tab == ProfileTab.Replies -> tabList(
+                        "replies",
+                        page.authored,
+                        if (page.isOwn) R.string.Rpm_Profile_RepliesEmptyOwn else R.string.Rpm_Profile_RepliesEmpty,
+                        key = { it.key },
+                    ) { item ->
+                        AuthoredReplyRow(
+                            item,
+                            mine = item.reply.userId == me,
+                            images,
+                            Modifier.padding(horizontal = MARGIN).padding(top = 12.dp),
+                            onOpen = {
+                                val post = item.post.copy(ownerId = item.ownerId)
+                                if (item.ownerId == page.userId) scope.launch { page.open(post) } else onOpenPost(post)
+                            },
+                            onVote = { value -> scope.launch { page.vote(item, value) } },
+                        )
+                    }
+                    page.tab == ProfileTab.Favorites -> favoritesTab(
+                        page,
+                        images,
+                        onShare = { on -> scope.launch { page.shareFavorites(on, publishFavorites) } },
+                        onShowAll = { showingAll = it },
+                    )
                     page.answered && page.feed.isEmpty() -> item(key = "empty") {
                         Quiet(
                             stringResource(if (page.isOwn) R.string.Rpm_Profile_FeedEmptyOwn else R.string.Rpm_Profile_FeedEmpty),
@@ -400,7 +491,7 @@ fun ProfileScreen(
                 }
             }
             // The review read in full. It is looked up in the feed each time, so a vote on it shows at once.
-            val reading = readingReview?.let { key -> page.feed.firstOrNull { it.key == key } as? FeedItem.OfReview }
+            val reading = readingReview?.let { key -> (page.feed.firstOrNull { it.key == key } ?: page.reviews.items.firstOrNull { it.key == key }) as? FeedItem.OfReview }
             AnimatedVisibility(reading != null, enter = slideInVertically(tween(320)) { it }, exit = slideOutVertically(tween(260)) { it }) {
                 val shown = remember { mutableStateOf<FeedReview?>(null) }
                 reading?.let { shown.value = it.review }
@@ -418,6 +509,11 @@ fun ProfileScreen(
                         onClose = { readingReview = null },
                     )
                 }
+            }
+            AnimatedVisibility(showingAll != null, enter = slideInVertically(tween(320)) { it }, exit = slideOutVertically(tween(260)) { it }) {
+                val shown = remember { mutableStateOf<FavoriteKind?>(null) }
+                showingAll?.let { shown.value = it }
+                shown.value?.let { kind -> FavoritesAllPage(page, kind, images, onClose = { showingAll = null }) }
             }
             AnimatedVisibility(editing, enter = slideInVertically(tween(320)) { it }, exit = slideOutVertically(tween(260)) { it }) {
                 EditPage(
@@ -883,8 +979,15 @@ internal fun PostRow(
                 ) {
                     Byline(name, post.createdAt, gold = supporter, developer = post.authorDeveloper)
                 }
-                PostText(post.body, style = display(14f).copy(color = Ink.white(0xE6)))
-                post.song?.let { song ->
+                val recommend = post.recommend
+                if (recommend != null) {
+                    // A recommendation: the item in place of the song line, and the note, when there is one, under it.
+                    RecommendBlock(recommend, images)
+                    if (post.body.isNotBlank()) PostText(post.body, style = display(14f).copy(color = Ink.white(0xE6)))
+                } else {
+                    PostText(post.body, style = display(14f).copy(color = Ink.white(0xE6)))
+                }
+                post.song?.takeIf { recommend == null }?.let { song ->
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                         BasicText(Glyph.play, style = icon(9f).copy(color = Ink.white(0xAA)))
                         BasicText(songLine(song), maxLines = 1, overflow = TextOverflow.Ellipsis, style = display(12f).copy(color = Ink.white(0xAA)))

@@ -92,6 +92,13 @@ data class PersonProfile(
     val developer: Boolean = false,
     /** The description under the badges, up to [BIO_MOST] characters on up to [BIO_LINES] lines; empty when none. */
     val bio: String = "",
+    /**
+     * Whether the person shows their favourites on their page. Off until they turn it on (`PUT profile/favorites-sharing`):
+     * a favourite is private by default. A server without the field reads as off.
+     */
+    val sharesFavorites: Boolean = false,
+    /** When the favourites were last turned on, in ms; 0 while they are off. Only on the reader's own profile. */
+    val favoritesSince: Long = 0,
 ) {
     /** The banner shows the photo of the artist playing, and not an uploaded picture. */
     val bannerFollowsListening: Boolean get() = bannerSource == "listening"
@@ -172,7 +179,15 @@ data class Post(
     val authorSupporter: Boolean = false,
     /** The author is one of rpm's developers ([PersonProfile.developer]). */
     val authorDeveloper: Boolean = false,
-)
+    /**
+     * What the post recommends: a song, an album or a station ([Recommend]). A post with one is a recommendation: the
+     * feeds send it as kind `recommendation`, and its text is the optional note. Null on a plain post.
+     */
+    val recommend: Recommend? = null,
+) {
+    /** The post with a recommendation this build cannot draw taken off, so it still reads as a plain post. */
+    internal fun knownOnly(): Post = if (recommend == null || recommend.known) this else copy(recommend = null)
+}
 
 /**
  * A reply under a post or under another reply. [parentId] is the post id for a reply to the post itself. [deleted]:
@@ -327,7 +342,7 @@ private data class SharingBody(val sharesListening: Boolean)
 private data class CountsBody(val albums: Int, val tracks: Int)
 
 @Serializable
-private data class NewPostBody(val body: String, val song: Song? = null, val check: Boolean = false)
+private data class NewPostBody(val body: String, val song: Song? = null, val check: Boolean = false, val recommend: Recommend? = null)
 
 @Serializable
 private data class NewReplyBody(val body: String, val parentId: String? = null, val check: Boolean = false)
@@ -452,9 +467,17 @@ suspend fun CommunityClient.setCounts(albums: Int, tracks: Int) {
     send<Unit>("PUT", "profile/counts", WireJson.encodeToString(CountsBody.serializer(), CountsBody(albums, tracks)), null)
 }
 
-/** A page of a person's feed, newest first. [before] is the [FeedPage.next] of the page before; null for the first. */
-suspend fun CommunityClient.feed(userId: String, before: Long? = null, limit: Int = 20): FeedPage {
-    val path = "profiles/${escapeSegment(userId)}/feed?limit=$limit" + (before?.let { "&before=$it" } ?: "")
+/** Which part of a person's feed to read: everything, their album reviews, or their recommendations. */
+enum class FeedShow(val wire: String) { All("all"), Reviews("reviews"), Recommendations("recommendations") }
+
+/**
+ * A page of a person's feed, newest first. [before] is the [FeedPage.next] of the page before; null for the first.
+ * [show] narrows it to one kind (`show=`); a server that does not know the word answers the whole feed, so a caller
+ * that asks for one kind checks what came back.
+ */
+suspend fun CommunityClient.feed(userId: String, before: Long? = null, limit: Int = 20, show: FeedShow = FeedShow.All): FeedPage {
+    val path = "profiles/${escapeSegment(userId)}/feed?limit=$limit" + (before?.let { "&before=$it" } ?: "") +
+        (if (show == FeedShow.All) "" else "&show=" + show.wire)
     return get(path, FeedPageWire.serializer()).read()
 }
 
@@ -470,7 +493,10 @@ suspend fun CommunityClient.everyone(before: Long? = null, limit: Int = 20): Fee
 private fun FeedPageWire.read(): FeedPage = FeedPage(
     items.mapNotNull { entry ->
         when (entry.kind) {
-            "post" -> entry.post?.let { FeedItem.OfPost(it) }
+            "post" -> entry.post?.let { FeedItem.OfPost(it.knownOnly()) }
+            // A recommendation is a post with a [Recommend]. One whose kind this build cannot draw (a playlist, or a
+            // kind added later) is left out whole, as an unknown kind of entry is.
+            RECOMMENDATION -> entry.post?.takeIf { it.recommend?.known == true }?.let { FeedItem.OfPost(it) }
             "review" -> entry.review?.let { FeedItem.OfReview(it) }
             else -> null
         }
@@ -478,13 +504,21 @@ private fun FeedPageWire.read(): FeedPage = FeedPage(
     next,
 )
 
-/** Posts on the reader's own page. */
+/** The feed kind of a post that carries a [Recommend]. */
+internal const val RECOMMENDATION = "recommendation"
+
 /**
  * Posts on the reader's own page. With [check], a post that may offend is not posted: the server answers 422
- * ([MAY_OFFEND]), and the app asks the reader first.
+ * ([MAY_OFFEND]), and the app asks the reader first. With [recommend] the post is a recommendation, and [body] is its
+ * note, which may be empty; a post has a song or a recommendation, never both.
  */
-suspend fun CommunityClient.post(body: String, song: Song?, check: Boolean = false): Post =
-    send("POST", "profile/posts", WireJson.encodeToString(NewPostBody.serializer(), NewPostBody(body, song, check)), Post.serializer())!!
+suspend fun CommunityClient.post(body: String, song: Song?, check: Boolean = false, recommend: Recommend? = null): Post =
+    send(
+        "POST",
+        "profile/posts",
+        WireJson.encodeToString(NewPostBody.serializer(), NewPostBody(body, if (recommend != null) null else song, check, recommend)),
+        Post.serializer(),
+    )!!
 
 /** What the server answers a checked post or reply that may offend. */
 const val MAY_OFFEND = 422
@@ -611,7 +645,8 @@ class ProfileSample(
             val wire = WireJson.decodeFromString(SampleWire.serializer(), json)
             val shift = nowMillis - wire.now
             fun shifted(entry: FeedItemWire): FeedItem? = when (entry.kind) {
-                "post" -> entry.post?.let { FeedItem.OfPost(it.copy(createdAt = it.createdAt + shift)) }
+                "post" -> entry.post?.let { FeedItem.OfPost(it.knownOnly().copy(createdAt = it.createdAt + shift)) }
+                RECOMMENDATION -> entry.post?.takeIf { it.recommend?.known == true }?.let { FeedItem.OfPost(it.copy(createdAt = it.createdAt + shift)) }
                 "review" -> entry.review?.let { FeedItem.OfReview(it.copy(createdAt = it.createdAt + shift, updatedAt = it.updatedAt + shift)) }
                 else -> null
             }

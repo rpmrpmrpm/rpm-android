@@ -1,0 +1,22 @@
+{
+  "shown": true,
+  "songs": {
+    "items": [
+      { "artist": "Talking Heads", "title": "Once in a Lifetime", "album": "Remain in Light", "addedAt": 1790000700000 },
+      { "artist": "Can", "title": "Halleluwah", "album": "Tago Mago", "albumId": "a-tago", "addedAt": 1790000600000 }
+    ],
+    "next": 1790000600000
+  },
+  "albums": {
+    "items": [
+      { "artist": "Can", "title": "Tago Mago", "year": 1971, "albumKey": "k-tago", "addedAt": 1790000650000 }
+    ],
+    "next": null
+  },
+  "stations": {
+    "items": [
+      { "station": { "uuid": "s-1", "name": "Radio Paradise", "streamUrl": "https://stream.example/rp", "country": "United States" }, "addedAt": 3 },
+      { "station": { "uuid": "s-2", "name": "Broken" }, "addedAt": 2 }
+    ]
+  }
+}

@@ -16,6 +16,19 @@ import com.rpm.player.core.cloud.setBadges
 import com.rpm.player.core.cloud.setBio
 import com.rpm.player.core.cloud.setBannerSource
 import com.rpm.player.core.cloud.FeedItem
+import com.rpm.player.core.cloud.AuthoredReply
+import com.rpm.player.core.cloud.FeedShow
+import com.rpm.player.core.cloud.ProfileFavorites
+import com.rpm.player.core.cloud.Recommend
+import com.rpm.player.core.cloud.favorites
+import com.rpm.player.core.cloud.FavoriteAlbum
+import com.rpm.player.core.cloud.FavoriteSong
+import com.rpm.player.core.cloud.FavoriteStation
+import com.rpm.player.core.cloud.favoriteAlbums
+import com.rpm.player.core.cloud.favoriteSongs
+import com.rpm.player.core.cloud.favoriteStations
+import com.rpm.player.core.cloud.repliesBy
+import com.rpm.player.core.cloud.setSharesFavorites
 import com.rpm.player.core.cloud.Friendship
 import com.rpm.player.core.cloud.Notice
 import com.rpm.player.core.cloud.PersonProfile
@@ -91,8 +104,11 @@ class PersonPage(
     var isSample by mutableStateOf(false)
         private set
 
-    /** A post to open with its replies once the page has been read: a post opened from the Feed tab. */
-    var pendingPost: Post? = null
+    /**
+     * A post to open with its replies once the page has been read: a post opened from the Feed tab, or from a reply on
+     * another person's Replies tab. State, so a page already open opens it too.
+     */
+    var pendingPost by mutableStateOf<Post?>(null)
     private var sampled: ProfileSample? = null
 
     var profile by mutableStateOf<PersonProfile?>(null)
@@ -130,6 +146,110 @@ class PersonPage(
 
     val photo: String? get() = profile?.let { avatarAddress(it.userId, it.hasAvatar, it.avatarUpdatedAt) }
     val banner: String? get() = profile?.let(::bannerAddress)
+
+    // ── the tabs ──
+
+    /** The tab shown. Every page opens on All posts. */
+    var tab by mutableStateOf(ProfileTab.All)
+
+    /** The person's album reviews. A server that does not know `show=reviews` answers the whole feed: its reviews are the tab. */
+    val reviews = TabList<FeedItem>({ it.key }) { before ->
+        val page = community.feed(userId, before, show = FeedShow.Reviews)
+        TabPage(page.items.filterIsInstance<FeedItem.OfReview>(), page.next)
+    }
+
+    /**
+     * The person's recommendations. A server that does not know `show=recommendations` answers the whole feed, with its
+     * plain posts and reviews: the tab is not ready there.
+     */
+    val recommendations = TabList<FeedItem>({ it.key }) { before ->
+        val page = community.feed(userId, before, show = FeedShow.Recommendations)
+        if (page.items.any { (it as? FeedItem.OfPost)?.post?.recommend == null }) throw NotReady()
+        TabPage(page.items, page.next)
+    }
+
+    /** The replies the person wrote, each with the post it is under. */
+    val authored = TabList<AuthoredReply>({ it.key }) { before ->
+        val page = community.repliesBy(userId, before)
+        TabPage(page.items, page.next)
+    }
+
+    /** The person's favourites, in sections. Null until read. */
+    var favorites by mutableStateOf<ProfileFavorites?>(null)
+        private set
+
+    @get:StringRes
+    var favoritesTrouble by mutableStateOf<Int?>(null)
+        private set
+
+    /** Whether the favourites are due to be read: not read yet, or the page was read again since. */
+    var favoritesDue by mutableStateOf(true)
+        private set
+    private var favoritesTicket = 0
+
+    /** Whether the reader's own switch is being changed. */
+    var switchingFavorites by mutableStateOf(false)
+        private set
+
+    suspend fun readFavorites() {
+        val mine = ++favoritesTicket
+        favoritesDue = false
+        try {
+            val found = community.favorites(userId)
+            if (mine != favoritesTicket) return
+            favorites = found
+            favoritesTrouble = null
+        } catch (stop: CancellationException) {
+            if (mine == favoritesTicket) favoritesDue = true
+            throw stop
+        } catch (failed: Exception) {
+            if (mine == favoritesTicket) favoritesTrouble = troubleOf(failed)
+        }
+    }
+
+    /**
+     * Turns showing the reader's favourites on their page on or off. On, [publish] then sends what this phone has hearted
+     * (the first publish); the tab is read again after. Only on the reader's own page.
+     */
+    suspend fun shareFavorites(on: Boolean, publish: suspend (PersonProfile) -> Unit) {
+        if (!isOwn || switchingFavorites) return
+        switchingFavorites = true
+        try {
+            val own = community.setSharesFavorites(on)
+            profile = profile?.copy(sharesFavorites = own.sharesFavorites, favoritesSince = own.favoritesSince) ?: own
+            if (own.sharesFavorites) publish(own)
+        } catch (stop: CancellationException) {
+            throw stop
+        } catch (failed: Exception) {
+            editTrouble = troubleOf(failed)
+            return
+        } finally {
+            switchingFavorites = false
+        }
+        readFavorites()
+    }
+
+    /** Every favourite song, for Show all: a new list each time it opens. */
+    fun allFavoriteSongs() = TabList<FavoriteSong>({ it.artist + "\u001F" + it.title + "\u001F" + it.album }) { before ->
+        community.favoriteSongs(userId, before).let { TabPage(it.items, it.next) }
+    }
+
+    fun allFavoriteAlbums() = TabList<FavoriteAlbum>({ it.artist + "\u001F" + it.title }) { before ->
+        community.favoriteAlbums(userId, before).let { TabPage(it.items, it.next) }
+    }
+
+    fun allFavoriteStations() = TabList<FavoriteStation>({ it.station?.uuid.orEmpty() }) { before ->
+        community.favoriteStations(userId, before).let { TabPage(it.items, it.next) }
+    }
+
+    /** Asks every tab but All posts to be read again the next time it shows: the page was read again. */
+    private fun tabsStale() {
+        reviews.stale()
+        recommendations.stale()
+        authored.stale()
+        favoritesTicket++
+        favoritesDue = true
+    }
 
     // ── reading ──
 
@@ -186,9 +306,20 @@ class PersonPage(
             next = page.next
             answered = true
             trouble = null
+            tabsStale()
         } catch (_: Exception) {
             if (ticket == newest) trouble = R.string.Rpm_Profile_Offline
         }
+    }
+
+    /**
+     * Reads the reader's own profile alone, when nothing has read it yet: the favourites publisher needs to know whether
+     * they are on before the page is ever opened. The page itself still reads everything when it opens.
+     */
+    suspend fun readOwnProfile() {
+        if (!isOwn || profile != null) return
+        val found = runCatching { community.ownPage() }.getOrNull() ?: return
+        if (profile == null) profile = found
     }
 
     suspend fun more() {
@@ -239,6 +370,42 @@ class PersonPage(
         return PostResult.Posted
     }
 
+    /**
+     * Posts a recommendation with [note] (which may be empty). With [ask], one the server finds may offend is not
+     * posted ([PostResult.MayOffend]). The new post goes to the top of All posts and Recommendations.
+     *
+     * A server that does not know recommendations yet keeps the note as a plain post and drops the item: that post is
+     * deleted again at once, and the answer is [PostResult.Failed] with [editTrouble] saying the page is not ready.
+     */
+    suspend fun recommend(item: Recommend, note: String, ask: Boolean = true): PostResult {
+        if (!isOwn || sending) return PostResult.Nothing
+        sending = true
+        val posted = try {
+            community.post(note.trim(), null, check = ask, recommend = item)
+        } catch (stop: CancellationException) {
+            throw stop
+        } catch (refused: ApiException.Status) {
+            if (refused.code == MAY_OFFEND) return PostResult.MayOffend
+            // 400 from a server without recommendations: an empty note is refused as an empty post.
+            editTrouble = if (refused.code == 400) R.string.Rpm_Profile_TabNotReady else R.string.Rpm_Profile_RecommendFailed
+            return PostResult.Failed
+        } catch (_: Exception) {
+            editTrouble = R.string.Rpm_Profile_RecommendFailed
+            return PostResult.Failed
+        } finally {
+            sending = false
+        }
+        if (posted.recommend?.known != true) {
+            runCatching { community.deletePost(posted.postId) }
+            editTrouble = R.string.Rpm_Profile_TabNotReady
+            return PostResult.Failed
+        }
+        val entry = FeedItem.OfPost(posted)
+        feed = listOf(entry) + feed.filterNot { it.key == entry.key }
+        recommendations.change { list -> listOf(entry) + list.filterNot { it.key == entry.key } }
+        return PostResult.Posted
+    }
+
     /** Whether the reader could take [username] now; null when it could not be asked. */
     suspend fun checkUsername(username: String): NameAvailability? = community.usernameAvailable(username)
 
@@ -247,20 +414,36 @@ class PersonPage(
         if (!isSample) {
             runCatching { community.deletePost(post.postId) }.onFailure { editTrouble = R.string.Rpm_Profile_Offline; return false }
         }
-        feed = feed.filterNot { it.key == FeedItem.OfPost(post).key }
+        val key = FeedItem.OfPost(post).key
+        feed = feed.filterNot { it.key == key }
+        recommendations.change { list -> list.filterNot { it.key == key } }
         if (openPost?.postId == post.postId) closeThread()
         return true
     }
 
     suspend fun vote(post: Post, value: Int) {
         val changed = runCatching { community.vote(post, value) }.getOrNull() ?: return
-        feed = feed.map { if (it is FeedItem.OfPost && it.post.postId == changed.postId) FeedItem.OfPost(changed) else it }
-        if (openPost?.postId == changed.postId) openPost = changed
+        // The answer carries the post as the server holds it; one from a server that drops the recommendation keeps
+        // the one shown.
+        val shown = if (changed.recommend == null && post.recommend != null) changed.copy(recommend = post.recommend) else changed
+        val swap = { list: List<FeedItem> -> list.map { if (it is FeedItem.OfPost && it.post.postId == shown.postId) FeedItem.OfPost(shown) else it } }
+        feed = swap(feed)
+        recommendations.change(swap)
+        authored.change { list -> list.map { if (it.post.postId == shown.postId) it.copy(post = shown) else it } }
+        if (openPost?.postId == shown.postId) openPost = shown
     }
 
     suspend fun voteReview(review: Review, value: Int) {
         val changed = community.vote(review.albumId, review.userId, value) ?: return
-        feed = feed.map { if (it is FeedItem.OfReview && it.review.albumId == changed.albumId) FeedItem.OfReview(it.review.with(changed)) else it }
+        val swap = { list: List<FeedItem> -> list.map { if (it is FeedItem.OfReview && it.review.albumId == changed.albumId) FeedItem.OfReview(it.review.with(changed)) else it } }
+        feed = swap(feed)
+        reviews.change(swap)
+    }
+
+    /** Votes on a reply on the Replies tab, in place. */
+    suspend fun vote(item: AuthoredReply, value: Int) {
+        val changed = runCatching { community.vote(item.ownerId, item.reply, value) }.getOrNull() ?: return
+        authored.change { list -> list.map { if (it.key == item.key) it.copy(reply = changed) else it } }
     }
 
     /** Returns null when the report was sent, or why it failed. */

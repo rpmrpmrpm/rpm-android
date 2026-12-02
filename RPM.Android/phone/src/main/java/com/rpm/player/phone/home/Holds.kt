@@ -12,6 +12,7 @@ import com.rpm.player.core.library.TrackList
 import com.rpm.player.phone.PhoneSettings
 import com.rpm.player.phone.design.Glyph
 import com.rpm.player.phone.design.MenuItem
+import com.rpm.player.phone.profile.Recommender
 
 /**
  * Something the person put on home's Quick selection themselves, as [PhoneSettings.quickAdded] stores it: a song by its
@@ -65,13 +66,16 @@ object QuickRef {
 class Holds(
     private val resources: Resources,
     private val settings: PhoneSettings,
+    /** Recommending a record from its long press; null where there is no Recommend. */
+    private val recommender: Recommender? = null,
     private val playNext: (CloudAlbum) -> Unit,
 ) {
-    /** A record: play next, and Quick selection. A starter record is not kept on Quick selection: it goes away once the
-     * person has music of their own ([StarterTracks]). */
+    /** A record: play next, Quick selection, and Recommend. A starter record is not kept on Quick selection: it goes
+     * away once the person has music of their own ([StarterTracks]). */
     fun album(album: CloudAlbum): List<MenuItem> = listOfNotNull(
         MenuItem(resources.getString(R.string.AlbumMenu_PlayNext), Glyph.next) { playNext(album) },
         if (StarterTracks.isStarter(album)) null else quick(QuickRef.of(album)),
+        if (StarterTracks.isStarter(album)) null else recommender?.menuItem(resources) { Recommender.of(album) },
     )
 
     /** A playlist: pinned to the top of the playlists view, and Quick selection. */

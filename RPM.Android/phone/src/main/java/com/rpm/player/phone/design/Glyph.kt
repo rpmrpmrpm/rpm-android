@@ -177,6 +177,12 @@ object Glyph {
     /** A newspaper, for the Feed tab. */
     const val feed = "\uF1EA"
 
+    /** A star, for the Reviews tab of a profile page. */
+    const val star = "\uF005"
+
+    /** A bullhorn, for recommendations: the tab, Recommend in the menus, and the card's kicker. */
+    const val bullhorn = "\uF0A1"
+
     /** The cross that closes a search row. The circled one clears a search box. */
     const val close = "\uF00D"
     const val clear = "\uF057"

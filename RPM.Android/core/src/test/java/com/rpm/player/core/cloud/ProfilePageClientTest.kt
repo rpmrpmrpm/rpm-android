@@ -174,4 +174,132 @@ class ProfilePageClientTest {
         val profile = WireJson.decodeFromString(PersonProfile.serializer(), fixture("profile-page"))
         assertEquals("https://api.rpmrpmrpm.com/profiles/u-ana/banner?v=1790000000456", bannerAddress(profile))
     }
+
+    // ── the page's tabs ──
+
+    @Test fun aProfileWithoutTheFavouritesFieldsKeepsThemOff() {
+        val profile = WireJson.decodeFromString(PersonProfile.serializer(), fixture("profile-page"))
+        assertFalse(profile.sharesFavorites)
+        assertEquals(0L, profile.favoritesSince)
+        val on = WireJson.decodeFromString(PersonProfile.serializer(), """{"userId":"u1","sharesFavorites":true,"favoritesSince":7}""")
+        assertTrue(on.sharesFavorites)
+        assertEquals(7L, on.favoritesSince)
+    }
+
+    @Test fun recommendationsReadAsPostsAndUnknownKindsAreLeftOut() = runTest {
+        val page = community(fixture("profile-recommendations")).feed("u-ana", show = FeedShow.Recommendations)
+        assertEquals("limit=20&show=recommendations", asked.single().url.query)
+        // The playlist, the unknown kind and the station without a stream are dropped whole.
+        assertEquals(3, page.items.size)
+        assertEquals(1_790_000_120_000L, page.next)
+        val posts = page.items.map { (it as FeedItem.OfPost).post }
+        assertEquals(listOf(Recommend.SONG, Recommend.ALBUM, Recommend.STATION), posts.map { it.recommend?.kind })
+        assertEquals("Crosseyed and Painless", posts[0].recommend?.song?.title)
+        assertEquals("Play it loud.", posts[0].body)
+        assertEquals(1980, posts[1].recommend?.album?.year)
+        assertEquals("", posts[1].body)
+        val station = posts[2].recommend?.station!!
+        assertEquals("https://stream.example/rp", station.toStation().streamUrl)
+        assertEquals("United States", station.country)
+        // A recommendation keeps the post's key, so a vote or a delete finds it in every list.
+        assertEquals("post:1790000500000-aa000001", page.items[0].key)
+    }
+
+    @Test fun theWholeFeedAsksForNoKind() = runTest {
+        community(fixture("profile-feed")).feed("u-ana", show = FeedShow.All)
+        assertEquals("limit=20", asked.single().url.query)
+        community(fixture("profile-feed")).feed("u-ana", before = 9, show = FeedShow.Reviews)
+        assertEquals("limit=20&before=9&show=reviews", asked.last().url.query)
+    }
+
+    @Test fun aPlainPostWithAnUnknownRecommendationStaysAPlainPost() = runTest {
+        val json = """{"items":[{"kind":"post","createdAt":1,"post":{"postId":"p1","body":"Hi","recommend":{"kind":"video"}}}]}"""
+        val post = (community(json).feed("u").items.single() as FeedItem.OfPost).post
+        assertEquals("Hi", post.body)
+        assertNull(post.recommend)
+    }
+
+    @Test fun aRecommendationIsAPostWithTheItemAndNoSong() = runTest {
+        val song = Song("Can", "Halleluwah", "Tago Mago")
+        community("""{"ownerId":"u1","postId":"p9","body":"","recommend":{"kind":"song","song":{"title":"Halleluwah"}}}""")
+            .post("", song, check = true, recommend = Recommend.of(song))
+        val body = sent(asked.single())
+        assertEquals("", body.text("body"))
+        assertNull(body["song"])
+        val recommend = body["recommend"] as JsonObject
+        assertEquals("song", recommend.text("kind"))
+        assertEquals("Halleluwah", (recommend["song"] as JsonObject).text("title"))
+        assertEquals("true", body.text("check"))
+    }
+
+    @Test fun aStationRecommendationCarriesTheWholeStation() = runTest {
+        val station = com.rpm.player.core.radio.RadioStation("s-9", "FIP", "https://stream.example/fip", country = "France", tags = listOf("jazz"))
+        community("""{"postId":"p9"}""").post("Lovely", null, recommend = Recommend.of(station))
+        val sentStation = (sent(asked.single())["recommend"] as JsonObject)["station"] as JsonObject
+        assertEquals("https://stream.example/fip", sentStation.text("streamUrl"))
+        assertEquals("France", sentStation.text("country"))
+    }
+
+    @Test fun repliesByAPersonCarryTheirPostAndParent() = runTest {
+        val page = community(fixture("profile-replies-by")).repliesBy("u-ana", before = 5)
+        val request = asked.single()
+        assertEquals("/profiles/u-ana/replies", request.url.encodedPath)
+        assertEquals("limit=20&before=5", request.url.query)
+        // The entry with no reply id is left out.
+        assertEquals(2, page.items.size)
+        assertEquals(1_790_000_550_000L, page.next)
+        val first = page.items[0]
+        assertEquals("u-ben", first.ownerId)
+        assertEquals("New speakers today.", first.post.body)
+        assertEquals("cas", first.parent?.authorName)
+        assertEquals(1, first.reply.myVote)
+        val second = page.items[1]
+        assertNull(second.parent)
+        assertEquals("Tago Mago", second.post.recommend?.album?.title)
+    }
+
+    @Test fun favouritesReadInSectionsAndLeaveOutWhatCannotBeDrawn() = runTest {
+        val favorites = community(fixture("profile-favorites")).favorites("u-ana")
+        assertEquals("/profiles/u-ana/favorites", asked.single().url.encodedPath)
+        assertTrue(favorites.shown)
+        assertEquals(listOf("Once in a Lifetime", "Halleluwah"), favorites.songs.items.map { it.title })
+        assertEquals(1_790_000_600_000L, favorites.songs.next)
+        assertEquals("a-tago", favorites.songs.items[1].albumId)
+        assertEquals(1971, favorites.albums.items.single().year)
+        assertNull(favorites.albums.next)
+        // The station with no stream cannot play, so it is not shown.
+        assertEquals(listOf("s-1"), favorites.stations.items.map { it.station?.uuid })
+        assertFalse(favorites.isEmpty)
+    }
+
+    @Test fun hiddenFavouritesReadAsNotShown() = runTest {
+        val favorites = community("""{"shown":false}""").favorites("u-ana")
+        assertFalse(favorites.shown)
+        assertTrue(favorites.isEmpty)
+    }
+
+    @Test fun showAllAsksForOneKindFromWhereThePageEnded() = runTest {
+        val page = community("""{"items":[{"artist":"Can","title":"Tago Mago","year":1971,"addedAt":4}],"next":null}""").favoriteAlbums("u 1", before = 99)
+        assertEquals("/profiles/u%201/favorites/albums", asked.single().url.encodedPath)
+        assertEquals("limit=30&before=99", asked.single().url.query)
+        assertEquals("Tago Mago", page.items.single().title)
+    }
+
+    @Test fun theFavouritesSwitchAndChangesGoToTheirRoutes() = runTest {
+        val client = community("""{"userId":"u1","sharesFavorites":true,"favoritesSince":12}""")
+        val own = client.setSharesFavorites(true)
+        assertEquals(12L, own.favoritesSince)
+        assertEquals("/profile/favorites-sharing", asked.last().url.encodedPath)
+        assertEquals("PUT", asked.last().method)
+        assertEquals("true", sent(asked.last()).text("sharesFavorites"))
+
+        client.sendFavorites(listOf(FavoriteChange(FavoriteChange.SONG, on = true, changedAt = 5, addedAt = 4, artist = "Can", title = "Halleluwah", album = "Tago Mago")))
+        val request = asked.last()
+        assertEquals("/profile/favorites", request.url.encodedPath)
+        val item = (sent(request)["items"] as kotlinx.serialization.json.JsonArray).single() as JsonObject
+        assertEquals("song", item.text("kind"))
+        assertEquals("true", item.text("on"))
+        assertEquals("Tago Mago", item.text("album"))
+        assertNull(item["year"])
+    }
 }

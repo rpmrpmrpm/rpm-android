@@ -233,6 +233,8 @@ fun NowPlayingSheet(
     tap: AudioTap? = null,
     visual: StageLook? = null,
     onVisual: (StageLook?) -> Unit = {},
+    /** Recommend what plays, from the player's menu: the sheet goes down and the compose step opens. Null leaves it out. */
+    onRecommend: (() -> Unit)? = null,
 ) {
     val scope = rememberCoroutineScope()
     val density = LocalDensity.current
@@ -447,6 +449,7 @@ fun NowPlayingSheet(
                     onFile?.let { add(MenuItem(stringResource(R.string.Playlists_AddToPlaylist), MenuGlyph.file) { close(); putAway(it) }) }
                     onAlbum?.let { add(MenuItem(stringResource(R.string.AlbumMenu_AlbumPage), MenuGlyph.album) { close(); putAway(it) }) }
                     onArtist?.let { add(MenuItem(stringResource(R.string.Rpm_NowPlaying_ArtistPage), MenuGlyph.artist) { close(); putAway(it) }) }
+                    onRecommend?.let { add(MenuItem(stringResource(R.string.Rpm_Profile_Recommend), com.rpm.player.phone.design.Glyph.bullhorn) { close(); putAway(it) }) }
                     // While a timer runs, the item opens its drawer instead of the options.
                     if (timer.isOn) add(MenuItem(stringResource(R.string.Rpm_Sleep_Title), MenuGlyph.sleep) { close(); showingSleepTimer = true })
                 }

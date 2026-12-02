@@ -66,6 +66,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeoutOrNull
 import androidx.compose.animation.core.animateFloatAsState
@@ -149,6 +151,17 @@ import com.rpm.player.phone.profile.Notices
 import com.rpm.player.phone.profile.PersonPage
 import com.rpm.player.phone.profile.ProfileScreen
 import com.rpm.player.phone.profile.plain
+import com.rpm.player.phone.profile.FavoritesPublisher
+import com.rpm.player.phone.profile.LocalProfileMusic
+import com.rpm.player.phone.profile.ProfileMusic
+import com.rpm.player.phone.profile.RecommendPicker
+import com.rpm.player.phone.profile.RecommendSheet
+import com.rpm.player.phone.profile.RecommendSources
+import com.rpm.player.phone.profile.Recommender
+import com.rpm.player.core.cloud.FavoriteChange
+import com.rpm.player.core.cloud.Recommend
+import com.rpm.player.core.library.SongSearch
+import com.rpm.player.core.radio.RadioStation
 import com.rpm.player.phone.profile.reportCounts
 import com.rpm.player.core.cloud.FeedReview
 import com.rpm.player.core.cloud.ProfileSample
@@ -490,13 +503,49 @@ private fun Shell(services: Services, settings: PhoneSettings, ready: LibrarySta
     // Opens the playlist picker for any song, from anywhere: the song menu, and the now playing sheet's own key.
     val file: (CloudTrack) -> Unit = { filing = it }
     val favouriteRecords by services.albumFavourites.marks.collectAsStateWithLifecycle()
+
+    // ── recommendations and the favourites on the reader's page ──
+
+    // Recommend in the menus, the picker and the compose step over everything; only while signed in.
+    val recommender = remember { Recommender() }
+    LaunchedEffect(me) { recommender.enabled = me != null }
+    // What the reader hearts, sent to their page while they show their favourites there.
+    val prefsContext = LocalContext.current.applicationContext
+    val publisher = remember(services) {
+        FavoritesPublisher(services.community, prefsContext.getSharedPreferences("profile-favorites", android.content.Context.MODE_PRIVATE), services.scope)
+    }
+    // The reader's own songs and records with a heart, as the page shows them. Not for a borrowed or starter shelf.
+    fun heartedNow(): List<FavoriteChange> {
+        val at = System.currentTimeMillis()
+        val songs = collection.tracksById.values
+            .filter { it.tags?.favorite == true && !StarterTracks.isStarter(it.rpmId) }
+            .mapNotNull { FavoritesPublisher.of(it, at) }
+        val records = collection.albums.filter { favouriteRecords.isFavourite(it) && !StarterTracks.isStarter(it) }.mapNotNull { FavoritesPublisher.of(it, at) }
+        return songs + records
+    }
+    // Whether the favourites are on is on the reader's own profile: read once after sign-in, a little after the start.
+    LaunchedEffect(me) {
+        val own = me ?: return@LaunchedEffect
+        delay(5_000)
+        own.readOwnProfile()
+    }
+    val ownProfile = me?.profile
+    LaunchedEffect(collection, favouriteRecords, ownProfile?.sharesFavorites, ownProfile?.favoritesSince, session?.userId) {
+        val user = session?.userId ?: return@LaunchedEffect
+        // Only the reader's own collection holds their hearts; a borrowed one would read as every heart taken back.
+        if (collection.shelf != Shelf.Own || starterShelf) return@LaunchedEffect
+        val own = me?.profile
+        val hearted = if (own?.sharesFavorites == true) withContext(Dispatchers.Default) { heartedNow() } else emptyList()
+        publisher.follow(user, own, hearted)
+    }
+
     val songMenus = remember { SongMenuShown() }
     // The long-press menus on records and playlists, and what they offer.
     val holdMenus = remember { HoldMenus() }
     val resources = LocalContext.current.resources
-    val stationHolds = remember(resources) { StationHolds(resources, settings, services.radio) }
+    val stationHolds = remember(resources) { StationHolds(resources, settings, services.radio, recommender) }
     val holds = remember(collection, controller, resources) {
-        Holds(resources, settings) { album ->
+        Holds(resources, settings, recommender) { album ->
             // As play next on a song: into an empty queue the record waits, paused.
             controller?.insertNext(queueOf(collection.shelf, album, collection.cover(album), collection.disc(album)))
         }
@@ -520,6 +569,7 @@ private fun Shell(services: Services, settings: PhoneSettings, ready: LibrarySta
             shown = songMenus,
             // A starter track goes away once the person has music, so it is not put on Quick selection.
             quick = { track -> if (StarterTracks.isStarter(track.rpmId)) null else holds.quick(QuickRef.of(track)) },
+            recommend = { track -> recommender.menuItem(resources) { Recommender.of(track) } },
         )
     }
     val queueMenu = remember(songMenu) { songMenu.with(UpNext.ItIsTheQueue) }
@@ -710,6 +760,81 @@ private fun Shell(services: Services, settings: PhoneSettings, ready: LibrarySta
         },
     )
 
+    // What a song, a record or a station on a person's page does: the reader's own copy plays or opens, a station
+    // plays. Matched by folded names, through an index built the first time it is needed.
+    val tracksByTitle = remember(collection) { lazy { collection.tracksById.values.groupBy { plain(it.title) } } }
+    val albumsByTitle = remember(collection) { lazy { collection.albums.groupBy { plain(it.album) } } }
+    fun ownAlbum(artist: String, title: String): CloudAlbum? {
+        val t = plain(title)
+        if (t.isEmpty()) return null
+        val a = plain(artist)
+        val named = albumsByTitle.value[t].orEmpty()
+        return named.firstOrNull { plain(it.artist) == a } ?: named.firstOrNull { album -> album.tracks.any { plain(it.artist) == a } }
+    }
+    fun ownTrack(song: Song): CloudTrack? {
+        val t = plain(song.title)
+        if (t.isEmpty()) return null
+        val a = plain(song.artist)
+        val hits = tracksByTitle.value[t].orEmpty().filter { plain(it.artist) == a || plain(it.tags?.albumArtist) == a }
+        val album = plain(song.album)
+        return hits.firstOrNull { plain(it.album) == album } ?: hits.firstOrNull()
+    }
+    val profileMusic = remember(collection, controller) {
+        ProfileMusic(
+            songOf = ::ownTrack,
+            albumOf = ::ownAlbum,
+            playSong = { track ->
+                val album = collection.albumOf[track.rpmId]
+                if (album != null) {
+                    val at = album.tracks.indexOfFirst { it.rpmId == track.rpmId }.coerceAtLeast(0)
+                    play(queueOf(collection.shelf, album, collection.cover(album), collection.disc(album)), at, Tapped.Song)
+                } else {
+                    play(listOf(queued(collection, track)), 0, Tapped.Song)
+                }
+            },
+            // The record is on the library's stack, under the pages that rose over the app: they go down.
+            openAlbum = { album ->
+                people = emptyList()
+                showingMe = false
+                openAlbum(album)
+            },
+            playStation = { station -> homeActions.onTune(station) },
+            coverOf = { collection.cover(it) },
+            albumCover = { artist, title -> services.albumCovers.of(artist, title) },
+            logoStamp = rules.logoStamp,
+        )
+    }
+    // The station playing, as the radio holds it: a saved one, or one heard lately.
+    fun playingStation(): RadioStation? {
+        val id = now?.station?.logo?.uuid ?: return null
+        return (services.radio.saved.value.stations + heard.map { it.station }).firstOrNull { it.answersTo(id) }
+    }
+    // What plays now, as a recommendation, for the player's menu and the picker's first row.
+    val playingRecommend: Recommend? = if (now?.station != null) playingStation()?.let { Recommend.of(it) } else playingSong?.let { Recommend.of(it) }
+    val recommendSources = RecommendSources(
+        playing = playingRecommend,
+        songs = { asked ->
+            withContext(Dispatchers.Default) {
+                if (asked.isEmpty()) collection.tracksById.values.filter { it.tags?.favorite == true }.take(PICK_MOST)
+                else SongSearch.through(collection.albums, asked).map { it.track }.take(PICK_MOST)
+            }
+        },
+        albums = { asked ->
+            withContext(Dispatchers.Default) {
+                if (asked.isEmpty()) collection.albums.filter { favouriteRecords.isFavourite(it) }.take(PICK_MOST)
+                else SongSearch.records(collection.albums, asked).take(PICK_MOST)
+            }
+        },
+        stations = { asked ->
+            val saved = services.radio.saved.value.stations
+            val words = plain(asked)
+            if (words.isEmpty()) saved.take(PICK_MOST) else saved.filter { plain(it.display).contains(words) || plain(it.name).contains(words) }.take(PICK_MOST)
+        },
+        albumOfTrack = { collection.albumOf[it.rpmId] },
+        coverOf = { collection.cover(it) },
+        logoStamp = rules.logoStamp,
+    )
+
     // The player's wiring: its lyrics, the speakers, the heart, and the way out when the listening ends.
     val wiring = rememberPlayerWiring(services, collection, now)
     PutAwayWhenPlayedOut(controller)
@@ -776,7 +901,7 @@ private fun Shell(services: Services, settings: PhoneSettings, ready: LibrarySta
     // of a page's header ([TopTaps]).
     val topTaps = remember { Tab.entries.associateWith { TopTaps() } }
     // The covers of the songs stations announce reach the mini player and the player through LocalSongCovers.
-    CompositionLocalProvider(LocalPlayable provides downloads.playable, LocalOverChrome provides overChrome, LocalSongCovers provides services.songCovers, LocalCoachTargets provides coachTargets) {
+    CompositionLocalProvider(LocalPlayable provides downloads.playable, LocalOverChrome provides overChrome, LocalSongCovers provides services.songCovers, LocalCoachTargets provides coachTargets, LocalProfileMusic provides profileMusic) {
     Box(Modifier.fillMaxSize()) {
         Box(Modifier.fillMaxSize().backdropSource(backdrop)) {
           CompositionLocalProvider(LocalSongMenu provides songMenu, LocalTopTaps provides topTaps.getValue(tab), LocalHoldMenus provides holdMenus, LocalHolds provides holds, LocalStationHolds provides stationHolds) {
@@ -1003,6 +1128,7 @@ private fun Shell(services: Services, settings: PhoneSettings, ready: LibrarySta
                     onAlbum = album?.let { { tab = Tab.Library; settings.changeLibraryMode(LibraryMode.Albums); opened = listOf(Step.Record(it.key)) } },
                     // The artists view of the library, with the artist's page pushed on its stack.
                     onArtist = artist?.let { { tab = Tab.Library; settings.changeLibraryMode(LibraryMode.Artists); opened = listOf(Step.Artist(it.name)) } },
+                    onRecommend = playingRecommend?.takeIf { recommender.enabled }?.let { item -> { recommender.recommend(item) } },
                     speakers = wiring.speakers,
                     sleep = services.sleep,
                     leaving = wiring.leaving,
@@ -1026,7 +1152,7 @@ private fun Shell(services: Services, settings: PhoneSettings, ready: LibrarySta
             exit = slideOutVertically(tween(260)) { it },
         ) {
             me?.let { own ->
-                CompositionLocalProvider(LocalSampleFaces provides sampleFaces, LocalMentionOpener provides openMention) {
+                CompositionLocalProvider(LocalSampleFaces provides sampleFaces, LocalMentionOpener provides openMention, LocalHoldMenus provides holdMenus, LocalStationHolds provides stationHolds) {
                     ProfileScreen(
                         own,
                         notices,
@@ -1043,6 +1169,14 @@ private fun Shell(services: Services, settings: PhoneSettings, ready: LibrarySta
                         artistPhoto = { artist, album -> services.artwork.of(artist, album)?.backgrounds?.firstOrNull() },
                         coverOf = { collection.cover(it) },
                         albumCover = { artist, title -> services.albumCovers.of(artist, title) },
+                        onOpenPost = { post -> openPerson(post.ownerId, post) },
+                        onRecommend = { recommender.picking = true },
+                        publishFavorites = { profile ->
+                            val user = session?.userId
+                            if (user != null && collection.shelf == Shelf.Own && !starterShelf) {
+                                publisher.publishNow(user, profile.favoritesSince, withContext(Dispatchers.Default) { heartedNow() })
+                            }
+                        },
                     )
                 }
             }
@@ -1055,7 +1189,7 @@ private fun Shell(services: Services, settings: PhoneSettings, ready: LibrarySta
         ) {
             people.lastOrNull()?.let { page ->
                 key(page.userId) {
-                    CompositionLocalProvider(LocalSampleFaces provides sampleFaces, LocalMentionOpener provides openMention) {
+                    CompositionLocalProvider(LocalSampleFaces provides sampleFaces, LocalMentionOpener provides openMention, LocalHoldMenus provides holdMenus, LocalStationHolds provides stationHolds) {
                         ProfileScreen(
                             page,
                             notices = null,
@@ -1070,6 +1204,7 @@ private fun Shell(services: Services, settings: PhoneSettings, ready: LibrarySta
                             artistPhoto = { artist, album -> services.artwork.of(artist, album)?.backgrounds?.firstOrNull() },
                             coverOf = { collection.cover(it) },
                             albumCover = { artist, title -> services.albumCovers.of(artist, title) },
+                            onOpenPost = { post -> openPerson(post.ownerId, post) },
                         )
                     }
                 }
@@ -1120,6 +1255,29 @@ private fun Shell(services: Services, settings: PhoneSettings, ready: LibrarySta
             )
         }
         HoldMenuLayer(holdMenus, backdrop)
+        if (recommender.picking && me != null) {
+            RecommendPicker(
+                recommendSources,
+                backdrop,
+                images,
+                onPick = recommender::recommend,
+                onClose = { recommender.picking = false },
+            )
+        }
+        val recommending = recommender.draft
+        if (recommending != null && me != null) {
+            key(recommending) {
+                RecommendSheet(
+                    recommending,
+                    me,
+                    backdrop,
+                    images,
+                    onClose = { recommender.draft = null },
+                    // Everyone's Feed shows it too.
+                    onSent = { feedScope.launch { feed.read() } },
+                )
+            }
+        }
         SongOverlays(
             services,
             collection,
@@ -1314,6 +1472,9 @@ private fun Stage(shown: Boolean, now: NowPlaying?, controller: Player?, service
  * seven.
  */
 private const val HOME_STATIONS = 7
+
+/** The most rows each kind of the recommendation picker shows. */
+private const val PICK_MOST = 100
 
 /** The radio tab's page over its home: the tuner. */
 private const val RADIO_TUNER = "tuner"

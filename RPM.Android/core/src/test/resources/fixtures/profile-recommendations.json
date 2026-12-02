@@ -1,0 +1,84 @@
+{
+  "items": [
+    {
+      "kind": "recommendation",
+      "createdAt": 1790000500000,
+      "post": {
+        "ownerId": "u-ana",
+        "postId": "1790000500000-aa000001",
+        "authorName": "ana",
+        "body": "Play it loud.",
+        "createdAt": 1790000500000,
+        "ups": 2,
+        "replyCount": 1,
+        "recommend": {
+          "kind": "song",
+          "song": { "artist": "Talking Heads", "title": "Crosseyed and Painless", "album": "Remain in Light" }
+        }
+      }
+    },
+    {
+      "kind": "recommendation",
+      "createdAt": 1790000400000,
+      "post": {
+        "ownerId": "u-ana",
+        "postId": "1790000400000-aa000002",
+        "authorName": "ana",
+        "body": "",
+        "createdAt": 1790000400000,
+        "recommend": {
+          "kind": "album",
+          "album": { "artist": "Talking Heads", "title": "Remain in Light", "year": 1980, "albumKey": "k1" }
+        }
+      }
+    },
+    {
+      "kind": "recommendation",
+      "createdAt": 1790000300000,
+      "post": {
+        "ownerId": "u-ana",
+        "postId": "1790000300000-aa000003",
+        "authorName": "ana",
+        "createdAt": 1790000300000,
+        "recommend": {
+          "kind": "station",
+          "station": { "uuid": "s-1", "name": "Radio Paradise", "streamUrl": "https://stream.example/rp", "country": "United States", "favicon": "https://example/rp.png" }
+        }
+      }
+    },
+    {
+      "kind": "recommendation",
+      "createdAt": 1790000200000,
+      "post": {
+        "ownerId": "u-ana",
+        "postId": "1790000200000-aa000004",
+        "authorName": "ana",
+        "createdAt": 1790000200000,
+        "recommend": { "kind": "playlist", "playlist": { "ownerId": "u-ana", "playlistId": "pl1", "name": "Mine", "trackCount": 12 } }
+      }
+    },
+    {
+      "kind": "recommendation",
+      "createdAt": 1790000150000,
+      "post": {
+        "ownerId": "u-ana",
+        "postId": "1790000150000-aa000005",
+        "authorName": "ana",
+        "createdAt": 1790000150000,
+        "recommend": { "kind": "video", "video": { "url": "x" } }
+      }
+    },
+    {
+      "kind": "recommendation",
+      "createdAt": 1790000120000,
+      "post": {
+        "ownerId": "u-ana",
+        "postId": "1790000120000-aa000006",
+        "authorName": "ana",
+        "createdAt": 1790000120000,
+        "recommend": { "kind": "station", "station": { "name": "No stream" } }
+      }
+    }
+  ],
+  "next": 1790000120000
+}

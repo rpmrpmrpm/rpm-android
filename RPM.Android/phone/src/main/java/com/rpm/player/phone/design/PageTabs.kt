@@ -3,6 +3,7 @@ package com.rpm.player.phone.design
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -48,6 +49,8 @@ import kotlinx.coroutines.launch
  *   keeps, so the new row starts where the old one was ([PageTabsMotion]). Null: the row keeps its own.
  * @param label the string of a tab's name.
  * @param mark draws a tab's mark in the given colour.
+ * @param face how the capsule is drawn: frosted ([TabsFace.Glass]), or flat for a row inside the page's own backdrop
+ *   source, where frosted glass would draw itself and crash the render thread ([TabsFace.Flat]).
  */
 @Composable
 internal fun <T> PageTabs(
@@ -57,6 +60,7 @@ internal fun <T> PageTabs(
     backdrop: Backdrop,
     label: (T) -> Int,
     motion: PageTabsMotion? = null,
+    face: TabsFace = TabsFace.Glass,
     mark: @Composable (T, Color) -> Unit,
 ) {
     val at = choices.indexOf(chosen).coerceAtLeast(0)
@@ -71,7 +75,13 @@ internal fun <T> PageTabs(
             .padding(horizontal = 20.dp)
             .padding(bottom = 16.dp)
             .fillMaxWidth()
-            .chromeGlass(backdrop, capsule)
+            .then(
+                when (face) {
+                    TabsFace.Glass -> Modifier.chromeGlass(backdrop, capsule)
+                    // The flat key face ([GlassButton]'s): the same capsule, tint and edge, with no frost.
+                    TabsFace.Flat -> Modifier.clip(capsule).tintedFill(Ink.white(0x14), AppColour.ON_GLASS).border(1.dp, Ink.chromeEdge, capsule)
+                },
+            )
             .padding(3.dp),
     ) {
         val lit = maxWidth - unlit * (choices.size - 1)
@@ -110,6 +120,9 @@ internal fun <T> PageTabs(
         }
     }
 }
+
+/** How a row of tabs is drawn: frosted over the page, or flat inside it. */
+internal enum class TabsFace { Glass, Flat }
 
 /**
  * Where a row of tabs stands while it moves: the pill's place, in keys from the left, and how far each key is open.
