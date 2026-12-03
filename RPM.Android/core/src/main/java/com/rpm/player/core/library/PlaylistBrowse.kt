@@ -163,6 +163,9 @@ data class PlaylistBrowse(val at: List<String>, val rows: List<PlaylistRow>) {
                 .sortedWith(
                     compareByDescending<PlaylistRow.Playlist> { isPooled(it) }
                         .thenByDescending { it.list.generated }
+                        // Decade lists in the order of their decades: by its letters, "Best of the 00's" would come
+                        // before "Best of the 60's". Every other row has decade 0 and keeps the order by name.
+                        .thenBy { if (it.list.generated) it.list.decade else 0 }
                         .thenBy(byName) { it.name },
                 )
                 .let(rows::addAll)
