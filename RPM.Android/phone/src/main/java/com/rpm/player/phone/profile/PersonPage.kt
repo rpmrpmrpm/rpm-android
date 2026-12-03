@@ -537,13 +537,26 @@ class PersonPage(
     /**
      * Sends the badges this phone worked out when the server does not hold them all yet. The server notifies the reader
      * of each new one. Only on the reader's own page, once it is read: the badge shown and its colour go with them.
-     * Returns true when the server took new badges, so the caller reads the notification count again.
+     * Returns the badges the server took that it did not hold before, oldest first: empty when there were none. The
+     * caller reads the notification count again and celebrates them ([BadgeUnlocked]).
      */
-    suspend fun reportBadges(unlocked: List<String>): Boolean {
-        val shown = profile ?: return false
-        if (!isOwn || isSample || unlocked.all { it in shown.badges }) return false
-        val stored = runCatching { community.setBadges(unlocked, shown.badge, shown.badgeColour) }.getOrNull() ?: return false
+    suspend fun reportBadges(unlocked: List<String>): List<String> {
+        val shown = profile ?: return emptyList()
+        if (!isOwn || isSample || unlocked.all { it in shown.badges }) return emptyList()
+        val stored = runCatching { community.setBadges(unlocked, shown.badge, shown.badgeColour) }.getOrNull() ?: return emptyList()
         profile = profile?.copy(badges = stored.badges)
+        return stored.badges.filter { it !in shown.badges }
+    }
+
+    /**
+     * Shows [badge] under the reader's name, in the colour the page has now. Only on the reader's own page. Returns true
+     * when the server took it.
+     */
+    suspend fun wear(badge: String): Boolean {
+        val shown = profile ?: return false
+        if (!isOwn || isSample) return false
+        val stored = runCatching { community.setBadges(shown.badges, badge, shown.badgeColour) }.getOrNull() ?: return false
+        profile = profile?.copy(badges = stored.badges, badge = stored.badge, badgeColour = stored.badgeColour)
         return true
     }
 

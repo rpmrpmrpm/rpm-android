@@ -2500,6 +2500,24 @@
     <!-- Phone notifications page: a badge was unlocked. {0} is the badge's name. -->
     <string name="Rpm_Notify_Badge">Du hast das Abzeichen %1$s freigeschaltet</string>
 
+    <!-- Phones: the celebration shown when the reader's collection unlocks a new profile badge: a gold medal spins in, then the badge's name on its pill. Its title, over the badge's name. -->
+    <string name="BadgeUnlocked_Title">Neues Abzeichen freigeschaltet!</string>
+
+    <!-- Phones: the celebration shown when the reader's collection unlocks a new profile badge: a gold medal spins in, then the badge's name on its pill. The line under the badge's name. -->
+    <string name="BadgeUnlocked_Body">Deine Sammlung hat es sich gerade verdient. Trag es unter deinem Namen, damit alle es sehen!</string>
+
+    <!-- Phones: the celebration shown when the reader's collection unlocks a new profile badge: a gold medal spins in, then the badge's name on its pill. Shown when two badges were unlocked at once; the other one is not named. -->
+    <string name="BadgeUnlocked_MoreOne">Und noch eins dazu!</string>
+
+    <!-- Phones: the celebration shown when the reader's collection unlocks a new profile badge: a gold medal spins in, then the badge's name on its pill. Shown when more than two badges were unlocked at once. {0} is how many more (2 or more). -->
+    <string name="BadgeUnlocked_More">Und noch %1$s dazu!</string>
+
+    <!-- Phones: the celebration shown when the reader's collection unlocks a new profile badge: a gold medal spins in, then the badge's name on its pill. Button: shows this badge under the reader's name on their profile. -->
+    <string name="BadgeUnlocked_Wear">Tragen</string>
+
+    <!-- Phones: the celebration shown when the reader's collection unlocks a new profile badge: a gold medal spins in, then the badge's name on its pill. Button: closes the celebration. -->
+    <string name="BadgeUnlocked_Close">Super!</string>
+
     <!-- Phone profile page: choice under Choose banner that picks a photo from the phone. -->
     <string name="Rpm_Profile_BannerPhoto">Foto wählen</string>
 

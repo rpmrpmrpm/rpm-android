@@ -22,6 +22,7 @@ import com.rpm.player.core.library.StarterTracks
 import androidx.compose.runtime.produceState
 import com.rpm.player.core.cloud.Post
 import com.rpm.player.phone.profile.LocalSampleFaces
+import com.rpm.player.phone.profile.BadgeUnlocked
 import com.rpm.player.phone.profile.FeedIntro
 import com.rpm.player.phone.profile.FeedNotes
 import com.rpm.player.core.cloud.personByUsername
@@ -477,8 +478,17 @@ private fun Shell(services: Services, settings: PhoneSettings, ready: LibrarySta
             ready.walls.genres.associate { it.name to it.albums.size },
         )
     }
-    // A badge sent can be a notification, so the count for the dot is read again after it.
-    LaunchedEffect(ownBadges, me?.profile?.userId) { if (me?.reportBadges(ownBadges) == true) notices.readUnread() }
+    // A badge sent can be a notification, so the count for the dot is read again after it. The badges the server took
+    // new are celebrated ([BadgeUnlocked]) once the app has nothing over it.
+    // Kept per account: another account signed in has not unlocked them.
+    var celebrating by remember(session?.userId) { mutableStateOf<List<String>>(emptyList()) }
+    LaunchedEffect(ownBadges, me?.profile?.userId) {
+        val fresh = me?.reportBadges(ownBadges).orEmpty()
+        if (fresh.isNotEmpty()) {
+            notices.readUnread()
+            celebrating = fresh
+        }
+    }
     // The Feed tab's profile key has the dot: the count is read each time the tab is shown.
     LaunchedEffect(tab, session?.userId) { if (tab == Tab.Feed && session != null) notices.readUnread() }
     // The size of the collection, for the counts on the reader's page. Sent again only when it changes.
@@ -1397,6 +1407,18 @@ private fun Shell(services: Services, settings: PhoneSettings, ready: LibrarySta
                     supportingFromNudge = true
                 },
                 onClose = { nudging = false },
+            )
+        }
+        // A badge just unlocked, celebrated when nothing is over the app, as the supporter pop-up waits; never with it.
+        if (celebrating.isNotEmpty() && nudgeIdle && !nudging) {
+            BadgeUnlocked(
+                celebrating,
+                colour = me?.profile?.badgeColour.orEmpty(),
+                onWear = { badge ->
+                    celebrating = emptyList()
+                    services.scope.launch { me?.wear(badge) }
+                },
+                onClose = { celebrating = emptyList() },
             )
         }
         val nudgedAccount = session?.userId
