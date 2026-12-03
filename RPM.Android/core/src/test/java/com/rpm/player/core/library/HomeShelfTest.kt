@@ -228,6 +228,13 @@ class HomeShelfTest {
 
     @Test fun aDecadeAndAGenreCutAreNamedByWhatTheyAre() {
         assertEquals(ListName.Decade(1990), Lists.name("Decade", null, 1990, null))
+        // A genre's list of a decade is named for both, in the phone's language, whatever title the computer sent.
+        assertEquals(ListName.Decade(1990, "Rock"), Lists.name("Decade", "Rock", 1990, "Décennie de Rock"))
+        // Any other list narrowed to a decade is named by the decade's number.
+        assertEquals(ListName.Decade(1970, numbered = true), Lists.name("Calm", null, 1970, null))
+        assertEquals("DecadeArticle_1990_HipHopRap", DecadeArticle.key(1990, "Hip-Hop / Rap"))
+        assertEquals("DecadeArticle_1960", DecadeArticle.key(1960, null))
+        assertEquals("RB", DecadeArticle.slug("R&B"))
         assertEquals(ListName.Text("Jazz"), Lists.name("Calm", "Jazz", 0, null))
         assertEquals(ListName.Mood("Calm", "Calm"), Lists.name("Calm", null, 0, null))
     }

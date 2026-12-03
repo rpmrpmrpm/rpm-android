@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The decade lists' articles are looked up by a key built from the decade and the genre
+     (DecadeArticle in core's ListNames.kt), not through R.string. The resource shrinker cannot see
+     such a lookup, so it is told to keep them. -->
+<resources xmlns:tools="http://schemas.android.com/tools"
+    tools:keep="@string/DecadeArticle_*" />

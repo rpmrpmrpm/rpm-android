@@ -17,6 +17,7 @@ import com.rpm.player.phone.home.Holds
 import com.rpm.player.phone.home.LocalHolds
 import com.rpm.player.phone.home.QuickRef
 import com.rpm.player.phone.library.PlayedLately
+import com.rpm.player.core.library.DecadeArticle
 import com.rpm.player.core.library.isExplicit
 import com.rpm.player.core.library.StarterTracks
 import androidx.compose.runtime.produceState
@@ -714,6 +715,12 @@ private fun Shell(services: Services, settings: PhoneSettings, ready: LibrarySta
             canReorder = playlistWrites.canReorder(collection, list),
             onMove = { order -> playlistWrites.move(collection, list, order) },
             download = downloads.key(list, collection.shelf, shownName),
+            article = list.kind?.let { kind ->
+                val context = LocalContext.current
+                remember(kind, list.genre, list.decade) {
+                    DecadeArticle.text(kind, list.genre, list.decade, context.resources, context.packageName)
+                }
+            },
         )
     }
 

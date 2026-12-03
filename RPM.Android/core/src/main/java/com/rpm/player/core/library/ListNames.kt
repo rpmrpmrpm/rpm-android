@@ -4,24 +4,71 @@ import android.content.res.Resources
 import androidx.annotation.StringRes
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import com.rpm.player.core.R
 import com.rpm.player.core.cloud.CloudTrack
+import java.util.Locale
 
 /** What a list is called on screen: the app's word for a mood, a decade by its number, or the name the
  * list was given. */
 @Composable
 fun listName(name: ListName): String = when (name) {
     is ListName.Text -> name.text
-    is ListName.Decade -> stringResource(R.string.Genres_Decade, name.decade.toString())
+    is ListName.Decade -> decadeListName(name, LocalContext.current.resources)
     is ListName.Mood -> moodName(name.kind)?.let { stringResource(it) } ?: name.fallback
 }
 
 /** [listName] off the composition, for putting lists in order by the names they are shown by. */
 fun listName(name: ListName, resources: Resources): String = when (name) {
     is ListName.Text -> name.text
-    is ListName.Decade -> resources.getString(R.string.Genres_Decade, name.decade.toString())
+    is ListName.Decade -> decadeListName(name, resources)
     is ListName.Mood -> moodName(name.kind)?.let(resources::getString) ?: name.fallback
+}
+
+/** A decade as the decade lists write it: "80's" in English, "années 80" in French. The last two digits go into a
+ * localised pattern. The desktop's `ListNames.DecadeShort`. */
+fun decadeShort(decade: Int, resources: Resources): String =
+    resources.getString(R.string.Playlists_DecadeShort, String.format(Locale.ROOT, "%02d", decade % 100))
+
+/** "Best of the 80's" for a decade's own list, "Decade in Rock: 80's" for one genre's list in it: the desktop's
+ * `ListNames.DecadeListName`. The genre is the app's shelf name, the same in every language. Another list narrowed
+ * to a decade is named by the decade's number. */
+fun decadeListName(name: ListName.Decade, resources: Resources): String = when {
+    name.numbered -> resources.getString(R.string.Genres_Decade, name.decade.toString())
+    name.genre == null -> resources.getString(R.string.Playlists_DecadeBestOf, decadeShort(name.decade, resources))
+    else -> resources.getString(R.string.Playlists_DecadeInGenre, name.genre, decadeShort(name.decade, resources))
+}
+
+/**
+ * The article that goes with a decade list: the desktop's `DecadeArticleText` and the key rule of `DecadeCanon`.
+ *
+ * The text is in `scripts/strings.json`, under `DecadeArticle_1980` for a decade and `DecadeArticle_1980_HipHopRap`
+ * for a genre in it. It is looked up by name, because the keys are built from the decade and the genre. Change the
+ * key rule in all three apps together. Null for a list that is not a decade's own list, or a key this build has no
+ * text for (the computer is newer than the app).
+ */
+object DecadeArticle {
+    fun key(decade: Int, genre: String?): String =
+        if (genre == null) "DecadeArticle_$decade" else "DecadeArticle_${decade}_${slug(genre)}"
+
+    /** A genre as a part of a key: its letters and digits, each word starting with a capital. "Hip-Hop / Rap" is
+     * "HipHopRap", and "R&B" is "RB". */
+    fun slug(genre: String): String = buildString {
+        var start = true
+        for (c in genre) {
+            if (c.code > 127 || !c.isLetterOrDigit()) { start = true; continue }
+            append(if (start) c.uppercaseChar() else c)
+            start = false
+        }
+    }
+
+    @android.annotation.SuppressLint("DiscouragedApi")
+    fun text(kind: String, genre: String?, decade: Int, resources: Resources, packageName: String): String? {
+        if (kind != "Decade" || decade <= 0) return null
+        val id = resources.getIdentifier(key(decade, genre?.takeIf { it.isNotBlank() }), "string", packageName)
+        return if (id == 0) null else resources.getString(id).trim().ifEmpty { null }
+    }
 }
 
 /** A mood list's sentence, worded: the desktop's `MoodBlurbText.For`. */

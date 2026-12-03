@@ -1,6 +1,7 @@
 package com.rpm.player.phone.library
 
 import com.rpm.player.core.frames.FramedList
+import com.rpm.player.core.papers.EncyclopediaArticle
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
@@ -139,6 +140,8 @@ import com.rpm.player.phone.design.ScrollsToTop
  * @param name the name shown for the list.
  * @param missing how many songs the list names that the library cannot find.
  * @param blurb a mood list's sentence, or null.
+ * @param article a decade list's article, or null: its lead under the name, with Read more to unfold the rest, in the
+ * look of the album page's Wikipedia text ([AboutText]). It takes the place of the line about who is on the list.
  * @param picture the list's own picture, or null if no picture exists for it. The square then shows the cover of the
  * record the list opens on.
  * @param coverOf the cover of the record that a song is on. It is used for the song's row.
@@ -172,6 +175,7 @@ fun PlaylistPage(
     canReorder: Boolean = false,
     onMove: suspend (List<CloudTrack>) -> Boolean = { false },
     download: DownloadKey? = null,
+    article: String? = null,
 ) {
     var picking by remember { mutableStateOf(false) }
     var asked by rememberSaveable { mutableStateOf(false) }
@@ -229,7 +233,7 @@ fun PlaylistPage(
         val header: @Composable (Dp) -> Unit = { edge ->
                     val empty = order.isEmpty()
                     val sleeve = picture ?: order.firstOrNull()?.let(coverOf)
-                    ListHead(name, sleeve, holding(order.size, seconds(order), missing), listAbout(order, blurb), if (blurb == null) 2 else 3, images, edge, top, framed, drifts = true, keysFirst = square) {
+                    ListHead(name, sleeve, holding(order.size, seconds(order), missing), listAbout(order, blurb), if (blurb == null) 2 else 3, images, edge, top, framed, drifts = true, keysFirst = square, article = article) {
                         // Shuffle, then Play in the middle in a glass circle, then the download key, as on the album page.
                         // A list with no download key keeps its place empty, so Play stays in the middle of the page.
                         // Adding and rearranging are in the menu.
@@ -406,6 +410,7 @@ internal fun ListHead(
     framed: FramedList? = null,
     drifts: Boolean = false,
     keysFirst: Boolean = false,
+    article: String? = null,
     keys: @Composable RowScope.() -> Unit,
 ) {
     Column(
@@ -428,7 +433,9 @@ internal fun ListHead(
         // What the list is and who is on it. The desktop shows the same line under a list's name. Above the keys, or
         // under them where [keysFirst] asks, as on a square screen.
         val line: @Composable () -> Unit = {
-            about?.let { about ->
+            if (article != null) {
+                AboutText(EncyclopediaArticle("", name, article, ""), Modifier.padding(top = 4.dp), whole = true)
+            } else about?.let { about ->
                 BasicText(
                     about,
                     Modifier.fillMaxWidth().padding(top = 4.dp),

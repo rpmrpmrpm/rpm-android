@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -104,8 +105,12 @@ private fun firstParagraph(article: EncyclopediaArticle): String =
  * a paragraph short enough to show whole. The text fades in once it is laid out.
  */
 @Composable
-fun AboutText(article: EncyclopediaArticle, modifier: Modifier = Modifier) {
+fun AboutText(article: EncyclopediaArticle, modifier: Modifier = Modifier, whole: Boolean = false) {
+    // [whole]: the app's own article, a decade list's, and not Wikipedia's. Read more then unfolds every paragraph,
+    // the first paragraph always ends with the key because there is more after it, and there is no credit.
     val words = remember(article) { firstParagraph(article) }
+    val all = remember(article, whole) { if (whole) article.extract.trim() else words }
+    val more = whole && all.length > words.length
     var open by rememberSaveable(article.url) { mutableStateOf(false) }
     var laidOut by remember { mutableStateOf(false) }
     val shown by animateFloatAsState(if (laidOut) 1f else 0f, tween(300), label = "about")
@@ -121,24 +126,34 @@ fun AboutText(article: EncyclopediaArticle, modifier: Modifier = Modifier) {
         if (unfolded) {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 BasicText(
-                    words,
+                    all,
                     Modifier.fillMaxWidth().clickable(remember { MutableInteractionSource() }, indication = null) { open = false },
                     style = style,
                 )
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Credit(article, Modifier.weight(1f), Arrangement.Start)
+                    if (whole) Spacer(Modifier.weight(1f)) else Credit(article, Modifier.weight(1f), Arrangement.Start)
                     AboutKey(R.string.Rpm_About_ReadLess) { open = false }
                 }
             }
         } else {
-            Folded(words, style, onOpen = { open = true }, onLaidOut = { laidOut = true }, credit = { Credit(article, Modifier.fillMaxWidth(), Arrangement.Start) })
+            Folded(
+                words, style, onOpen = { open = true }, onLaidOut = { laidOut = true }, more = more,
+                credit = { if (!whole) Credit(article, Modifier.fillMaxWidth(), Arrangement.Start) },
+            )
         }
     }
 }
 
 /** The paragraph folded to [ABOUT_LINES] lines, its last line fading out before the Read more key; whole, with [credit] under it, when it fits. */
 @Composable
-private fun Folded(words: String, style: TextStyle, onOpen: () -> Unit, onLaidOut: () -> Unit, credit: @Composable () -> Unit) {
+private fun Folded(
+    words: String,
+    style: TextStyle,
+    onOpen: () -> Unit,
+    onLaidOut: () -> Unit,
+    more: Boolean = false,
+    credit: @Composable () -> Unit,
+) {
     val density = LocalDensity.current
     var layout by remember { mutableStateOf<TextLayoutResult?>(null) }
     var key by remember { mutableIntStateOf(0) }
@@ -192,7 +207,12 @@ private fun Folded(words: String, style: TextStyle, onOpen: () -> Unit, onLaidOu
                 }
             }
         }
-        if (layout != null && !clipped) credit()
+        // A paragraph that fits whole but has more after it ends with the key under its last line.
+        if (layout != null && !clipped && more) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) { AboutKey(R.string.Rpm_About_ReadMore, onOpen) }
+        } else if (layout != null && !clipped) {
+            credit()
+        }
     }
 }
 

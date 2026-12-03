@@ -15,7 +15,10 @@ data class Plays(val count: Int, val lastPlayedAt: Long)
 sealed interface ListName {
     /** A generated list of a kind the app names (`Playlists_<kind>`); [fallback] where it does not. */
     data class Mood(val kind: String, val fallback: String) : ListName
-    data class Decade(val decade: Int) : ListName
+    /** A decade's own list, "Best of the 80's", or one genre's list in it, "Decade in Rock: 80's", when
+     * [genre] is set. Any other list narrowed to a decade is named by the decade's number ([genre] null and
+     * [numbered] true). */
+    data class Decade(val decade: Int, val genre: String? = null, val numbered: Boolean = false) : ListName
     data class Text(val text: String) : ListName
 }
 
@@ -271,7 +274,7 @@ object Lists {
     /** A decade by its number, a mood by the app's word for it, a genre cut by the title the computer
      * gave it or its genre. */
     fun name(kind: String, genre: String?, decade: Int, title: String?): ListName {
-        if (decade > 0) return ListName.Decade(decade)
+        if (decade > 0) return ListName.Decade(decade, genre?.takeIf { it.isNotBlank() }, numbered = kind != "Decade")
         val said = title?.trim().orEmpty()
         if (genre == null) return ListName.Mood(kind, fallback = said.ifEmpty { kind })
         if (said.isNotEmpty()) return ListName.Text(said)
