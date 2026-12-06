@@ -40,7 +40,11 @@ internal data class Frame(val x: Float, val y: Float, val width: Float, val heig
  *
  * Nothing is put under a notch or a rounded corner: an element whose place reaches into [safe] is moved in by the
  * difference only. The right column's two edges are each held inside on their own, and the spectrum is cut at the edge
- * instead of moving the cover.
+ * instead of moving the cover. The places are the iPhone's (`SidewaysLayout` there), so the two phones look the same.
+ *
+ * The transport and the capsule are centred on the column, on the column as it is after its right edge is held inside
+ * [safe]. On a screen with no insets that is the drawing's place; with a notch it keeps the keys under the middle of the
+ * seek bar.
  *
  * The sheet's pieces are given whole frames: the words (title, artist and heart), the needle (seek bar and clocks), the
  * transport and the capsule. The title line, the heart, the seek line and the clocks' line inside them follow from the
@@ -62,11 +66,11 @@ internal class SidewaysLayout(val width: Float, val height: Float, val safe: Fra
         Frame.around(width * COVER_X, height * COVER_Y, side, side).inside(safe)
     }
 
-    /** The span the spectrum bars run across, on the cover's rows. The cover is in it, and the bars run out of both of
-     * its sides to the span's ends. */
+    /** The span the spectrum bars run across, on the cover's rows: as far out on each side of the cover's middle, cut
+     * where it would reach past [safe]. The cover is in it, and the bars run out of both of its sides to the span's ends. */
     val spectrum: Frame = run {
-        val left = max(width * RUN_LEFT, safe.x)
-        val right = min(width * RUN_RIGHT, safe.right)
+        val left = max(cover.centreX - width * RUN_REACH, safe.x)
+        val right = min(cover.centreX + width * RUN_REACH, safe.right)
         Frame(left, cover.y, right - left, cover.height)
     }
 
@@ -106,14 +110,14 @@ internal class SidewaysLayout(val width: Float, val height: Float, val safe: Fra
 
     /** The transport's row of keys: previous, play in the middle, next. */
     val transport: Frame = Frame.around(
-        width * TRANSPORT_X,
+        (columnLeft + columnRight) / 2,
         height * TRANSPORT_LINE,
         (2 * SKIP_KEY + 2 * TRANSPORT_GAP + PLAY_KEY) * scale,
         PLAY_KEY * scale,
     ).inside(safe)
 
     /** The glass capsule with the lyrics, queue and menu keys. */
-    val capsule: Frame = Frame.around(width * CAPSULE_X, height * CAPSULE_LINE, 3 * SMALL_KEY * scale, SMALL_KEY * scale).inside(safe)
+    val capsule: Frame = Frame.around((columnLeft + columnRight) / 2, height * CAPSULE_LINE, 3 * SMALL_KEY * scale, SMALL_KEY * scale).inside(safe)
 
     /** The column the words, the needle, the transport and the capsule share: its two edges, from the title's top to the
      * capsule's foot. */
@@ -134,25 +138,24 @@ internal class SidewaysLayout(val width: Float, val height: Float, val safe: Fra
         const val DRAWN_HEIGHT = 390f
 
         // The places, as shares of the full width (X, LEFT, RIGHT) or height (Y, LINE, TOP).
-        const val COVER_X = 0.233f
+        const val COVER_X = 0.2954f
         const val COVER_Y = 0.5035f
         const val COVER_OF_HEIGHT = 0.667f
         /** Below this width to height, the cover keeps to [COVER_OF_WIDTH] of the width. */
         const val NARROW = 1.8f
         const val COVER_OF_WIDTH = 0.42f
-        const val RUN_LEFT = 0.004f
-        const val RUN_RIGHT = 0.4625f
+        /** How far the spectrum runs out from the cover's middle on each side. */
+        const val RUN_REACH = 0.22925f
         const val COLUMN_LEFT = 0.557f
         const val COLUMN_RIGHT = 0.961f
         /** The top of the title's capitals. */
         const val TITLE_INK_TOP = 0.388f
         /** The middle of the seek bar. */
         const val SEEK_LINE = 0.5556f
-        /** The play key's middle. */
-        const val TRANSPORT_X = 0.7595f
-        const val TRANSPORT_LINE = 0.743f
-        const val CAPSULE_X = 0.7575f
-        const val CAPSULE_LINE = 0.904f
+        /** The play key's middle. Across, it is the column's middle. */
+        const val TRANSPORT_LINE = 0.730f
+        /** The capsule's middle. Across, it is the column's middle. */
+        const val CAPSULE_LINE = 0.886f
         const val CAST_X = 0.959f
         const val CAST_Y = 0.0846f
 

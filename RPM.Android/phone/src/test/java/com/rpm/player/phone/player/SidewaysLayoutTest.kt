@@ -28,15 +28,15 @@ class SidewaysLayoutTest {
         fun down(expected: Float, actual: Float, what: String, slack: Float = 0.002f) = assertEquals(what, expected, actual / h, slack)
 
         // The cover: two thirds of the height, square.
-        across(0.079f, laid.cover.x, "cover's left")
+        across(0.2954f - 0.667f * h / w / 2, laid.cover.x, "cover's left")
         down(0.170f, laid.cover.y, "cover's top")
         down(0.837f, laid.cover.bottom, "cover's foot")
         assertEquals(laid.cover.width, laid.cover.height, 0.001f)
-        across(0.233f, laid.cover.centreX, "cover's middle")
+        across(0.2954f, laid.cover.centreX, "cover's middle")
 
-        // The spectrum runs from near the left edge, past the cover, to short of the middle, on the cover's rows.
-        across(0.004f, laid.spectrum.x, "spectrum's left")
-        across(0.4625f, laid.spectrum.right, "spectrum's right")
+        // The spectrum runs out from the cover the same way on both sides, on the cover's rows.
+        across(0.2954f - 0.22925f, laid.spectrum.x, "spectrum's left")
+        across(0.2954f + 0.22925f, laid.spectrum.right, "spectrum's right")
         assertEquals(laid.cover.y, laid.spectrum.y, 0.001f)
         assertEquals(laid.cover.height, laid.spectrum.height, 0.001f)
 
@@ -73,18 +73,21 @@ class SidewaysLayoutTest {
         down(0.618f, laid.times.y + clocks * CABIN_ASCENT, "clocks' foot", 0.0015f)
 
         // The transport: previous and next glyphs at their edges, play in the middle.
-        down(0.743f, laid.transport.centreY, "transport's line")
+        down(0.730f, laid.transport.centreY, "transport's line")
         across(0.6445f, laid.transport.x + (28f - 11f) * s, "previous glyph's left")
         across(0.874f, laid.transport.right - (28f - 11f) * s, "next glyph's right")
         across(0.759f, laid.transport.centreX, "play's middle")
         down(0.057f, 26f * 0.875f * s, "pause glyph's height")
 
         // The capsule of keys.
-        across(0.757f, laid.capsule.centreX, "capsule's middle")
-        down(0.903f, laid.capsule.centreY, "capsule's line")
+        across(0.759f, laid.capsule.centreX, "capsule's middle")
+        down(0.886f, laid.capsule.centreY, "capsule's line")
         across(0.145f, laid.capsule.width, "capsule's width", 0.004f)
         down(0.097f, laid.capsule.height, "capsule's height", 0.006f)
         assertEquals(laid.capsule.bottom, laid.column.bottom, 0.001f)
+        // Both are centred on the column, as the seek bar is.
+        assertEquals(laid.column.centreX, laid.transport.centreX, 0.001f)
+        assertEquals(laid.column.centreX, laid.capsule.centreX, 0.001f)
 
         // The speaker key in the corner, and the visualiser key 10 dp to its left on its line.
         across(0.959f, laid.cast.centreX, "speaker key's middle")
@@ -103,23 +106,26 @@ class SidewaysLayoutTest {
             assertTrue("$frame", frame.x >= safe.x - 0.001f && frame.right <= safe.right + 0.001f)
             assertTrue("$frame", frame.y >= safe.y - 0.001f && frame.bottom <= safe.bottom + 0.001f)
         }
-        // The spectrum is cut at the notch; the cover stays where it was.
-        assertEquals(47f, laid.spectrum.x, 0.001f)
+        // The cover is far enough in that its spectrum clears the notch; the cover stays where it was.
+        assertTrue(laid.spectrum.x >= 47f)
         assertEquals(iphone.cover, laid.cover)
-        // The column's right edge, the speaker key and the capsule move in by the difference only.
+        // The column's right edge and the speaker key move in by the difference only.
         assertEquals(797f, laid.column.right, 0.001f)
         assertEquals(iphone.column.x, laid.column.x, 0.001f)
         assertEquals(797f, laid.cast.right, 0.001f)
-        assertEquals(369f, laid.capsule.bottom, 0.001f)
-        assertEquals(iphone.capsule.centreX, laid.capsule.centreX, 0.001f)
-        assertEquals(iphone.transport, laid.transport)
+        // The transport and the capsule stay centred on the column that is left, under the middle of the seek bar, on
+        // their own lines.
+        assertEquals(laid.column.centreX, laid.transport.centreX, 0.001f)
+        assertEquals(laid.column.centreX, laid.capsule.centreX, 0.001f)
+        assertEquals(iphone.transport.centreY, laid.transport.centreY, 0.001f)
+        assertEquals(iphone.capsule.centreY, laid.capsule.centreY, 0.001f)
     }
 
     /** A phone much less wide than the drawing keeps the rules, with the cover held to its share of the width. */
     @Test fun aSquarerScreenHoldsTheCoverToItsWidth() {
         val laid = SidewaysLayout.of(600f, 400f, 0f, 0f, 0f, 0f)
         assertEquals(0.42f * 600f, laid.cover.width, 0.001f)
-        assertEquals(0.233f * 600f, laid.cover.centreX, 0.001f)
+        assertEquals(0.2954f * 600f, laid.cover.centreX, 0.001f)
         assertTrue(laid.cover.right < laid.column.x)
     }
 }
