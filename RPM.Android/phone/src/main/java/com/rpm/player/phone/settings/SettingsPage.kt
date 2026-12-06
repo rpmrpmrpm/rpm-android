@@ -143,17 +143,14 @@ private val TILE_TALL = 116.dp
  * @param stored the name it is saved under, the same as the iPhone's.
  */
 enum class SettingsSection(val stored: String, @StringRes val label: Int, val glyph: String) {
-    /** The version, the acknowledgements, crash reports and the cover cache. */
+    /** The languages, the downloads and the cover cache, what happens at startup, and About. */
     General("general", R.string.Rpm_Settings_General, Glyph.general),
 
-    /** The background, night mode and what spins for a record with no disc picture. */
+    /** The app's background, colour and night mode, then the look of the player and the library. */
     Appearance("appearance", R.string.Rpm_Settings_Appearance, Glyph.picture),
 
-    /** The streaming rates, volume levelling, the equaliser and karaoke. */
+    /** The streaming rates, volume levelling and the equaliser. */
     Playback("playback", R.string.Rpm_Profile_Playback, Glyph.speaker),
-
-    /** The albums on the phone and the rate that downloads ask for. */
-    Downloads("downloads", R.string.Rpm_Downloads_Title, Glyph.download),
 
     /** The account, its cloud storage and its plan. */
     Account("account", R.string.Rpm_Settings_Account, Glyph.profile);
@@ -270,26 +267,23 @@ fun SettingsPage(
                 ) {
                     when (section) {
                         SettingsSection.General -> {
-                            cards.Opening(openingSound, onOpeningSound)
-                            cards.AppLanguage()
-                            cards.Descriptions(articleLanguage, onArticleLanguage)
-                            cards.Hints(onReplayHints)
+                            cards.Languages(articleLanguage, onArticleLanguage)
+                            cards.Downloads(cached, onClearCache, downloaded, onDownloads, onDownload, onRates)
+                            cards.Startup(openingSound, onOpeningSound, onReplayHints)
                             cards.About(version, onCredits = { credits = true }, crashReports, onCrashReports)
-                            cards.Device(cached, onClearCache)
                         }
                         SettingsSection.Appearance -> {
-                            cards.Backdrops(ground, isGold, onGround, nightMode, onNightMode, discStandIn, onDiscStandIn)
-                            cards.Colour(isSupporter)
-                            CoverCornerCard()
-                            cards.Player(playerBars, onPlayerBars)
-                            cards.Landscape(landscapePlayer, onLandscapePlayer)
+                            cards.AppInterface(ground, isGold, onGround, isSupporter, nightMode, onNightMode)
+                            cards.PlayerAndLibrary(
+                                playerBars, onPlayerBars, quota, karaoke, onKaraoke,
+                                discStandIn, onDiscStandIn, landscapePlayer, onLandscapePlayer,
+                            )
                         }
                         SettingsSection.Playback -> {
-                            cards.Playback(onWifi, onCellular, onRates, reachSavesData, quota, karaoke, onKaraoke)
+                            cards.Playback(onWifi, onCellular, onRates, reachSavesData)
                             cards.Loudness(levelling, levelsClassical, onLevelling, onLevelsClassical)
                             equalizer?.let { cards.Eq(it) }
                         }
-                        SettingsSection.Downloads -> cards.Downloads(downloaded, onDownloads, onDownload, onRates)
                         SettingsSection.Account -> {
                             cards.Account(name, email, supporter = quota?.wearsMark == true, onSignOut, onDelete = { deletingAccount = true })
                             if (sharesListening != null) {
@@ -456,15 +450,34 @@ private class Cards(
 
     // ── on this phone ──
 
-    /** The albums and playlists kept on the phone for listening offline, and the way to the list of them. */
+    /**
+     * What the app keeps on the phone: the covers it has cached, the albums and playlists downloaded for listening
+     * offline with the way to the list of them, and the rate that downloads ask for.
+     */
     @Composable
-    fun Downloads(downloaded: com.rpm.player.phone.downloads.Downloaded, onDownloads: (() -> Unit)?, onDownload: Int, rates: Rates) {
+    fun Downloads(
+        cached: Long,
+        onClearCache: () -> Unit,
+        downloaded: com.rpm.player.phone.downloads.Downloaded,
+        onDownloads: (() -> Unit)?,
+        onDownload: Int,
+        rates: Rates,
+    ) {
         Card(Glyph.download, stringResource(R.string.Rpm_Downloads_Title)) {
-            BasicText(
-                com.rpm.player.phone.downloads.downloadsSummary(downloaded, ::bytes),
-                style = display(17f).copy(color = Color.White),
-            )
-            Key(stringResource(R.string.Rpm_Downloads_Manage), enabled = onDownloads != null, onClick = { onDownloads?.invoke() })
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Label(stringResource(R.string.Rpm_Settings_CachedArtwork))
+                    BasicText(bytes(cached), style = display(17f).copy(color = Color.White))
+                }
+                Key(stringResource(R.string.Catalog_FanartClear), stretches = false, onClick = onClearCache)
+            }
+            Item(stringResource(R.string.Rpm_Downloads_Title)) {
+                BasicText(
+                    com.rpm.player.phone.downloads.downloadsSummary(downloaded, ::bytes),
+                    style = display(17f).copy(color = Color.White),
+                )
+                Key(stringResource(R.string.Rpm_Downloads_Manage), enabled = onDownloads != null, onClick = { onDownloads?.invoke() })
+            }
             // A download asks for this rate on any network, so it is not with the streaming rates on Playback.
             Rate(stringResource(R.string.Rpm_Profile_QualityDownload), onDownload, rates.onDownload)
             Capped()
@@ -501,148 +514,163 @@ private class Cards(
         }
     }
 
-    // ── the app background ──
+    // ── appearance ──
 
-    /** The built-in backdrops, as a row of the real pictures. The supporter's is shown to everybody and is not
-     * greyed out, so people can see it; a tap on it without support opens the page that explains it. */
+    /**
+     * The look of the whole app: the background, the colour of the buttons and cards, and night mode.
+     *
+     * The built-in backdrops are a row of the real pictures. The supporter's is shown to everybody and is not greyed
+     * out, so people can see it; a tap on it without support opens the page that explains it. The colour bubbles are
+     * greyed out, with the reason, for an account that is not a supporter's ([AppColourBubbles]).
+     */
     @Composable
-    fun Backdrops(
+    fun AppInterface(
         standing: Ground,
         isGold: Boolean,
         onGround: (Ground) -> Unit,
+        supporter: Boolean,
         nightMode: Boolean,
         onNightMode: (Boolean) -> Unit,
-        discStandIn: DiscStandIn,
-        onDiscStandIn: (DiscStandIn) -> Unit,
     ) {
         val haptics = LocalHapticFeedback.current
-        Card(Glyph.picture, stringResource(R.string.Settings_Background)) {
-            Row(
-                Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(vertical = 2.dp),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                verticalAlignment = Alignment.Top,
-            ) {
-                for (choice in Ground.entries) {
-                    Tile(choice, picked = choice == standing, locked = choice.isSupporters && !isGold) {
-                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                        // Checked against what the ground itself reads, not the quota on this page: the two are known at
-                        // different times, and a tile picked for a picture the ground would not show would be wrong.
-                        if (choice.isSupporters && !isGold) onSupport() else onGround(choice)
+        Card(Glyph.picture, stringResource(R.string.Rpm_Settings_AppInterface)) {
+            Item(stringResource(R.string.Settings_Background)) {
+                Row(
+                    Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(vertical = 2.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalAlignment = Alignment.Top,
+                ) {
+                    for (choice in Ground.entries) {
+                        Tile(choice, picked = choice == standing, locked = choice.isSupporters && !isGold) {
+                            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            // Checked against what the ground itself reads, not the quota on this page: the two are
+                            // known at different times, and a tile picked for a picture the ground would not show
+                            // would be wrong.
+                            if (choice.isSupporters && !isGold) onSupport() else onGround(choice)
+                        }
                     }
                 }
+                // Right under the backdrops, so the picture and how it is quietened are read together.
+                BackdropVeilSliders()
             }
-            // Right under the backdrops, so the picture and how it is quietened are read together.
-            BackdropVeilSliders()
-            // Under the backdrops: it changes the other kind of background, the photograph a page stands on.
-            Row(
-                Modifier
-                    .fillMaxWidth()
-                    .clickable(remember { MutableInteractionSource() }, indication = null, role = Role.Switch) { onNightMode(!nightMode) },
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                BasicText(stringResource(R.string.Settings_NightMode), Modifier.weight(1f), style = display(13f).copy(color = Ink.white(0xB3)))
-                Spacer(Modifier.width(10.dp))
-                Switch(nightMode)
-            }
-
-            // What spins for a record with no disc picture (BlankDisc), as on iPhone.
-            BasicText(stringResource(R.string.Settings_DiscStandIn), style = display(13f).copy(color = Ink.white(0xB3)))
-            val standIns = DiscStandIn.entries.map { named(it) }
-            ClosedMenu(named(discStandIn), dimmed = false) { anchor ->
-                onAsk(MenuAsk(anchor, standIns, discStandIn.ordinal) { onDiscStandIn(DiscStandIn.entries[it]) })
-            }
+            Item(stringResource(R.string.Rpm_Settings_ButtonColours)) { AppColourBubbles(supporter) }
+            // It changes the other kind of background, the photograph a page stands on.
+            Toggle(stringResource(R.string.Settings_NightMode), nightMode, onNightMode)
         }
     }
 
     /**
-     * The colour of the app's glass: the profile badge's colours as bubbles, no colour first ([AppColour]). Greyed out,
-     * with the reason, for an account that is not a supporter's ([AppColourBubbles]).
+     * The look of the player and the library: how round the covers are, the bars beside the player's cover that move
+     * with the music, karaoke lyrics, what spins for a record with no disc picture, and how the player looks with the
+     * phone on its side (the stage, Classic, or the sheet laid out sideways, Modern).
      */
     @Composable
-    fun Colour(supporter: Boolean) {
-        Card(Glyph.palette, stringResource(R.string.Settings_Colour)) { AppColourBubbles(supporter) }
-    }
-
-    /** The player's look: whether the bars beside the cover move with the music. */
-    @Composable
-    fun Player(bars: Boolean, onBars: (Boolean) -> Unit) {
-        Card(Glyph.play, stringResource(R.string.Playlists_NowPlaying)) {
-            Toggle(stringResource(R.string.Settings_PlayerBars), bars, onBars)
-        }
-    }
-
-    /** How the player looks with the phone on its side: the stage (Classic) or the sheet laid out sideways (Modern). */
-    @Composable
-    fun Landscape(style: LandscapeStyle, onStyle: (LandscapeStyle) -> Unit) {
+    fun PlayerAndLibrary(
+        bars: Boolean,
+        onBars: (Boolean) -> Unit,
+        quota: CloudQuota?,
+        karaoke: Boolean,
+        onKaraoke: (Boolean) -> Unit,
+        discStandIn: DiscStandIn,
+        onDiscStandIn: (DiscStandIn) -> Unit,
+        landscape: LandscapeStyle,
+        onLandscape: (LandscapeStyle) -> Unit,
+    ) {
         val haptics = LocalHapticFeedback.current
-        Card(Glyph.phone, stringResource(R.string.Settings_LandscapePlayer)) {
-            BasicText(stringResource(R.string.Settings_LandscapePlayerHint), style = display(13f).copy(color = Ink.white(0xB3)))
-            Segments(
-                listOf(stringResource(R.string.Settings_LandscapeClassic), stringResource(R.string.Settings_LandscapeModern)),
-                chosen = LandscapeStyle.entries.indexOf(style),
-                onChoose = { at ->
-                    val chosen = LandscapeStyle.entries[at]
-                    if (chosen != style) {
-                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                        onStyle(chosen)
-                    }
-                },
-            )
+        Card(Glyph.play, stringResource(R.string.Rpm_Settings_PlayerAndLibrary)) {
+            Item(stringResource(R.string.Settings_CoverCorners)) { CoverCornerSlider() }
+            Toggle(stringResource(R.string.Rpm_Settings_Visualizer), bars, onBars)
+            KaraokeSwitch(quota, karaoke, onKaraoke)
+            Item(stringResource(R.string.Rpm_Settings_DefaultDiscArt)) {
+                val standIns = DiscStandIn.entries.map { named(it) }
+                ClosedMenu(named(discStandIn), dimmed = false) { anchor ->
+                    onAsk(MenuAsk(anchor, standIns, discStandIn.ordinal) { onDiscStandIn(DiscStandIn.entries[it]) })
+                }
+            }
+            Item(stringResource(R.string.Rpm_Settings_LandscapeView)) {
+                Segments(
+                    listOf(stringResource(R.string.Settings_LandscapeClassic), stringResource(R.string.Settings_LandscapeModern)),
+                    chosen = LandscapeStyle.entries.indexOf(landscape),
+                    onChoose = { at ->
+                        val chosen = LandscapeStyle.entries[at]
+                        if (chosen != landscape) {
+                            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            onLandscape(chosen)
+                        }
+                    },
+                )
+            }
         }
     }
 
     // ── general ──
 
-    /** The opening sound, on or off. */
-    @Composable
-    fun Opening(on: Boolean, onChange: (Boolean) -> Unit) {
-        Card(Glyph.speaker, stringResource(R.string.Settings_Sound)) {
-            Toggle(stringResource(R.string.Settings_StartupSound), on, onChange)
-        }
-    }
-
     /**
-     * The language of the Wikipedia texts on the artist and record pages: the phone's own first, then the languages
-     * offered ([ArticleLanguages]), each named in itself, as a language picker names them.
+     * The two languages: the app's own, and the one of the Wikipedia texts on the artist and record pages.
+     *
+     * The app's language lists the phone's own first, then the five the app speaks, each named in itself
+     * ([AppLanguages]). A new choice shows at once, on this page. The descriptions list the phone's own language first,
+     * then the languages offered ([ArticleLanguages]), each named in itself, as a language picker names them.
      */
     @Composable
-    fun Descriptions(code: String, onPick: (String) -> Unit) {
-        val own = java.util.Locale.getDefault()
-        val phone = stringResource(R.string.Settings_ArticleLanguagePhone, ArticleLanguages.nameOf(own.language))
-        val codes = listOf("") + ArticleLanguages.OFFERED
-        val names = codes.map { if (it.isEmpty()) phone else ArticleLanguages.nameOf(it) }
-        val chosen = codes.indexOf(code).coerceAtLeast(0)
-        Card(Glyph.globe, stringResource(R.string.Settings_ArticleLanguage)) {
-            ClosedMenu(names[chosen], dimmed = false) { anchor -> onAsk(MenuAsk(anchor, names, chosen) { onPick(codes[it]) }) }
-        }
-    }
-
-    /**
-     * The app's language: the phone's own first, then the five the app speaks, each named in itself ([AppLanguages]).
-     * A new choice shows at once, on this page.
-     */
-    @Composable
-    fun AppLanguage() {
+    fun Languages(articleCode: String, onArticle: (String) -> Unit) {
         val context = androidx.compose.ui.platform.LocalContext.current
         // Asked again when the configuration changes: the choice can also be made in the phone's own settings.
-        val chosen = remember(androidx.compose.ui.platform.LocalConfiguration.current) { AppLanguages.chosen(context) }
-        val codes = listOf("") + AppLanguages.OFFERED
-        val names = codes.map { if (it.isEmpty()) stringResource(R.string.Settings_AppLanguagePhone) else AppLanguages.name(it) }
-        val at = codes.indexOf(chosen).coerceAtLeast(0)
-        Card(Glyph.globe, stringResource(R.string.Settings_AppLanguage)) {
-            ClosedMenu(names[at], dimmed = false) { anchor -> onAsk(MenuAsk(anchor, names, at) { AppLanguages.choose(context, codes[it]) }) }
+        val app = remember(androidx.compose.ui.platform.LocalConfiguration.current) { AppLanguages.chosen(context) }
+        val appCodes = listOf("") + AppLanguages.OFFERED
+        val appNames = appCodes.map { if (it.isEmpty()) stringResource(R.string.Settings_AppLanguagePhone) else AppLanguages.name(it) }
+        val appAt = appCodes.indexOf(app).coerceAtLeast(0)
+
+        val own = java.util.Locale.getDefault()
+        val phone = stringResource(R.string.Settings_ArticleLanguagePhone, ArticleLanguages.nameOf(own.language))
+        val articleCodes = listOf("") + ArticleLanguages.OFFERED
+        val articleNames = articleCodes.map { if (it.isEmpty()) phone else ArticleLanguages.nameOf(it) }
+        val articleAt = articleCodes.indexOf(articleCode).coerceAtLeast(0)
+
+        Card(Glyph.globe, stringResource(R.string.Rpm_Settings_Language)) {
+            Item(stringResource(R.string.Settings_AppLanguage)) {
+                ClosedMenu(appNames[appAt], dimmed = false) { anchor ->
+                    onAsk(MenuAsk(anchor, appNames, appAt) { AppLanguages.choose(context, appCodes[it]) })
+                }
+            }
+            Item(stringResource(R.string.Rpm_Settings_DescriptionLanguage)) {
+                ClosedMenu(articleNames[articleAt], dimmed = false) { anchor ->
+                    onAsk(MenuAsk(anchor, articleNames, articleAt) { onArticle(articleCodes[it]) })
+                }
+            }
         }
     }
 
-    /** The key that shows the welcome and the first-run hints again. Once pressed it says so, and rests. */
+    /**
+     * What happens when the app starts: the opening sound, and the key that shows the welcome and the first-run hints
+     * again. Once pressed, the key says so, and rests.
+     */
     @Composable
-    fun Hints(onReplay: () -> Unit) {
+    fun Startup(openingSound: Boolean, onOpeningSound: (Boolean) -> Unit, onReplayHints: () -> Unit) {
         var back by remember { mutableStateOf(false) }
-        Card(Glyph.hint, stringResource(R.string.Settings_Hints)) {
-            Key(stringResource(if (back) R.string.Settings_HintsBack else R.string.Settings_ShowHintsAgain), enabled = !back) {
-                back = true
-                onReplay()
+        Card(Glyph.speaker, stringResource(R.string.Rpm_Settings_Startup)) {
+            Toggle(stringResource(R.string.Settings_StartupSound), openingSound, onOpeningSound)
+            Item(stringResource(R.string.Settings_Hints)) {
+                Key(stringResource(if (back) R.string.Settings_HintsBack else R.string.Settings_ShowHintsAgain), enabled = !back) {
+                    back = true
+                    onReplayHints()
+                }
             }
+        }
+    }
+
+    /** The name of one setting in a card, over its control. */
+    @Composable
+    private fun Label(text: String) {
+        BasicText(text, style = display(13f).copy(color = Ink.white(0xB3)))
+    }
+
+    /** One setting in a card: its name, then its controls under it. */
+    @Composable
+    private fun Item(label: String, content: @Composable ColumnScope.() -> Unit) {
+        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Label(label)
+            content()
         }
     }
 
@@ -729,14 +757,13 @@ private class Cards(
      * about the network.
      */
     @Composable
-    fun Playback(onWifi: Int, onCellular: Int, rates: Rates, savesData: Boolean, quota: CloudQuota?, karaoke: Boolean, onKaraoke: (Boolean) -> Unit) {
+    fun Playback(onWifi: Int, onCellular: Int, rates: Rates, savesData: Boolean) {
         Card(Glyph.speaker, stringResource(R.string.Rpm_Profile_PlaybackQuality)) {
             Rate(stringResource(R.string.Rpm_Profile_QualityWifi), onWifi, rates.onWifi)
             Rate(stringResource(R.string.Rpm_Profile_QualityCellular), onCellular, rates.onCellular)
             // Next to the settings, and only while it applies: Data Saver overrides both menus.
             if (savesData) BasicText(stringResource(R.string.Rpm_Profile_QualityLowData), style = display(11f).copy(color = Ink.white(0x88)))
             Capped()
-            KaraokeSwitch(quota, karaoke, onKaraoke)
         }
     }
 
@@ -753,7 +780,7 @@ private class Cards(
 
     /**
      * Karaoke lyrics ([com.rpm.player.phone.PhoneSettings.karaoke]). Shown to everyone and switchable only by a
-     * supporter, with the reason under it for everyone else, as the quality menus above are. Hidden until the plan is
+     * supporter, with the reason under it for everyone else, as the quality menus are. Hidden until the plan is
      * read, so a supporter does not see it greyed out for a moment. Off for anyone else, whatever is stored: a switch
      * that shows on and does nothing says the wrong thing.
      */
@@ -807,8 +834,10 @@ private class Cards(
     fun Loudness(levelling: LevelMode, levelsClassical: Boolean, onLevelling: (LevelMode) -> Unit, onLevelsClassical: (Boolean) -> Unit) {
         val names = LevelMode.entries.map { named(it) }
         Card(Glyph.levelling, stringResource(R.string.Settings_Normalize)) {
-            ClosedMenu(named(levelling), dimmed = false) { anchor ->
-                onAsk(MenuAsk(anchor, names, levelling.ordinal) { onLevelling(LevelMode.entries[it]) })
+            Item(stringResource(R.string.Rpm_Settings_HowToMatch)) {
+                ClosedMenu(named(levelling), dimmed = false) { anchor ->
+                    onAsk(MenuAsk(anchor, names, levelling.ordinal) { onLevelling(LevelMode.entries[it]) })
+                }
             }
             // Hidden while levelling is off, as on the desktop: there is nothing to level.
             if (levelling != LevelMode.Off) {
@@ -975,29 +1004,13 @@ private class Cards(
         return Math.round(max - share * 2 * max).toDouble()
     }
 
-    // ── what is on the phone itself ──
-
-    @Composable
-    fun Device(cached: Long, onClearCache: () -> Unit) {
-        Card(Glyph.phone, stringResource(R.string.Rpm_Playback_FromPhone)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    BasicText(stringResource(R.string.Rpm_Profile_ArtCache), style = display(13f).copy(color = Ink.white(0xB3)))
-                    BasicText(bytes(cached), style = display(17f).copy(color = Color.White))
-                }
-                Key(stringResource(R.string.Catalog_FanartClear), stretches = false, onClick = onClearCache)
-            }
-        }
-    }
-
     // ── about ──
 
     @Composable
     fun About(version: String, onCredits: () -> Unit, crashReports: Boolean, onCrashReports: (Boolean) -> Unit) {
         Card(Glyph.about, stringResource(R.string.Rpm_Profile_About)) {
-            BasicText(stringResource(R.string.Rpm_Profile_Tagline), style = display(13f).copy(color = Ink.white(0xB3)))
-            BasicText(stringResource(R.string.Rpm_Profile_Version, version), style = display(11f).copy(color = Ink.white(0x66)))
-            Key(stringResource(R.string.About_Acknowledgements), onClick = onCredits)
+            BasicText(stringResource(R.string.Rpm_Profile_Version, version), style = display(13f).copy(color = Ink.white(0xB3)))
+            Key(stringResource(R.string.Rpm_Settings_Credits), onClick = onCredits)
             Row(
                 Modifier
                     .fillMaxWidth()

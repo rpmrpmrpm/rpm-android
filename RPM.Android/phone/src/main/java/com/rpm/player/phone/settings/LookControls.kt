@@ -43,7 +43,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.setProgress
 import androidx.compose.ui.unit.dp
 import com.rpm.player.core.R
-import com.rpm.player.phone.design.Glyph
 import com.rpm.player.phone.design.Ink
 import com.rpm.player.phone.design.controlColour
 import com.rpm.player.phone.design.display
@@ -72,19 +71,9 @@ private fun Labelled(said: String, value: Float, onChange: (Float) -> Unit) {
 }
 
 /**
- * The settings card that chooses how round the covers are ([CoverCorner]), from square corners to round ones
- * (`CoverCornerCard` on iPhone). See [CoverCornerSlider].
- */
-@Composable
-fun CoverCornerCard() {
-    Card(Glyph.corners, stringResource(R.string.Settings_CoverCorners)) {
-        CoverCornerSlider()
-    }
-}
-
-/**
- * The slider that chooses how round the covers are, with a cover beside it that shows the rounding as it moves
- * (`CoverCornerSlider` on iPhone). It is on the Appearance settings and in the welcome's look step.
+ * The slider that chooses how round the covers are ([CoverCorner]), from square corners to round ones, with a cover
+ * beside it that shows the rounding as it moves (`CoverCornerSlider` on iPhone). It is on the Appearance settings, in
+ * the Player and library card, and in the welcome's look step.
  *
  * **The covers of the app change when the finger lifts**, not on every step of the slider. Every cover on every page
  * that is composed reads the setting, and drawing them all again on each step would make the slider stutter. The cover

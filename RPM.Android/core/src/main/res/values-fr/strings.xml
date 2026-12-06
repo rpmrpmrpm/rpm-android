@@ -2158,8 +2158,44 @@
     <!-- Phone tab bar label for the home screen. The page itself uses Home_Heading, in lower case. -->
     <string name="Rpm_Tab_Home">Accueil</string>
 
-    <!-- Phone settings page: tab with the app version, crash reports and the cover cache. -->
+    <!-- Phone settings page (iPhone and Android phone): tab with the language, downloads, startup and About cards. -->
     <string name="Rpm_Settings_General">Général</string>
+
+    <!-- Phone settings page (iPhone and Android phone): heading of the General card that holds the app language and the description language. -->
+    <string name="Rpm_Settings_Language">Langue</string>
+
+    <!-- Phone settings page (iPhone and Android phone): label over the menu that picks the language of the Wikipedia texts on artist and album pages. -->
+    <string name="Rpm_Settings_DescriptionLanguage">Langue des descriptions</string>
+
+    <!-- Phone settings page (iPhone and Android phone): label over the size of the kept covers, with a Clear key beside it. -->
+    <string name="Rpm_Settings_CachedArtwork">Pochettes en cache</string>
+
+    <!-- Phone settings page (iPhone and Android phone): heading of the General card with the opening sound and the first-run hints. -->
+    <string name="Rpm_Settings_Startup">Démarrage</string>
+
+    <!-- Phone settings page (iPhone and Android phone): key in the About card that opens the acknowledgements. -->
+    <string name="Rpm_Settings_Credits">Crédits</string>
+
+    <!-- Phone settings page (iPhone and Android phone): heading of the Appearance card with the background, the button colours and night mode. -->
+    <string name="Rpm_Settings_AppInterface">Interface de l’app</string>
+
+    <!-- Phone settings page (iPhone and Android phone): label over the colour bubbles that tint the app's buttons and cards. -->
+    <string name="Rpm_Settings_ButtonColours">Couleur des boutons</string>
+
+    <!-- Phone settings page (iPhone and Android phone): heading of the Appearance card with cover corners, the visualizer, karaoke, disc art and the landscape player. -->
+    <string name="Rpm_Settings_PlayerAndLibrary">Lecteur et bibliothèque</string>
+
+    <!-- Phone settings page (iPhone and Android phone): switch for the bars beside the player's cover that move with the music. -->
+    <string name="Rpm_Settings_Visualizer">Visualiseur</string>
+
+    <!-- Phone settings page (iPhone and Android phone): label over the menu that picks what spins for an album with no disc picture: a CD or a vinyl record. -->
+    <string name="Rpm_Settings_DefaultDiscArt">Disque par défaut</string>
+
+    <!-- Phone settings page (iPhone and Android phone): label over the Classic/Modern choice for the player with the phone on its side. -->
+    <string name="Rpm_Settings_LandscapeView">Vue paysage</string>
+
+    <!-- Phone settings page (iPhone and Android phone): label over the volume levelling menu: off, match albums, match tracks. -->
+    <string name="Rpm_Settings_HowToMatch">Comment égaliser</string>
 
     <!-- Phone settings page: tab with the background, night mode and the disc stand-in. -->
     <string name="Rpm_Settings_Appearance">Apparence</string>
