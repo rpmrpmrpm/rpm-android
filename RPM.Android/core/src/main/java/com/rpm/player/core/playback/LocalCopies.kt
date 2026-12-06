@@ -19,6 +19,10 @@ fun interface LocalCopies {
      */
     fun holds(rpmId: String): Boolean = fileOf(rpmId) != null
 
+    /** The rate the copy of [rpmId] was downloaded at ([AudioLadder.ORIGINAL] for the original), or null when this
+     * device has none or does not know. Shown under the player's seek bar. */
+    fun kilobitsOf(rpmId: String): Int? = null
+
     companion object {
         /** No downloads: the TV, which streams everything. */
         val None = LocalCopies { null }

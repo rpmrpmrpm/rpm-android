@@ -1,5 +1,9 @@
 package com.rpm.player.core.playback
 
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.MutableStateFlow
 import com.rpm.player.core.cloud.Shelf
 import android.net.Uri
 import androidx.annotation.OptIn
@@ -85,6 +89,20 @@ class TrackSources(
      */
     private val rates = ConcurrentHashMap<String, Int>()
 
+    private val servedNow = MutableStateFlow<Map<String, Int>>(emptyMap())
+
+    /**
+     * The rate each track was last opened at, by media id, as the player's seek bar shows it: what the cloud said it
+     * sends (which can be lower than the rate asked for), the rate a download was made at, and the original for a
+     * computer's file. A track whose rate is not known, and a starter track, is not in it. It is the iPhone's
+     * `playingKilobits`.
+     */
+    val served: StateFlow<Map<String, Int>> = servedNow.asStateFlow()
+
+    private fun noteServed(mediaId: String, kilobits: Int?) {
+        servedNow.update { if (kilobits == null) it - mediaId else it + (mediaId to kilobits) }
+    }
+
     fun sourceOf(mediaId: String): TrackSource? = chosen[mediaId]
 
     /** The track failed from a computer or from its file and starts over (the service prepares it again). Every
@@ -98,6 +116,7 @@ class TrackSources(
     fun keepOnly(mediaIds: Set<String>) {
         chosen.keys.retainAll(mediaIds)
         rates.keys.retainAll(mediaIds)
+        servedNow.update { it.filterKeys(mediaIds::contains) }
     }
 
     /** The source chosen for [ref], choosing now if none is held. */
@@ -107,6 +126,21 @@ class TrackSources(
 
     /** The address to open [ref] at, from [source]. Blocking; called on a loader thread. */
     fun address(source: TrackSource, ref: TrackRef): StreamLink {
+        val link = open(source, ref)
+        noteServed(
+            ref.mediaId,
+            when (source) {
+                // A computer serves the file itself.
+                is TrackSource.Computer -> AudioLadder.ORIGINAL
+                TrackSource.Cloud -> rates[ref.mediaId]?.let { asked -> streamLinks.servedKilobits(ref, asked) ?: asked }
+                is TrackSource.Local -> copies.kilobitsOf(ref.rpmId)
+                is TrackSource.Bundled -> null
+            },
+        )
+        return link
+    }
+
+    private fun open(source: TrackSource, ref: TrackRef): StreamLink {
         return when (source) {
             is TrackSource.Computer -> {
                 // Chosen earlier. If the computer has gone since, the open fails and the service starts the

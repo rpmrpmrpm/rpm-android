@@ -53,8 +53,9 @@ class StreamLinks(
 ) {
     constructor(cloud: CloudClient, clock: () -> Long) : this({ ref, kilobits -> runBlocking { cloud.stream(ref.shelf, ref.rpmId, kilobits) } }, clock)
 
-    /** A signed address, until when its signature holds, and until when it is used before the cloud is asked again. */
-    private data class Entry(val link: StreamLink, val expiresAtMillis: Long, val keptUntilMillis: Long)
+    /** A signed address, until when its signature holds, until when it is used before the cloud is asked again, and
+     * the rate the cloud sends there. */
+    private data class Entry(val link: StreamLink, val expiresAtMillis: Long, val keptUntilMillis: Long, val kilobits: Int)
 
     private val entries = ConcurrentHashMap<String, Entry>()
 
@@ -76,10 +77,18 @@ class StreamLinks(
         val lifetime = (ticket.expiresInSeconds ?: DEFAULT_LIFETIME_S) * 1000L
         val link = StreamLink(ticket.url, live = ticket.live == true)
         // A ticket that does not say its rate is taken to be at the rate asked for.
-        val stored = !link.live && (ticket.kilobits ?: kilobits) >= kilobits
-        entries[cacheKey] = Entry(link, now + lifetime, now + if (stored) STORED_LIFE_MS else FALLBACK_LIFE_MS)
+        val served = ticket.kilobits ?: kilobits
+        val stored = !link.live && served >= kilobits
+        entries[cacheKey] = Entry(link, now + lifetime, now + if (stored) STORED_LIFE_MS else FALLBACK_LIFE_MS, served)
         return link
     }
+
+    /**
+     * The rate the cloud sends for [ref] when [kilobits] is asked for, as the last signed ticket says it, or null when
+     * none is held. It can be lower than the rate asked for, when the store has not made that rate yet. A ticket that
+     * does not say its rate is taken to be at the rate asked for.
+     */
+    fun servedKilobits(ref: TrackRef, kilobits: Int): Int? = entries["${ref.mediaId}@$kilobits"]?.kilobits
 
     companion object {
         /** A signed URL with less time than this left is replaced before it is opened. */

@@ -1153,6 +1153,7 @@ private fun Shell(services: Services, settings: PhoneSettings, ready: LibrarySta
             LaunchedEffect(next?.mediaId, karaokeWanted) { if (karaokeWanted) wiring.warmNext(next) }
             val album = playing?.let { collection.albumOf[it] }
             val artist = playing?.let { wiring.artistOf(it, ready) }
+            val served by services.trackSources.served.collectAsStateWithLifecycle()
             CompositionLocalProvider(LocalSongCovers provides services.songCovers) {
                 NowPlayingSheet(
                     sheetNow,
@@ -1181,6 +1182,7 @@ private fun Shell(services: Services, settings: PhoneSettings, ready: LibrarySta
                     sleep = services.sleep,
                     leaving = wiring.leaving,
                     bars = settings.playerBars,
+                    playingKilobits = served[sheetNow.mediaId],
                     sideways = playerSideways,
                     onPortrait = { activity?.let(StageOrientation::requestPortrait) },
                     tap = services.audioTap,

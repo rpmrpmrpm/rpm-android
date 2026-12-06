@@ -123,6 +123,9 @@ class DownloadBook(private val root: File, private val clock: () -> Long = Syste
      * behind the book's back is found when it is opened. */
     override fun holds(rpmId: String): Boolean = locked { rpmId in copies }
 
+    /** What the manifest says the copy was downloaded at, without the disk. */
+    override fun kilobitsOf(rpmId: String): Int? = locked { copies[rpmId]?.kilobits }
+
     /** Every album that was asked for, newest first. */
     val all: List<Album> get() = locked { albums.values.sortedByDescending { it.asked } }
 

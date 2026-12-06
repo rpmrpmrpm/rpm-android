@@ -228,6 +228,7 @@ fun NowPlayingSheet(
     leaving: Boolean,
     onClosed: () -> Unit,
     bars: Boolean = true,
+    playingKilobits: Int? = null,
     sideways: Boolean = false,
     onPortrait: () -> Unit = {},
     tap: AudioTap? = null,
@@ -405,7 +406,7 @@ fun NowPlayingSheet(
                 SidewaysPlayer(
                     record = { modifier, laid -> record(modifier, laid.cover.width.dp, laid) },
                     words = words,
-                    needle = { modifier, scale -> Needle(now, player, playingOn, modifier, scale) },
+                    needle = { modifier, scale -> Needle(now, player, playingOn, playingKilobits, modifier, scale) },
                     transport = { modifier, scale -> Transport(now, player, modifier, scale) },
                     below = below,
                     cast = speakers != null,
@@ -433,7 +434,7 @@ fun NowPlayingSheet(
                     record(Modifier.weight(1f).fillMaxWidth(), SLEEVE, null)
                     Column(Modifier.padding(horizontal = 24.dp).padding(top = 8.dp, bottom = 10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         words(Modifier, 1f)
-                        Needle(now, player, playingOn)
+                        Needle(now, player, playingOn, playingKilobits)
                         Transport(now, player, Modifier.padding(top = 8.dp, bottom = 4.dp))
                         below(Modifier.padding(top = 2.dp), 1f)
                     }
@@ -689,9 +690,12 @@ private fun Words(now: NowPlaying, enabled: Boolean, onAlbum: (() -> Unit)?, mar
  *
  * The status is what went wrong, else what is being waited for, else where the sound is going. It sits outside the
  * layout, over the gap above the bar, so buffering never moves the keys under a thumb. [scale] sizes all of it.
+ *
+ * [kilobits] is the rate that is playing ([com.rpm.player.core.playback.TrackSources.served]), shown in the middle of
+ * the clocks' row, as on the iPhone. It is shown only when it is known: a wrong number is worse than none.
  */
 @Composable
-private fun Needle(now: NowPlaying, player: Player, playingOn: String?, modifier: Modifier = Modifier, scale: Float = 1f) {
+private fun Needle(now: NowPlaying, player: Player, playingOn: String?, kilobits: Int?, modifier: Modifier = Modifier, scale: Float = 1f) {
     val position by rememberPosition(now)
     var scrubbing by remember { mutableStateOf<Long?>(null) }
     val clocks = display(11f * scale).copy(color = Ink.white(0x88))
@@ -757,10 +761,22 @@ private fun Needle(now: NowPlaying, player: Player, playingOn: String?, modifier
             BasicText(stringResource(R.string.Radio_OnAir), Modifier.fillMaxWidth(), style = clocks.copy(textAlign = TextAlign.Center, letterSpacing = 1.sp))
         } else {
             val shown = scrubbing ?: position
-            Row(Modifier.fillMaxWidth()) {
-                BasicText(clock(shown), style = clocks)
-                Spacer(Modifier.weight(1f))
-                BasicText(if (now.durationMs > 0) "-" + clock(now.durationMs - shown) else "", style = clocks)
+            // In a layer of its own, so the rate is in the middle of the row and not of the room between the clocks.
+            Box(Modifier.fillMaxWidth()) {
+                Row(Modifier.fillMaxWidth()) {
+                    BasicText(clock(shown), style = clocks)
+                    Spacer(Modifier.weight(1f))
+                    BasicText(if (now.durationMs > 0) "-" + clock(now.durationMs - shown) else "", style = clocks)
+                }
+                if (kilobits != null) {
+                    BasicText(
+                        if (kilobits == com.rpm.player.core.playback.AudioLadder.ORIGINAL) stringResource(R.string.Rpm_Playback_Original)
+                        else stringResource(R.string.Rpm_Profile_QualityKbps, kilobits),
+                        Modifier.align(Alignment.Center),
+                        maxLines = 1,
+                        style = clocks.copy(color = Ink.white(0x55)),
+                    )
+                }
             }
         }
     }
