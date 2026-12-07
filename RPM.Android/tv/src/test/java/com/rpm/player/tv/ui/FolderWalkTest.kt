@@ -93,4 +93,20 @@ class FolderWalkTest {
         assertEquals(listOf<String>(), shown.at)
         assertNull(walk.up(shown.at))
     }
+
+    @Test
+    fun `the carousel keeps the card in front when the rows are read again`() {
+        val before = browse(FolderWalk()).rows
+        // "C" in front, counted twice round the carousel.
+        val front = 2 + before.size * 2
+        val now = PlaylistBrowse.of(listOf(), listOf(list("Aardvark", listOf("AA"))) + lists) { (it.name as ListName.Text).text }.rows
+        assertEquals("C", title(now[keptFront(before, front, now)]))
+    }
+
+    @Test
+    fun `the carousel stands on the first card when the one in front has gone`() {
+        val before = browse(FolderWalk()).rows
+        val now = PlaylistBrowse.of(listOf(), lists.filter { it.folder != listOf("B") }) { (it.name as ListName.Text).text }.rows
+        assertEquals(0, keptFront(before, 1, now))
+    }
 }

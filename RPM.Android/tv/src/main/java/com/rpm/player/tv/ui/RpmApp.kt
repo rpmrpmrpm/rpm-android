@@ -785,7 +785,7 @@ private fun Screens(
     ownFace: com.rpm.player.core.library.Face?,
     listOwner: String?,
     wallSearch: WallSearchState,
-    /** Whether the albums screen is the carousel ([PlayerSettings.albumCarousel]). */
+    /** Whether the albums and playlists screens are carousels ([PlayerSettings.albumCarousel]). */
     albumCarousel: Boolean,
     /** The albums screen's order, and where a new pick is kept ([PlayerSettings.albumOrder]). */
     albumOrder: WallOrder,
@@ -981,6 +981,7 @@ private fun Screens(
                             collection = collection,
                             owner = listOwner,
                             images = services.images,
+                            carousel = albumCarousel,
                             onOpenList = homeActions.openList,
                         )
                         Route.Computers -> ComputersScreen(

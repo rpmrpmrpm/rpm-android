@@ -40,6 +40,7 @@ import com.rpm.player.core.frames.FolderFrameOverlay
 import com.rpm.player.core.frames.FramedList
 import com.rpm.player.core.frames.ListRoom
 import com.rpm.player.core.library.Collection
+import com.rpm.player.core.library.GeneratedListLook
 import com.rpm.player.core.library.PlaylistBrowse
 import com.rpm.player.core.library.PlaylistPhoto
 import com.rpm.player.core.library.PlaylistPhotos
@@ -64,9 +65,13 @@ import kotlinx.coroutines.launch
  *
  * A folder's card wears the folder frame ([FolderFrameOverlay]), lettered with its name, and says under it that it is
  * a folder. The heading names the folder that is open, after the folders above it.
+ *
+ * With [carousel] (the albums screen's view, [PlayerSettings.albumCarousel]) the folder's cards are not laid out as a
+ * grid: its folders and lists turn on the album carousel's arc instead ([PlaylistsCarousel]). OK and Back do the same
+ * as on the grid.
  */
 @Composable
-fun PlaylistsScreen(collection: Collection, owner: String?, images: ImageLoader, onOpenList: (TrackList) -> Unit) {
+fun PlaylistsScreen(collection: Collection, owner: String?, images: ImageLoader, carousel: Boolean, onOpenList: (TrackList) -> Unit) {
     val resources = LocalContext.current.resources
     val shown = remember(collection) { collection.lists.filter { it.generated || it.tracks.isNotEmpty() } }
     var walk by remember { mutableStateOf(FolderWalk()) }
@@ -80,20 +85,26 @@ fun PlaylistsScreen(collection: Collection, owner: String?, images: ImageLoader,
             // Each folder is a grid of its own, with its own scroll, so a folder opens at its top. The first folder
             // shown comes in with the screen's own fade; every folder after it fades in by itself.
             key(browse.at) {
-                FolderGrid(
-                    browse = browse,
-                    focusAt = remember { walk.focusIndex(browse.rows) },
-                    fadeIn = walk != FolderWalk(),
-                    collection = collection,
-                    owner = owner,
-                    images = images,
-                    onPress = { row ->
-                        when (row) {
-                            is PlaylistRow.Folder -> walk = walk.into(row.folder.path)
-                            is PlaylistRow.Playlist -> onOpenList(row.list)
-                        }
-                    },
-                )
+                val focusAt = remember { walk.focusIndex(browse.rows) }
+                val onPress = { row: PlaylistRow ->
+                    when (row) {
+                        is PlaylistRow.Folder -> walk = walk.into(row.folder.path)
+                        is PlaylistRow.Playlist -> onOpenList(row.list)
+                    }
+                }
+                if (carousel) {
+                    PlaylistsCarousel(browse, focusAt, collection, owner, images, onPress)
+                } else {
+                    FolderGrid(
+                        browse = browse,
+                        focusAt = focusAt,
+                        fadeIn = walk != FolderWalk(),
+                        collection = collection,
+                        owner = owner,
+                        images = images,
+                        onPress = onPress,
+                    )
+                }
             }
         }
     }
@@ -165,6 +176,86 @@ private fun FolderGrid(
             }
         }
     }
+}
+
+/**
+ * One folder's cards on the album carousel's arc ([CoverCarousel]), in the order the grid shows them. The pictures are
+ * the grid cards' own. The card under the arc names the folder or list and gives the line its grid card has under the
+ * name. The card at [focusAt] starts in front. When the rows are read again in the same folder, the card that was in
+ * front stays in front ([keptFront]).
+ *
+ * There is no letter wheel and no menu: Up and Down leave the focus on the covers.
+ */
+@Composable
+private fun PlaylistsCarousel(
+    browse: PlaylistBrowse,
+    focusAt: Int,
+    collection: Collection,
+    owner: String?,
+    images: ImageLoader,
+    onPress: (PlaylistRow) -> Unit,
+) {
+    val focus = remember { FocusRequester() }
+    // The rows last turned through and the state they were turned in, so a new read can keep the card in front.
+    val last = remember { arrayOfNulls<Pair<List<PlaylistRow>, CarouselState>>(1) }
+    val state = remember(browse.rows) {
+        val before = last[0]
+        CarouselState().also {
+            it.front = if (before == null) focusAt else keptFront(before.first, before.second.front, browse.rows)
+            last[0] = browse.rows to it
+        }
+    }
+    LaunchedEffect(Unit) {
+        // The carousel is composed when it is first measured, which can be after this starts.
+        for (attempt in 1..FOCUS_TRIES) {
+            if (runCatching { focus.requestFocus() }.getOrDefault(false)) break
+            withFrameNanos { }
+        }
+    }
+    val folderLine = stringResource(R.string.Playlists_RowFolder)
+    CoverCarousel(
+        items = browse.rows,
+        state = state,
+        focus = focus,
+        up = null,
+        wheel = null,
+        images = images,
+        aheadOf = { row ->
+            when (row) {
+                is PlaylistRow.Folder -> PlaylistPhotos.folder(row.face)
+                // A list about listening shows a room, not a picture ([ListPicture]).
+                is PlaylistRow.Playlist -> if (row.list.kind?.let(GeneratedListLook::roomed) == true) null else collection.cover(row.list)
+            }
+        },
+        cover = { row ->
+            when (row) {
+                is PlaylistRow.Folder -> FolderArt(row, images)
+                is PlaylistRow.Playlist -> ListPicture(row.list, collection, images, drift = false, keepFrame = false, modifier = Modifier.matchParentSize())
+            }
+        },
+        card = { row, modifier ->
+            when (row) {
+                is PlaylistRow.Folder -> CarouselCard(row.folder.name, folderLine, modifier)
+                is PlaylistRow.Playlist -> CarouselCard(
+                    row.name,
+                    listKindLine(row.list, owner) ?: stringResource(R.string.Home_Songs, row.list.tracks.size.toString()),
+                    modifier,
+                )
+            }
+        },
+        onOpen = onPress,
+        onMenu = null,
+    )
+}
+
+/**
+ * Where a carousel stands after its rows are read again: on the row that was in front at [front] in [before] (counted
+ * without end), found in [now] by its id, or on the first row when it is gone.
+ */
+internal fun keptFront(before: List<PlaylistRow>, front: Int, now: List<PlaylistRow>): Int {
+    if (before.isEmpty()) return 0
+    val id = before[((front % before.size) + before.size) % before.size].id
+    return now.indexOfFirst { it.id == id }.coerceAtLeast(0)
 }
 
 /**

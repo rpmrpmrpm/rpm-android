@@ -10,6 +10,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -82,14 +83,9 @@ import kotlinx.coroutines.withContext
  * under a soft light, the one in front facing the reader and largest, the rest turned toward it and tilted along the arc as it falls away to both sides. Under it a
  * card names the record in front: its title, its artist, and its year, track count, length and format, centred.
  *
- * It never ends: Right after the last record is the first. Left and Right move it one record, over [TICK_MS], so the
- * next record comes round to the front and the one that was there goes back into the arc; a press while it moves
- * adds one more step to where it is going. A held key turns it at an even [HOLD_RATE] records a second, reached
- * from the first tick's speed, and letting go glides it to rest on the next record at the speed it had: a tick per
- * key repeat started each step again from standing, so the arc lagged further and further behind the presses and
- * then raced through the lag in one tick when the key came up. The covers are stacked by how near the front they are, so the front one
- * is over every other. OK opens the record in front, Up opens the letter wheel and Down the record's menu. Which record is in front is kept for as long as the wall is
- * ([state]), so Back from a record comes back to it.
+ * OK opens the record in front, Up opens the letter wheel and Down the record's menu. Which record is in front is
+ * kept for as long as the wall is ([state]), so Back from a record comes back to it. The turning itself is
+ * [CoverCarousel]'s.
  */
 @Composable
 fun AlbumCarousel(
@@ -105,14 +101,62 @@ fun AlbumCarousel(
     onOpen: (CloudAlbum) -> Unit,
     onMenu: (CloudAlbum) -> Unit,
 ) {
-    val count = albums.size
+    // The letters the wall runs through in this order, each with its first record; none for an order that is not
+    // by name, which has no letter wheel.
+    val letters = remember(albums, order) { lettersOf(albums, order) }
+    CoverCarousel(
+        items = albums,
+        state = state,
+        focus = focus,
+        up = up,
+        wheel = CarouselWheel(letters, { initialOf(it, order) }, backdrop, mini),
+        images = images,
+        aheadOf = { collection.cover(it) },
+        cover = { album -> collection.cover(album)?.let { CoverImage(it, images, ContentScale.Crop, Modifier.matchParentSize(), onShown = {}) } },
+        card = { album, modifier -> FrontCard(album, modifier) },
+        onOpen = onOpen,
+        onMenu = onMenu,
+    )
+}
+
+/**
+ * Covers on an arc, turned with Left and Right: the album wall's carousel ([AlbumCarousel]), and the playlists
+ * screen's when the albums screen is a carousel. [cover] draws an item's picture in its square, and [card] the card
+ * under the arc that names the item in front.
+ *
+ * It never ends: Right after the last item is the first. Left and Right move it one item, over [TICK_MS], so the
+ * next item comes round to the front and the one that was there goes back into the arc; a press while it moves
+ * adds one more step to where it is going. A held key turns it at an even [HOLD_RATE] items a second, reached
+ * from the first tick's speed, and letting go glides it to rest on the next item at the speed it had: a tick per
+ * key repeat started each step again from standing, so the arc lagged further and further behind the presses and
+ * then raced through the lag in one tick when the key came up. The covers are stacked by how near the front they are, so the front one
+ * is over every other. OK opens the item in front ([onOpen]). Up opens the letter wheel when there is one
+ * ([wheel]); with no letters it goes to [up], or stays on the covers when [up] is null. Down opens the item's menu
+ * ([onMenu]); with no menu it does nothing. Which item is in front is kept in [state].
+ */
+@Composable
+fun <T> CoverCarousel(
+    items: List<T>,
+    state: CarouselState,
+    focus: FocusRequester,
+    up: FocusRequester?,
+    wheel: CarouselWheel<T>?,
+    images: ImageLoader,
+    /** What is decoded into memory ahead for an item, or null for an item with no picture to decode. */
+    aheadOf: (T) -> Any?,
+    cover: @Composable BoxScope.(T) -> Unit,
+    card: @Composable (T, Modifier) -> Unit,
+    onOpen: (T) -> Unit,
+    onMenu: ((T) -> Unit)?,
+) {
+    val count = items.size
     if (count == 0) return
     val scope = rememberCoroutineScope()
-    // Where the carousel stands, in records: whole numbers are a record in front, between them it is moving.
+    // Where the carousel stands, in items: whole numbers are an item in front, between them it is moving.
     val at = remember(state) { Animatable(state.front.toFloat()) }
     // Where it is going: the presses so far, which a press during a move adds to.
     var going by remember(state) { mutableIntStateOf(state.front) }
-    // The turn while a key is held, frame by frame, and its speed in records a second.
+    // The turn while a key is held, frame by frame, and its speed in items a second.
     var holding by remember { mutableStateOf<Job?>(null) }
     var holdSpeed by remember { mutableFloatStateOf(0f) }
     fun stopHolding() {
@@ -137,7 +181,7 @@ fun AlbumCarousel(
                 last = now
                 holdSpeed = (holdSpeed + HOLD_RATE / HOLD_RAMP_S * seconds).coerceAtMost(HOLD_RATE)
                 at.snapTo(at.value + by * holdSpeed * seconds)
-                // The record coming to the front, so its covers are asked for ahead as on a press.
+                // The item coming to the front, so its covers are asked for ahead as on a press.
                 val next = if (by > 0) ceil(at.value).toInt() else floor(at.value).toInt()
                 if (next != going) {
                     going = next
@@ -146,7 +190,7 @@ fun AlbumCarousel(
             }
         }
     }
-    // Let go: on to the next record past a short run-out, slowing evenly from the speed it was turning at.
+    // Let go: on to the next item past a short run-out, slowing evenly from the speed it was turning at.
     fun release(by: Int) {
         if (holding == null) return
         stopHolding()
@@ -158,15 +202,14 @@ fun AlbumCarousel(
         val ms = (2000f * abs(going - from) / speed).roundToInt().coerceAtLeast(1)
         scope.launch { at.animateTo(going.toFloat(), tween(ms, easing = EvenSlowing)) }
     }
-    fun albumAt(slot: Int): CloudAlbum = albums[((slot % count) + count) % count]
+    fun itemAt(slot: Int): T = items[((slot % count) + count) % count]
 
-    // The letters the wall runs through in this order, each with its first record; none for an order that is not
-    // by name, which has no letter wheel.
-    val letters = remember(albums, order) { lettersOf(albums, order) }
+    // The letters the items run through, each with its first item; none without a wheel.
+    val letters = wheel?.letters.orEmpty()
     var lettersOpen by remember { mutableStateOf(false) }
     // Shown once the covers have been taken for the blur, so the blur is never of another moment.
     var blurred by remember { mutableStateOf(false) }
-    val wheel = remember { FocusRequester() }
+    val wheelFocus = remember { FocusRequester() }
     var wheelHeld by remember { mutableStateOf(false) }
     // From Up until the wheel holds the focus: taking the blur costs a moment on the Amiko, and Left and Right pressed
     // then move the wheel, not the covers.
@@ -175,19 +218,20 @@ fun AlbumCarousel(
     var wheelGoing by remember(letters) { mutableIntStateOf(0) }
 
     fun openLetters() {
+        val shown = wheel ?: return
         stopHolding()
-        val front = albumAt(going)
-        val at = letters.indexOfFirst { it.letter == initialOf(front, order) }.coerceAtLeast(0)
+        val front = itemAt(going)
+        val at = letters.indexOfFirst { it.letter == shown.initialOf(front) }.coerceAtLeast(0)
         wheelGoing = at
         wheelHeld = false
         opening = true
         scope.launch {
             wheelAt.snapTo(at.toFloat())
             withFrameNanos { }
-            blurred = backdrop.capture()
+            blurred = shown.backdrop.capture()
             lettersOpen = true
             withFrameNanos { }
-            runCatching { wheel.requestFocus() }
+            runCatching { wheelFocus.requestFocus() }
             opening = false
             if (wheelGoing != at) wheelAt.animateTo(wheelGoing.toFloat(), tween(TICK_MS, easing = FastOutSlowInEasing))
         }
@@ -201,7 +245,7 @@ fun AlbumCarousel(
         goTo?.let { runCatching { it.requestFocus() } }
     }
 
-    // The covers jump to the first record of the letter in front, by the shorter way round, without a slide.
+    // The covers jump to the first item of the letter in front, by the shorter way round, without a slide.
     fun jumpToLetter() {
         val first = letters[((wheelGoing % letters.size) + letters.size) % letters.size].first
         var delta = (((first - going) % count) + count) % count
@@ -216,9 +260,10 @@ fun AlbumCarousel(
     // Read once per opening: the dispose must uncover what this effect covered, not ask the state again, which is
     // already false by then and left the mini player covered for good.
     val covering = lettersOpen
+    val mini = wheel?.mini
     DisposableEffect(covering) {
-        if (covering) mini.cover()
-        onDispose { if (covering) mini.uncover() }
+        if (covering) mini?.cover()
+        onDispose { if (covering) mini?.uncover() }
     }
     BackHandler(enabled = lettersOpen && LocalOnTop.current) { closeLetters(focus) }
 
@@ -226,7 +271,7 @@ fun AlbumCarousel(
         Modifier
             .fillMaxSize()
             .focusRequester(focus)
-            .focusProperties { this.up = up }
+            .focusProperties { if (up != null) this.up = up }
             .onPreviewKeyEvent { event ->
                 // Keys for the letter wheel, which is inside this box, are the wheel's.
                 if (lettersOpen) return@onPreviewKeyEvent false
@@ -248,11 +293,12 @@ fun AlbumCarousel(
                         }
                         true
                     }
-                    KeyEvent.KEYCODE_DPAD_UP -> if (letters.isEmpty()) false else { if (key.action == KeyEvent.ACTION_DOWN && key.repeatCount == 0) openLetters(); true }
-                    // Down opens the record's menu, as a held OK does on a row: there is nothing under the covers to go to.
-                    KeyEvent.KEYCODE_DPAD_DOWN -> { if (key.action == KeyEvent.ACTION_DOWN && key.repeatCount == 0) onMenu(albumAt(going)); true }
+                    // With no letters, Up goes to [up]; with nowhere to go it is kept here.
+                    KeyEvent.KEYCODE_DPAD_UP -> if (letters.isEmpty()) up == null else { if (key.action == KeyEvent.ACTION_DOWN && key.repeatCount == 0) openLetters(); true }
+                    // Down opens the item's menu, as a held OK does on a row: there is nothing under the covers to go to.
+                    KeyEvent.KEYCODE_DPAD_DOWN -> { if (onMenu != null && key.action == KeyEvent.ACTION_DOWN && key.repeatCount == 0) onMenu(itemAt(going)); true }
                     KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER -> {
-                        if (key.action == KeyEvent.ACTION_UP) onOpen(albumAt(going))
+                        if (key.action == KeyEvent.ACTION_UP) onOpen(itemAt(going))
                         true
                     }
                     else -> false
@@ -267,16 +313,16 @@ fun AlbumCarousel(
         val middleY = high * ARC_MIDDLE
         val radius = wide * ARC_RADIUS
 
-        // The covers within [AHEAD] records of where the carousel is going, decoded into memory at the size a cover
+        // The covers within [AHEAD] items of where the carousel is going, decoded into memory at the size a cover
         // asks for, nearest first, so a cover coming round is drawn whole on its first frame ([CoverImage]). A cover
         // that falls out of reach has its request cancelled if it is not in yet.
         val context = LocalContext.current
         val edgePx = with(LocalDensity.current) { edge.roundToPx() }
-        LaunchedEffect(albums, edgePx) {
+        LaunchedEffect(items, edgePx) {
             val asked = HashMap<Any, Disposable>()
             try {
                 snapshotFlow { going }.collect { centre ->
-                    val wanted = coversAround(collection, albums, centre)
+                    val wanted = coversAround(items, centre, aheadOf)
                     asked.keys.filter { it !in wanted }.forEach { asked.remove(it)?.dispose() }
                     for (model in wanted) {
                         if (model !in asked) asked[model] = images.enqueue(aheadRequest(context, model, edgePx, edgePx))
@@ -313,7 +359,7 @@ fun AlbumCarousel(
             val k = slot - position
             if (abs(k) > SLOTS + 0.5f) continue
             key(slot) {
-                val album = albumAt(slot)
+                val item = itemAt(slot)
                 val angle = k * STEP_DEGREES
                 val radians = angle * PI.toFloat() / 180f
                 val near = minOf(abs(k), 1f)
@@ -339,20 +385,20 @@ fun AlbumCarousel(
                         .background(Color(0xFF1A1A1A))
                         .border(1.px, Color(0x33FFFFFF)),
                 ) {
-                    collection.cover(album)?.let { CoverImage(it, images, ContentScale.Crop, Modifier.matchParentSize(), onShown = {}) }
+                    cover(item)
                     // Every cover but the front one at home's [CARD_LIGHT], brightening as it comes round.
                     Box(Modifier.matchParentSize().background(Color.Black.copy(alpha = (1f - CARD_LIGHT) * near)))
                 }
             }
         }
 
-        // The record in front, named under the arc.
-        val front = albumAt(position.roundToInt())
-        FrontCard(front, Modifier.zIndex(SLOTS + 2f).align(Alignment.TopCenter).offset(y = middleY + edge / 2 + INFO_GAP.px))
+        // The item in front, named under the arc.
+        val front = itemAt(position.roundToInt())
+        card(front, Modifier.zIndex(SLOTS + 2f).align(Alignment.TopCenter).offset(y = middleY + edge / 2 + INFO_GAP.px))
 
-        if (lettersOpen && blurred) {
+        if (lettersOpen && blurred && wheel != null) {
             Box(Modifier.zIndex(SLOTS + 3f).fillMaxSize()) {
-                GlassBackdrop(backdrop, Modifier.fillMaxSize())
+                GlassBackdrop(wheel.backdrop, Modifier.fillMaxSize())
                 Box(Modifier.fillMaxSize().background(Color(0x33000000)))
             }
             LetterWheel(
@@ -365,8 +411,8 @@ fun AlbumCarousel(
                 modifier = Modifier
                     .zIndex(SLOTS + 4f)
                     .fillMaxSize()
-                    .focusRequester(wheel)
-                    .focusProperties { this.up = up }
+                    .focusRequester(wheelFocus)
+                    .focusProperties { if (up != null) this.up = up }
                     // Leaving the wheel (Up to the keys) hides it. Only after it has held the focus: its first report,
                     // as it appears, says it has none.
                     .onFocusChanged {
@@ -411,22 +457,31 @@ fun CarouselWarmUp(collection: Collection, order: WallOrder, images: ImageLoader
         delay(WARM_WAIT_MS)
         val albums = withContext(Dispatchers.Default) { wallOf(collection, "", order, favourites = false) }
         if (albums.isEmpty()) return@LaunchedEffect
-        for (model in coversAround(collection, albums, 0)) images.enqueue(aheadRequest(context, model, edge, edge))
+        for (model in coversAround(albums, 0) { collection.cover(it) }) images.enqueue(aheadRequest(context, model, edge, edge))
     }
 }
 
-/** The covers of the records within [AHEAD] places of [centre] in [albums], taken round the wall, nearest first, each
- * once. */
-private fun coversAround(collection: Collection, albums: List<CloudAlbum>, centre: Int): Set<Any> {
-    val count = albums.size
+/** The covers of the items within [AHEAD] places of [centre] in [items], taken round the carousel, nearest first, each
+ * once, by [aheadOf]. */
+private fun <T> coversAround(items: List<T>, centre: Int, aheadOf: (T) -> Any?): Set<Any> {
+    val count = items.size
     val covers = LinkedHashSet<Any>()
     for (d in 0..AHEAD) {
         for (slot in intArrayOf(centre + d, centre - d)) {
-            collection.cover(albums[((slot % count) + count) % count])?.let(covers::add)
+            aheadOf(items[((slot % count) + count) % count])?.let(covers::add)
         }
     }
     return covers
 }
+
+/** The letter wheel a carousel opens on Up: its [letters], the letter each item is filed under ([initialOf]), the
+ * blur it opens over ([backdrop]) and the mini player it covers ([mini]). */
+class CarouselWheel<T>(
+    val letters: List<WallLetter>,
+    val initialOf: (T) -> String,
+    val backdrop: Backdrop,
+    val mini: MiniPlayerState,
+)
 
 /** One letter of the wheel and the first record under it, by its place in the wall. */
 class WallLetter(val letter: String, val first: Int)
@@ -501,28 +556,17 @@ private fun LetterWheel(letters: List<WallLetter>, at: Float, tile: androidx.com
     }
 }
 
-/** The card under the carousel: the record's title, artist, and its year, tracks, length and format, centred, on the
- * app's pale glass (`#1FFFFFFF`, a `#26FFFFFF` edge, corner 12). */
+/** The card under the album carousel: the record's title, artist, and its year, tracks, length and format
+ * ([CarouselCard]). */
 @Composable
 private fun FrontCard(album: CloudAlbum, modifier: Modifier) {
-    val shape = RoundedCornerShape(12.px)
     val facts = remember(album) {
         val year = RecordFacts.year(album.tracks)
         val format = RecordFacts.format(album.tracks)
         val length = album.tracks.sumOf { (it.tags?.durationSeconds ?: 0.0) * 1000 }.toLong()
         Triple(year, format, length)
     }
-    Column(
-        modifier
-            .widthIn(min = 520.px, max = 900.px)
-            .background(Color(0x1FFFFFFF), shape)
-            .border(1.px, Color(0x26FFFFFF), shape)
-            .padding(horizontal = 32.px, vertical = 16.px),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(4.px),
-    ) {
-        Text(albumTitle(album), style = ui(26.ts, FontWeight.SemiBold), color = Ink.Words, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
-        Text(albumArtist(album), style = ui(PAGE_TEXT), color = Color(0xD9FFFFFF), maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
+    CarouselCard(albumTitle(album), albumArtist(album), modifier) {
         val (year, format, length) = facts
         Row(horizontalArrangement = Arrangement.spacedBy(6.px)) {
             val line = Color(0xB0FFFFFF)
@@ -541,8 +585,28 @@ private fun FrontCard(album: CloudAlbum, modifier: Modifier) {
     }
 }
 
-/** Which record of the wall is in front of the carousel, counted without end (it is taken modulo the wall's size), kept
- * while the wall is. */
+/** The card under a carousel: the item's name and the line under it, centred, then [facts] if there are any, on the
+ * app's pale glass (`#1FFFFFFF`, a `#26FFFFFF` edge, corner 12). */
+@Composable
+fun CarouselCard(title: String, line: String, modifier: Modifier, facts: @Composable () -> Unit = {}) {
+    val shape = RoundedCornerShape(12.px)
+    Column(
+        modifier
+            .widthIn(min = 520.px, max = 900.px)
+            .background(Color(0x1FFFFFFF), shape)
+            .border(1.px, Color(0x26FFFFFF), shape)
+            .padding(horizontal = 32.px, vertical = 16.px),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(4.px),
+    ) {
+        Text(title, style = ui(26.ts, FontWeight.SemiBold), color = Ink.Words, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
+        Text(line, style = ui(PAGE_TEXT), color = Color(0xD9FFFFFF), maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
+        facts()
+    }
+}
+
+/** Which item is in front of a carousel, counted without end (it is taken modulo the number of items), kept while
+ * the screen is. */
 class CarouselState {
     var front: Int = 0
 }
@@ -550,11 +614,11 @@ class CarouselState {
 /** How long one step of the carousel takes: a slow tick. */
 private const val TICK_MS = 520
 
-/** How fast a held key turns the carousel, in records a second, and how long it takes to reach that from standing. */
+/** How fast a held key turns the carousel, in items a second, and how long it takes to reach that from standing. */
 private const val HOLD_RATE = 7f
 private const val HOLD_RAMP_S = 0.35f
 
-/** How far past where it stands a let-go turn runs on, in seconds at the speed it had, before the record it rests on. */
+/** How far past where it stands a let-go turn runs on, in seconds at the speed it had, before the item it rests on. */
 private const val RUN_OUT_S = 0.12f
 
 /** Slows evenly to a stop: the curve's slope starts at 2 and falls in a straight line to 0. */
@@ -566,7 +630,7 @@ private const val INITIAL_CHARS = 4
 /** How many covers stand to each side of the front one. */
 private const val SLOTS = 5
 
-/** How many records to each side of the front one have their covers decoded ahead: those on show and eight more. */
+/** How many items to each side of the front one have their covers decoded ahead: those on show and eight more. */
 private const val AHEAD = SLOTS + 8
 
 /** How long after the library is ready the carousel's first covers are asked for ([CarouselWarmUp]). */

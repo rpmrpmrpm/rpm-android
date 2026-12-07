@@ -38,9 +38,10 @@ class LegendKey(val glyph: Char, @StringRes val label: Int)
  * Back on home opens the side menu (RpmApp's `back`) and on every other screen leaves it; a held OK opens a
  * row's menu wherever a row carries [heldOkMenu] (home's quick songs are left out: most of home is cards,
  * where a held OK does nothing); the artists list's alphabet is entered with Right from the last column
- * ([ArtistsScreen]); the carousel turns on Left and Right and opens its letters on Up ([AlbumCarousel]); and
- * radio opens its modes on Right held for 2 seconds ([RadioScreen]). [carousel] is whether the albums screen is
- * the carousel ([PlayerSettings.albumCarousel]).
+ * ([ArtistsScreen]); the carousel turns on Left and Right and opens its letters on Up ([AlbumCarousel]), and the
+ * playlists' carousel turns the same way with no letters ([PlaylistsScreen]); and radio opens its modes on Right held
+ * for 2 seconds ([RadioScreen]). [carousel] is whether the albums and playlists screens are carousels
+ * ([PlayerSettings.albumCarousel]).
  */
 fun legendOf(route: Route, carousel: Boolean): List<LegendKey> {
     val move = LegendKey(Fa.ARROWS, R.string.Tv_LegendMove)
@@ -52,12 +53,15 @@ fun legendOf(route: Route, carousel: Boolean): List<LegendKey> {
         Route.Albums ->
             if (carousel) listOf(LegendKey(Fa.ARROWS_H, R.string.Tv_LegendTurn), LegendKey(Fa.ARROW_UP, R.string.Tv_LegendLetters), open, back)
             else listOf(move, open, back)
+        Route.Playlists ->
+            if (carousel) listOf(LegendKey(Fa.ARROWS_H, R.string.Tv_LegendTurn), open, back)
+            else listOf(move, open, back)
         Route.Search -> listOf(move, open, heldMenu, back)
         Route.Radio -> listOf(LegendKey(Fa.OK, R.string.Tv_LegendTune), heldMenu, LegendKey(Fa.ARROW_RIGHT, R.string.Tv_LegendHoldModes), back)
         Route.Artists -> listOf(move, open, LegendKey(Fa.ARROW_RIGHT, R.string.Tv_LegendLetters), back)
         is Route.Record, is Route.OfList -> listOf(move, LegendKey(Fa.OK, R.string.AlbumMenu_Play), heldMenu, back)
         is Route.OfArtist -> listOf(move, open, heldMenu, back)
-        Route.Playlists, Route.Computers, Route.Genres, is Route.OfGenre -> listOf(move, open, back)
+        Route.Computers, Route.Genres, is Route.OfGenre -> listOf(move, open, back)
     }
 }
 
