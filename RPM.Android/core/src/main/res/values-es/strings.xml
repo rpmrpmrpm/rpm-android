@@ -4298,9 +4298,6 @@
     <!-- Desktop and web Settings, under Manage subscription: the account's support is paid through Google Play, so there is no Stripe page to open. -->
     <string name="Supporter_ManageInGooglePlay">Gestiona tu suscripción en Google Play.</string>
 
-    <!-- Web app beta code card, above the Become a supporter button: paying opens the closed beta. -->
-    <string name="Web_BetaSupporter">Los colaboradores pueden usar rpm ya, sin código.</string>
-
     <!-- Cloud settings usage line for a supporter, who has no ceiling to show. -->
     <string name="Cloud_UsageUnlimited">%1$s usados (almacenamiento ilimitado)</string>
 
@@ -8231,12 +8228,6 @@
     <!-- Setup wizard step 4, over the import's progress bar after ten seconds of importing. -->
     <string name="Wizard_ImportSlow">¡Aguanta! Una colección grande puede tardar un rato en importarse, así que tómate un café mientras rpm lo archiva todo.</string>
 
-    <!-- Web app sign-in card, in place of the sign-up link while sign-up is closed. -->
-    <string name="Web_BetaClosed">rpm está en beta cerrada. Necesitas el código de tu correo de bienvenida.</string>
-
-    <!-- Web app sign-in card, a link to the beta form on the website. -->
-    <string name="Web_BetaApply">Solicitar la beta</string>
-
     <!-- Web app library pane, when the account has no tracks yet. -->
     <string name="Web_LibraryEmpty">Aún no hay nada. Importa tu música y aparecerá aquí.</string>
 
@@ -8269,9 +8260,6 @@
 
     <!-- Web app tag panel, placeholder of a field whose value differs between the ticked tracks. -->
     <string name="Web_ImportMixed">Valores distintos</string>
-    <string name="Web_CodeTitle">Tu código</string>
-    <string name="Web_CodeRefused">Ese código no funciona. Si coincide con tu correo de bienvenida, responde a ese correo y te ayudaremos.</string>
-    <string name="Web_CodeFailed">No se pudo comprobar tu código. Inténtalo de nuevo.</string>
     <string name="Web_ImportClearDone">Quitar los terminados</string>
 
     <!-- Web app import pane: caption under the animation while an import is running. The web app uploads the files to the cloud. -->
@@ -8295,7 +8283,6 @@
     <string name="Web_DesktopOpen">Abrir rpm</string>
     <string name="Web_DesktopHere">rpm está instalado en este ordenador.</string>
     <string name="Web_DesktopDidNotOpen">rpm no se ha abierto. Puede que aún no esté instalado.</string>
-    <string name="Web_DesktopFailed">No se pudo iniciar la descarga. Inténtalo de nuevo.</string>
     <string name="Web_DesktopAppleSilicon">Mac con chip de Apple</string>
     <string name="Web_DesktopIntel">Mac con procesador Intel</string>
     <string name="Web_DesktopIntelOld">Mac Intel con macOS 12 a 14</string>

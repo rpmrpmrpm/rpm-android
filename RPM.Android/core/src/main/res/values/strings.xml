@@ -4298,9 +4298,6 @@
     <!-- Desktop and web Settings, under Manage subscription: the account's support is paid through Google Play, so there is no Stripe page to open. -->
     <string name="Supporter_ManageInGooglePlay">Manage your subscription in Google Play.</string>
 
-    <!-- Web app beta code card, above the Become a supporter button: paying opens the closed beta. -->
-    <string name="Web_BetaSupporter">Supporters can use rpm now, without a code.</string>
-
     <!-- Cloud settings usage line for a supporter, who has no ceiling to show. -->
     <string name="Cloud_UsageUnlimited">%1$s used (unlimited storage)</string>
 
@@ -8231,12 +8228,6 @@
     <!-- Setup wizard step 4, over the import's progress bar after ten seconds of importing. -->
     <string name="Wizard_ImportSlow">Hang tight! A big collection can take a while to import, so feel free to grab a coffee while rpm files it all away.</string>
 
-    <!-- Web app sign-in card, in place of the sign-up link while sign-up is closed. -->
-    <string name="Web_BetaClosed">rpm is in a closed beta. You need the code from your welcome mail.</string>
-
-    <!-- Web app sign-in card, a link to the beta form on the website. -->
-    <string name="Web_BetaApply">Apply for the beta</string>
-
     <!-- Web app library pane, when the account has no tracks yet. -->
     <string name="Web_LibraryEmpty">Nothing here yet. Import your music and it shows up here.</string>
 
@@ -8269,9 +8260,6 @@
 
     <!-- Web app tag panel, placeholder of a field whose value differs between the ticked tracks. -->
     <string name="Web_ImportMixed">Different values</string>
-    <string name="Web_CodeTitle">Your code</string>
-    <string name="Web_CodeRefused">That code doesn\'t work. If it matches your welcome mail, reply to that mail and we\'ll help.</string>
-    <string name="Web_CodeFailed">Your code could not be checked. Please try again.</string>
     <string name="Web_ImportClearDone">Clear finished</string>
 
     <!-- Web app import pane: caption under the animation while an import is running. The web app uploads the files to the cloud. -->
@@ -8295,7 +8283,6 @@
     <string name="Web_DesktopOpen">Open rpm</string>
     <string name="Web_DesktopHere">rpm is installed on this computer.</string>
     <string name="Web_DesktopDidNotOpen">rpm did not open. It may not be installed yet.</string>
-    <string name="Web_DesktopFailed">The download could not start. Please try again.</string>
     <string name="Web_DesktopAppleSilicon">Mac with Apple silicon</string>
     <string name="Web_DesktopIntel">Mac with an Intel processor</string>
     <string name="Web_DesktopIntelOld">Intel Mac with macOS 12 to 14</string>

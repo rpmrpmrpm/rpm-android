@@ -4298,9 +4298,6 @@
     <!-- Desktop and web Settings, under Manage subscription: the account's support is paid through Google Play, so there is no Stripe page to open. -->
     <string name="Supporter_ManageInGooglePlay">Gérez votre abonnement dans Google Play.</string>
 
-    <!-- Web app beta code card, above the Become a supporter button: paying opens the closed beta. -->
-    <string name="Web_BetaSupporter">Les soutiens peuvent utiliser rpm dès maintenant, sans code.</string>
-
     <!-- Cloud settings usage line for a supporter, who has no ceiling to show. -->
     <string name="Cloud_UsageUnlimited">%1$s utilisés (stockage illimité)</string>
 
@@ -8231,12 +8228,6 @@
     <!-- Setup wizard step 4, over the import's progress bar after ten seconds of importing. -->
     <string name="Wizard_ImportSlow">Patience ! Une grande collection peut prendre un moment à importer, alors prenez un café pendant que rpm range tout.</string>
 
-    <!-- Web app sign-in card, in place of the sign-up link while sign-up is closed. -->
-    <string name="Web_BetaClosed">rpm est en bêta fermée. Il vous faut le code de votre e-mail de bienvenue.</string>
-
-    <!-- Web app sign-in card, a link to the beta form on the website. -->
-    <string name="Web_BetaApply">Demander à rejoindre la bêta</string>
-
     <!-- Web app library pane, when the account has no tracks yet. -->
     <string name="Web_LibraryEmpty">Rien pour l\'instant. Importez votre musique et elle apparaîtra ici.</string>
 
@@ -8269,9 +8260,6 @@
 
     <!-- Web app tag panel, placeholder of a field whose value differs between the ticked tracks. -->
     <string name="Web_ImportMixed">Valeurs différentes</string>
-    <string name="Web_CodeTitle">Votre code</string>
-    <string name="Web_CodeRefused">Ce code ne fonctionne pas. S\'il correspond à votre e-mail de bienvenue, répondez à cet e-mail et nous vous aiderons.</string>
-    <string name="Web_CodeFailed">Votre code n\'a pas pu être vérifié. Veuillez réessayer.</string>
     <string name="Web_ImportClearDone">Effacer les terminés</string>
 
     <!-- Web app import pane: caption under the animation while an import is running. The web app uploads the files to the cloud. -->
@@ -8295,7 +8283,6 @@
     <string name="Web_DesktopOpen">Ouvrir rpm</string>
     <string name="Web_DesktopHere">rpm est installé sur cet ordinateur.</string>
     <string name="Web_DesktopDidNotOpen">rpm ne s\'est pas ouvert. Il n\'est peut-être pas encore installé.</string>
-    <string name="Web_DesktopFailed">Le téléchargement n\'a pas pu démarrer. Veuillez réessayer.</string>
     <string name="Web_DesktopAppleSilicon">Mac avec puce Apple</string>
     <string name="Web_DesktopIntel">Mac avec processeur Intel</string>
     <string name="Web_DesktopIntelOld">Mac Intel avec macOS 12 à 14</string>
