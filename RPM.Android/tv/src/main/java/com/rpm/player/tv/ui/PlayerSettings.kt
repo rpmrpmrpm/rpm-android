@@ -130,7 +130,7 @@ class PlayerSettings(context: Context) {
     }
 
     /** Whether the albums screen is the carousel ([AlbumCarousel]) rather than the grid; the grid until changed. The
-     * playlists screen follows it ([PlaylistsScreen]). */
+     * playlists and artists screens follow it ([PlaylistsScreen], [ArtistsScreen]). */
     var albumCarousel by mutableStateOf(prefs.getBoolean(KEY_ALBUM_CAROUSEL, false))
         private set
 

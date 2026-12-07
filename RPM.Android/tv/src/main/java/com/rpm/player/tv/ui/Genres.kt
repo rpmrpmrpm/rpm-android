@@ -86,11 +86,15 @@ class BrowseState {
     /** The record last opened from an artist's or a genre's page, by key. */
     var openedAlbum by mutableStateOf<String?>(null)
 
+    /** The search over the artists carousel ([WallFind]), so Back from an act opened from it comes back to it. */
+    val artistSearch = WallSearchState()
+
     fun reset() {
         artistOrder = com.rpm.player.core.library.ArtistOrdering.Name
         openedArtist = null
         openedGenre = null
         openedAlbum = null
+        artistSearch.close()
     }
 }
 

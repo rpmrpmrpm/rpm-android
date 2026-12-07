@@ -11,6 +11,7 @@ import com.rpm.player.core.playback.tune
 import com.rpm.player.core.playback.playNext
 import com.rpm.player.core.playback.addToQueue
 import com.rpm.player.core.diag.Diag
+import com.rpm.player.core.library.ArtistOrdering
 import com.rpm.player.core.library.LibraryState
 import com.rpm.player.core.library.isExplicitRecord
 import kotlinx.coroutines.withTimeoutOrNull
@@ -681,7 +682,7 @@ fun RpmApp(
                     // The keys of the screen just opened, in a corner the mini player is not in.
                     if (collectionUp && !menuOpen && !settingsOpen) {
                         val miniHere = settings.miniPlace.takeIf { route.hasMiniPlayer && it != MiniPlace.Off }
-                        ControlsLegend(legend, backdrop, settings.albumCarousel, Modifier.align(legendCorner(miniHere)).padding(34.px))
+                        ControlsLegend(legend, backdrop, settings.albumCarousel, browse.artistOrder == ArtistOrdering.Name, Modifier.align(legendCorner(miniHere)).padding(34.px))
                     }
                     // A shared collection put down while it was open: the person is back on their own, and told why.
                     Flash(noticeText, noticeCount, Modifier.align(Alignment.BottomCenter).padding(bottom = 44.px))
@@ -785,7 +786,7 @@ private fun Screens(
     ownFace: com.rpm.player.core.library.Face?,
     listOwner: String?,
     wallSearch: WallSearchState,
-    /** Whether the albums and playlists screens are carousels ([PlayerSettings.albumCarousel]). */
+    /** Whether the albums, playlists and artists screens are carousels ([PlayerSettings.albumCarousel]). */
     albumCarousel: Boolean,
     /** The albums screen's order, and where a new pick is kept ([PlayerSettings.albumOrder]). */
     albumOrder: WallOrder,
@@ -1033,6 +1034,8 @@ private fun Screens(
                             images = services.images,
                             artwork = services.artwork,
                             state = browse,
+                            carousel = albumCarousel,
+                            backdrop = backdrop,
                             mini = mini,
                             onOpenArtist = { artist ->
                                 browse.openedAlbum = null

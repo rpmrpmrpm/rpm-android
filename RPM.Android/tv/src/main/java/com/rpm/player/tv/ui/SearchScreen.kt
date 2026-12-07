@@ -53,6 +53,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.max
 import coil3.ImageLoader
 import coil3.request.ImageRequest
@@ -431,21 +433,30 @@ private fun AlbumPicture(album: CloudAlbum, collection: Collection, images: Imag
     }
 }
 
-/** An act's photograph in a circle ([artistPhoto]). Until the photograph arrives, their first letter is shown.
- * The compilations shelf shows the people glyph instead, as on the artists list ([FaceCard]). */
+/** An act's photograph in a circle ([artistPhoto]), [edge] across. Until the photograph arrives, their first letter
+ * is shown at [letter]. The compilations shelf shows the people glyph instead ([glyph]), as on the artists list
+ * ([FaceCard]). The rows of the artists carousel's search draw their acts with it too ([ArtistsScreen]). */
 @Composable
-private fun ArtistPicture(artist: ArtistWallItem, collection: Collection, images: ImageLoader, artwork: Artwork) {
+internal fun ArtistPicture(
+    artist: ArtistWallItem,
+    collection: Collection,
+    images: ImageLoader,
+    artwork: Artwork,
+    edge: Dp = ROW_PICTURE,
+    letter: TextUnit = 22.ts,
+    glyph: TextUnit = 20.ts,
+) {
     val photo = artistPhoto(artist, collection, artwork)
     val context = LocalContext.current
-    val edge = with(LocalDensity.current) { ROW_PICTURE.roundToPx() }
+    val edgePx = with(LocalDensity.current) { edge.roundToPx() }
     Box(Modifier.fillMaxSize().clip(CircleShape).background(Ink.Well), contentAlignment = Alignment.Center) {
         if (ArtistCredit.isVariousArtists(artist.name)) {
-            Glyph(Fa.USERS, 20.ts, STAND_IN)
+            Glyph(Fa.USERS, glyph, STAND_IN)
         } else {
-            Text(artist.initial.toString(), style = ui(22.ts, FontWeight.SemiBold), color = STAND_IN)
+            Text(artist.initial.toString(), style = ui(letter, FontWeight.SemiBold), color = STAND_IN)
         }
         if (photo != null) {
-            CoverImage(remember(photo, edge) { ImageRequest.Builder(context).data(photo).size(edge).build() }, images, ContentScale.Crop, Modifier.fillMaxSize(), onShown = {})
+            CoverImage(remember(photo, edgePx) { ImageRequest.Builder(context).data(photo).size(edgePx).build() }, images, ContentScale.Crop, Modifier.fillMaxSize(), onShown = {})
         }
     }
 }

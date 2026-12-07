@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.Composable
@@ -37,6 +38,7 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
@@ -45,6 +47,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.layout.ContentScale
@@ -132,7 +135,8 @@ fun AlbumCarousel(
  * then raced through the lag in one tick when the key came up. The covers are stacked by how near the front they are, so the front one
  * is over every other. OK opens the item in front ([onOpen]). Up opens the letter wheel when there is one
  * ([wheel]); with no letters it goes to [up], or stays on the covers when [up] is null. Down opens the item's menu
- * ([onMenu]); with no menu it does nothing. Which item is in front is kept in [state].
+ * ([onMenu]); with no menu it does nothing. Which item is in front is kept in [state]. With [round] each picture is
+ * a circle on the same ground, its shadow and edge round with it.
  */
 @Composable
 fun <T> CoverCarousel(
@@ -148,6 +152,8 @@ fun <T> CoverCarousel(
     card: @Composable (T, Modifier) -> Unit,
     onOpen: (T) -> Unit,
     onMenu: ((T) -> Unit)?,
+    /** Whether the pictures stand in circles, as an act's photograph does, rather than squares. */
+    round: Boolean = false,
 ) {
     val count = items.size
     if (count == 0) return
@@ -267,6 +273,7 @@ fun <T> CoverCarousel(
     }
     BackHandler(enabled = lettersOpen && LocalOnTop.current) { closeLetters(focus) }
 
+    val shape = if (round) CircleShape else RectangleShape
     BoxWithConstraints(
         Modifier
             .fillMaxSize()
@@ -381,9 +388,11 @@ fun <T> CoverCarousel(
                             scaleY = scale
                             alpha = fade
                         }
-                        .shadow(18.dp, clip = false)
-                        .background(Color(0xFF1A1A1A))
-                        .border(1.px, Color(0x33FFFFFF)),
+                        .shadow(18.dp, shape, clip = false)
+                        .background(COVER_GROUND, shape)
+                        .border(1.px, Color(0x33FFFFFF), shape)
+                        // A square cover fills its square; a round picture is cut to its circle.
+                        .then(if (round) Modifier.clip(shape) else Modifier),
                 ) {
                     cover(item)
                     // Every cover but the front one at home's [CARD_LIGHT], brightening as it comes round.
@@ -585,10 +594,10 @@ private fun FrontCard(album: CloudAlbum, modifier: Modifier) {
     }
 }
 
-/** The card under a carousel: the item's name and the line under it, centred, then [facts] if there are any, on the
- * app's pale glass (`#1FFFFFFF`, a `#26FFFFFF` edge, corner 12). */
+/** The card under a carousel: the item's name and the line under it if there is one, centred, then [facts] if there
+ * are any, on the app's pale glass (`#1FFFFFFF`, a `#26FFFFFF` edge, corner 12). */
 @Composable
-fun CarouselCard(title: String, line: String, modifier: Modifier, facts: @Composable () -> Unit = {}) {
+fun CarouselCard(title: String, line: String?, modifier: Modifier, facts: @Composable () -> Unit = {}) {
     val shape = RoundedCornerShape(12.px)
     Column(
         modifier
@@ -600,7 +609,7 @@ fun CarouselCard(title: String, line: String, modifier: Modifier, facts: @Compos
         verticalArrangement = Arrangement.spacedBy(4.px),
     ) {
         Text(title, style = ui(26.ts, FontWeight.SemiBold), color = Ink.Words, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
-        Text(line, style = ui(PAGE_TEXT), color = Color(0xD9FFFFFF), maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
+        if (line != null) Text(line, style = ui(PAGE_TEXT), color = Color(0xD9FFFFFF), maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
         facts()
     }
 }
@@ -654,6 +663,9 @@ private const val LETTER_SHARE = 0.12f
 private const val LETTER_MIDDLE = 0.17f
 private const val LETTER_SLOTS = 7
 private const val LETTER_STEP_DEGREES = 4.6f
+
+/** The ground a picture stands on until it is in, and under a picture that does not fill it. */
+val COVER_GROUND = Color(0xFF1A1A1A)
 
 /** The gap between the front cover's foot and the card under it. */
 private const val INFO_GAP = 110

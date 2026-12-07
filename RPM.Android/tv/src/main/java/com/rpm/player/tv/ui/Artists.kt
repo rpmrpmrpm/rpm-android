@@ -39,6 +39,7 @@ import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -85,6 +86,7 @@ import com.rpm.player.core.R
 import com.rpm.player.core.library.ArtistCredit
 import com.rpm.player.core.library.ArtistOrdering
 import com.rpm.player.core.library.ArtistSort
+import com.rpm.player.core.library.ArtistWall
 import com.rpm.player.core.library.ArtistWallItem
 import com.rpm.player.core.library.Artwork
 import com.rpm.player.core.library.Collection
@@ -92,18 +94,12 @@ import com.rpm.player.core.library.Walls
 
 /**
  * The artists list (the desktop Pegasus's PegasusChrome.Artists): every act the collection files a record
- * under, [ARTIST_COLUMNS] to a row, each a round photograph ([FaceCard]) with the name and the number of
- * records under it. The acts and their order come from [com.rpm.player.core.library.ArtistWall], the TV's port
- * of the wall every head builds. The order key in the top right opens the four orders ([ArtistOrdering]), as
- * the album wall's opens its own. OK opens the artist's page. No back key: the remote's Back goes home, as on
- * the wall.
+ * under. The acts and their order come from [com.rpm.player.core.library.ArtistWall], the TV's port of the wall
+ * every head builds. The order key in the top right opens the four orders ([ArtistOrdering]), as the album wall's
+ * opens its own. OK opens the artist's page. No back key: the remote's Back goes home, as on the wall.
  *
- * Left out against the desktop: the search field. The album wall's search on the TV needs the keyboard's
- * own handling ([AlbumsScreen]); the artists list can take the same field once that is lifted out of the wall.
- *
- * In name order an alphabet stands down the right edge ([AlphabetLadder]). Right from the last
- * column enters it and it grows; Up and Down step through the letters and scroll the list so the row of the letter's
- * first act is at the top; Left, OK and Back go to that act.
+ * With [carousel] (the albums screen's view, [PlayerSettings.albumCarousel]) the acts turn on the album carousel's
+ * arc ([ArtistsCarousel]); otherwise they stand in a grid ([ArtistsGrid]).
  */
 @Composable
 fun ArtistsScreen(
@@ -112,12 +108,41 @@ fun ArtistsScreen(
     images: ImageLoader,
     artwork: Artwork,
     state: BrowseState,
+    carousel: Boolean,
+    backdrop: Backdrop,
     mini: MiniPlayerState,
     onOpenArtist: (ArtistWallItem) -> Unit,
 ) {
     val byKey = remember(collection) { collection.albums.associateBy { it.key } }
     val order = state.artistOrder
     val shown = remember(walls, order) { ArtistSort.by(walls.artists, order, byKey) }
+    if (carousel) {
+        ArtistsCarousel(shown, order, collection, images, artwork, state, backdrop, mini, onOpenArtist)
+    } else {
+        ArtistsGrid(shown, order, collection, images, artwork, state, mini, onOpenArtist)
+    }
+}
+
+/**
+ * The acts in a grid, [ARTIST_COLUMNS] to a row, each a round photograph ([FaceCard]) with the name under it.
+ *
+ * Left out against the desktop: the search field.
+ *
+ * In name order an alphabet stands down the right edge ([AlphabetLadder]). Right from the last
+ * column enters it and it grows; Up and Down step through the letters and scroll the list so the row of the letter's
+ * first act is at the top; Left, OK and Back go to that act.
+ */
+@Composable
+private fun ArtistsGrid(
+    shown: List<ArtistWallItem>,
+    order: ArtistOrdering,
+    collection: Collection,
+    images: ImageLoader,
+    artwork: Artwork,
+    state: BrowseState,
+    mini: MiniPlayerState,
+    onOpenArtist: (ArtistWallItem) -> Unit,
+) {
     val grid = rememberLazyGridState()
     // The side in pixels a card draws its photograph at, told by the cards themselves, for the decode ahead.
     var faceEdge by remember { mutableIntStateOf(0) }
@@ -288,6 +313,203 @@ fun ArtistsScreen(
         }
     }
 }
+
+/**
+ * The acts on the album carousel's arc ([CoverCarousel]), in the order chosen: each act's photograph in a circle,
+ * their initial in its middle until it is in (or where there is none), and their name on the card under the arc.
+ * OK opens the act's page, and Back from it comes back to the carousel with the same act in front. In name order Up
+ * opens the letters, A to Z ([LadderLetters]); in the other orders a letter's acts are not together, so there are
+ * none and Up goes to the tools. The sort key and the search key stand in the top right, as on the album wall.
+ *
+ * The search ([WallFind]) does not narrow the carousel, where one match would fill the ring with copies of one act.
+ * It lists the acts whose name holds every word typed in the card under the field ([actsMatching]), each their
+ * photograph over the number of their records, as the search screen's rows do.
+ */
+@Composable
+private fun ArtistsCarousel(
+    shown: List<ArtistWallItem>,
+    order: ArtistOrdering,
+    collection: Collection,
+    images: ImageLoader,
+    artwork: Artwork,
+    state: BrowseState,
+    backdrop: Backdrop,
+    mini: MiniPlayerState,
+    onOpenArtist: (ArtistWallItem) -> Unit,
+) {
+    val ring = remember { FocusRequester() }
+    val orderKey = remember { FocusRequester() }
+    val menu = rememberRowMenu()
+    val search = state.artistSearch
+    // There is no scroll to follow: the mini player stands as it does at the top of a list, as on the album
+    // carousel. The screen in front hands it over; one kept under it does not (LocalOnTop).
+    val atTop = remember { mutableStateOf(true) }
+    val onTop = LocalOnTop.current
+    SideEffect { if (onTop) mini.follow(atTop) }
+
+    // The act in front, kept while the screen is, so Back from an act's page comes back to it. A new order starts at
+    // its first act; the same order read again (a new load of the collection) keeps the act in front by name.
+    val last = remember { arrayOfNulls<Pair<List<ArtistWallItem>, CarouselState>>(1) }
+    val lastOrder = remember { arrayOfNulls<ArtistOrdering>(1) }
+    val front = remember(shown) {
+        val before = last[0]
+        CarouselState().also {
+            it.front = if (before == null || lastOrder[0] != order) 0 else keptAct(before.first, before.second.front, shown)
+            last[0] = shown to it
+            lastOrder[0] = order
+        }
+    }
+    val letters = remember(shown, order) {
+        if (order != ArtistOrdering.Name) emptyList()
+        else LadderLetters.of(shown).let { ladder -> ladder.letters.mapIndexed { i, c -> WallLetter(c.toString(), ladder.starts[i]) } }
+    }
+    // Every act's name as the search compares it, worked out on the first search rather than for every opening.
+    val keys = remember(shown) { lazy { shown.map { ArtistWall.searchKey(it.name) } } }
+    val query = search.query
+    val results = remember(shown, query) { actsMatching(shown, { keys.value }, query) }
+
+    fun open(act: ArtistWallItem) {
+        state.openedArtist = act.name
+        onOpenArtist(act)
+    }
+
+    // The ring takes the focus before the search closes, and once more a frame later, as on the album wall.
+    val scope = rememberCoroutineScope()
+    fun focusRing() {
+        runCatching { ring.requestFocus() }
+        scope.launch {
+            withFrameNanos { }
+            runCatching { ring.requestFocus() }
+        }
+    }
+
+    Box(Modifier.fillMaxSize()) {
+        if (shown.isEmpty()) {
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Message(stringResource(R.string.Rpm_Library_Empty)) }
+        } else {
+            CoverCarousel(
+                items = shown,
+                state = front,
+                focus = ring,
+                up = orderKey,
+                wheel = if (letters.isEmpty()) null else CarouselWheel(letters, { it.initial.toString() }, backdrop, mini),
+                images = images,
+                // Only a photograph already known is decoded ahead; the others are asked for as the act comes round.
+                aheadOf = { act -> if (ArtistCredit.isVariousArtists(act.name)) null else artwork.peek(act.name).photo() },
+                cover = { act -> RingFace(act, collection, images, artwork) },
+                card = { act, modifier -> CarouselCard(act.name, null, modifier) },
+                onOpen = ::open,
+                onMenu = null,
+                round = true,
+            )
+        }
+
+        val sortName = stringResource(R.string.Viz_ArtistsSort)
+        // The orders' names, read here because the menu is built in the key's click.
+        val orderNames = ArtistOrdering.entries.associateWith { stringResource(orderLabel(it)) }
+        val underTools = { if (shown.isEmpty()) FocusRequester.Default else ring }
+        WallFind(
+            state = search,
+            results = results,
+            keyOf = { it.name },
+            backdrop = backdrop,
+            mini = mini,
+            keys = 1,
+            keysDown = underTools,
+            focusWall = { focusRing() },
+            onOpen = ::open,
+            row = { act ->
+                FindRow(
+                    picture = { ArtistPicture(act, collection, images, artwork, FIND_PICTURE, letter = 30.ts, glyph = 28.ts) },
+                    title = act.name,
+                    explicit = false,
+                    line = albumCount(act.own.size),
+                )
+            },
+        ) { open ->
+            ToolBox {
+                ToolKey(
+                    onClick = {
+                        menu.open(
+                            title = "",
+                            // The order in force wears the tick, as on the desktop (ArtistsSort_Click).
+                            choices = ArtistOrdering.entries.map { o ->
+                                MenuTick(orderNames.getValue(o), ticked = o == state.artistOrder) {
+                                    if (state.artistOrder != o) state.openedArtist = null
+                                    state.artistOrder = o
+                                }
+                            },
+                            returnTo = orderKey,
+                        )
+                    },
+                    modifier = Modifier
+                        .focusRequester(orderKey)
+                        .focusProperties { canFocus = !open; down = underTools() }
+                        .semantics { contentDescription = sortName },
+                ) { Glyph(Fa.SORT, TOOL_GLYPH, Ink.Key) }
+            }
+        }
+    }
+
+    RowMenu(menu)
+
+    // Nothing is focused when a screen opens, and the first arrow press would be spent finding something. The
+    // carousel is composed when it is first measured, which can be after this starts. With the search open, the
+    // search gives the focus out itself ([WallFind]).
+    LaunchedEffect(Unit) {
+        if (search.open) return@LaunchedEffect
+        for (attempt in 1..FOCUS_TRIES) {
+            if (runCatching { ring.requestFocus() }.getOrDefault(false)) break
+            withFrameNanos { }
+        }
+    }
+}
+
+/** One act's picture on the carousel: their initial (the people glyph for the compilations shelf) in [STAND_IN],
+ * centred on the carousel's ground, and their photograph over it once it is in, cut to the circle by the
+ * carousel. */
+@Composable
+private fun BoxScope.RingFace(act: ArtistWallItem, collection: Collection, images: ImageLoader, artwork: Artwork) {
+    BoxWithConstraints(Modifier.matchParentSize(), contentAlignment = Alignment.Center) {
+        val stand = with(LocalDensity.current) { (maxWidth * 0.36f).toSp() }
+        if (ArtistCredit.isVariousArtists(act.name)) {
+            Glyph(Fa.USERS, stand, STAND_IN)
+        } else {
+            Text(act.initial.toString(), style = ui(stand, FontWeight.SemiBold), color = STAND_IN)
+        }
+    }
+    artistPhoto(act, collection, artwork)?.let { CoverImage(it, images, ContentScale.Crop, Modifier.matchParentSize(), onShown = {}) }
+}
+
+/**
+ * The acts of [shown] whose name holds every word of [query], in the order of [shown], at most [FIND_MOST]. Names
+ * and words are compared as the artists search compares them ([ArtistWall.searchKey]: case, accents and everything
+ * but letters and digits folded away). [keys] gives every act's name so folded, in the order of [shown].
+ */
+internal fun actsMatching(shown: List<ArtistWallItem>, keys: () -> List<String>, query: String): List<ArtistWallItem> {
+    val words = query.split(' ', '\t').map(ArtistWall::searchKey).filter { it.isNotEmpty() }
+    if (words.isEmpty()) return emptyList()
+    val folded = keys()
+    val found = ArrayList<ArtistWallItem>()
+    for (i in shown.indices) {
+        if (words.all { it in folded[i] }) {
+            found += shown[i]
+            if (found.size == FIND_MOST) break
+        }
+    }
+    return found
+}
+
+/** Where a carousel of acts stands after they are read again: on the act that was in front at [front] in [before]
+ * (counted without end), found in [now] by name, or on the first act when they are gone. */
+private fun keptAct(before: List<ArtistWallItem>, front: Int, now: List<ArtistWallItem>): Int {
+    if (before.isEmpty()) return 0
+    val name = before[((front % before.size) + before.size) % before.size].name
+    return now.indexOfFirst { it.name == name }.coerceAtLeast(0)
+}
+
+/** How many acts the carousel's search lists at most. */
+private const val FIND_MOST = 50
 
 /** The letters of the list in name order and where each begins. [starts] holds, for each of [letters], the place in
  * the list of the first act filed under it. */

@@ -38,12 +38,12 @@ class LegendKey(val glyph: Char, @StringRes val label: Int)
  * Back on home opens the side menu (RpmApp's `back`) and on every other screen leaves it; a held OK opens a
  * row's menu wherever a row carries [heldOkMenu] (home's quick songs are left out: most of home is cards,
  * where a held OK does nothing); the artists list's alphabet is entered with Right from the last column
- * ([ArtistsScreen]); the carousel turns on Left and Right and opens its letters on Up ([AlbumCarousel]), and the
- * playlists' carousel turns the same way with no letters ([PlaylistsScreen]); and radio opens its modes on Right held
- * for 2 seconds ([RadioScreen]). [carousel] is whether the albums and playlists screens are carousels
- * ([PlayerSettings.albumCarousel]).
+ * ([ArtistsScreen]); the carousel turns on Left and Right and opens its letters on Up ([AlbumCarousel]), the
+ * playlists' carousel turns the same way with no letters ([PlaylistsScreen]), and the artists' carousel has letters
+ * only in name order ([artistLetters]); and radio opens its modes on Right held for 2 seconds ([RadioScreen]).
+ * [carousel] is whether the albums, playlists and artists screens are carousels ([PlayerSettings.albumCarousel]).
  */
-fun legendOf(route: Route, carousel: Boolean): List<LegendKey> {
+fun legendOf(route: Route, carousel: Boolean, artistLetters: Boolean): List<LegendKey> {
     val move = LegendKey(Fa.ARROWS, R.string.Tv_LegendMove)
     val open = LegendKey(Fa.OK, R.string.Playlists_Reopen)
     val heldMenu = LegendKey(Fa.OK, R.string.Tv_LegendHoldMenu)
@@ -58,7 +58,9 @@ fun legendOf(route: Route, carousel: Boolean): List<LegendKey> {
             else listOf(move, open, back)
         Route.Search -> listOf(move, open, heldMenu, back)
         Route.Radio -> listOf(LegendKey(Fa.OK, R.string.Tv_LegendTune), heldMenu, LegendKey(Fa.ARROW_RIGHT, R.string.Tv_LegendHoldModes), back)
-        Route.Artists -> listOf(move, open, LegendKey(Fa.ARROW_RIGHT, R.string.Tv_LegendLetters), back)
+        Route.Artists ->
+            if (carousel) listOfNotNull(LegendKey(Fa.ARROWS_H, R.string.Tv_LegendTurn), LegendKey(Fa.ARROW_UP, R.string.Tv_LegendLetters).takeIf { artistLetters }, open, back)
+            else listOf(move, open, LegendKey(Fa.ARROW_RIGHT, R.string.Tv_LegendLetters), back)
         is Route.Record, is Route.OfList -> listOf(move, LegendKey(Fa.OK, R.string.AlbumMenu_Play), heldMenu, back)
         is Route.OfArtist -> listOf(move, open, heldMenu, back)
         Route.Computers, Route.Genres, is Route.OfGenre -> listOf(move, open, back)
@@ -116,9 +118,10 @@ class LegendState {
  * It fades in over [LEGEND_IN_MS], stays [LEGEND_HELD_MS] or until [LegendState.away], and fades out over
  * [LEGEND_OUT_MS]; under reduced motion ([Motion.Still]) it comes and goes at once, as the screens do
  * ([StackedScreen]). It takes no focus and no keys, so the remote acts on the screen under it all along.
+ * [artistLetters] is whether the artists are in name order, the one order their carousel has letters in.
  */
 @Composable
-fun ControlsLegend(state: LegendState, backdrop: Backdrop, carousel: Boolean, modifier: Modifier) {
+fun ControlsLegend(state: LegendState, backdrop: Backdrop, carousel: Boolean, artistLetters: Boolean, modifier: Modifier) {
     val entry = state.entry ?: return
     val fades = LocalMotion.current < Motion.Still
     val shown = remember(entry.id) { Animatable(0f) }
@@ -128,7 +131,7 @@ fun ControlsLegend(state: LegendState, backdrop: Backdrop, carousel: Boolean, mo
         if (fades) shown.animateTo(0f, tween(LEGEND_OUT_MS, easing = QuadInOut)) else shown.snapTo(0f)
         state.gone(entry)
     }
-    val keys = remember(entry.route, carousel) { legendOf(entry.route, carousel) }
+    val keys = remember(entry.route, carousel, artistLetters) { legendOf(entry.route, carousel, artistLetters) }
     LiveGlassCard(backdrop = backdrop, corner = 7.s, modifier = modifier.graphicsLayer { alpha = shown.value }) {
         Box(Modifier.matchParentSize().background(GLASS_DIM))
         Row(

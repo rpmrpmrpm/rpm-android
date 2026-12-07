@@ -45,6 +45,7 @@ import androidx.compose.foundation.gestures.BringIntoViewSpec
 import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -152,14 +153,14 @@ enum class WallOrder(val label: Int, val glyph: Char) {
  * The search on the album wall as it stands: whether it is open, what is typed, and the album last opened
  * from its results. Held by the app rather than the wall, which leaves composition when an album page
  * opens over it, so Back from that page comes back to the results; started again whenever a screen is
- * picked from the side menu.
+ * picked from the side menu. The artists carousel's search is held the same way ([BrowseState.artistSearch]).
  */
 @Stable
 class WallSearchState {
     var open by mutableStateOf(false)
     var query by mutableStateOf("")
 
-    /** The album last opened from the results, given the focus again on the way back. */
+    /** The album (or act) last opened from the results, by its key, given the focus again on the way back. */
     var opened by mutableStateOf<String?>(null)
 
     /** Set when the field is to take the focus as it appears, and [showKeyboard] the TV's keyboard. */
@@ -181,15 +182,11 @@ class WallSearchState {
  * under them and dissolves over `96·s` at the bottom while there is more below. There is no back key in
  * the top left as on the desktop: the remote's Back does the same.
  *
- * The search is a key until it is pressed, then a field ([WallSearch]). While it is open the wall is
- * blurred under `#33000000`, the mini player is covered, and the albums matching what is typed are listed
- * in a smoked glass panel under the tools ([SearchResults]), as the radio's station search covers its
- * screen. The side menu's Search opens [SearchScreen], not this. The order key opens
- * the four orders; the favourites key shows only albums holding a favourite track. The remote centres the row it moves to and reveals a card within a row.
- *
- * Back while the search is open: from the field with something typed it goes to the first result, and
- * with nothing typed (or nothing found) it closes the search; from the results it closes the search.
- * The keyboard takes the first Back itself, so its closing is treated as that Back.
+ * The search is [WallFind]: the key opens into a field over the order and favourites keys, the wall is
+ * blurred under it, and the albums whose title or artist holds every word typed are listed in a panel of
+ * the smoked glass under the tools. The wall itself is not narrowed. The side menu's Search opens
+ * [SearchScreen], not this. The order key opens the four orders; the favourites key shows only albums
+ * holding a favourite track. The remote centres the row it moves to and reveals a card within a row.
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -244,15 +241,11 @@ fun AlbumsScreen(
         sorting = false
     }
     val query = searchState.query
-    val open = searchState.open
     val results = remember(collection, query, order, favourites) {
         if (query.isBlank()) emptyList() else wallOf(collection, query, order, favourites)
     }
-    val field = remember { FocusRequester() }
     val firstCard = remember { FocusRequester() }
     val orderKey = remember { FocusRequester() }
-    val firstResult = remember { FocusRequester() }
-    val returnRow = remember { FocusRequester() }
     val menu = rememberRowMenu()
     val grid = rememberLazyGridState()
     val underKeys = rememberUnderKeys(grid, WALL_COLUMNS)
@@ -263,97 +256,19 @@ fun AlbumsScreen(
     val onTop = LocalOnTop.current
     SideEffect { if (onTop) mini.follow(atTop) }
     val scope = rememberCoroutineScope()
-    // The open field takes the place of the order and favourites keys, which a search does not use, and
-    // the panel under it is as wide.
-    val searchWide = SEARCH_WIDE + (TOOL_WIDE + 2.px + 8.px) * (if (ownShelf) 2 else 1)
-    // The blur is drawn only once it has been taken of the wall as it stands, so it never shows a
-    // picture of another screen, or of itself.
-    var blurred by remember { mutableStateOf(false) }
-    var inResults by remember { mutableStateOf(false) }
-
-    // The search covers the wall, the mini player with it.
-    DisposableEffect(open) {
-        if (open) mini.cover()
-        onDispose { if (open) mini.uncover() }
-    }
-
-    // Opened from the wall's search key, with the keyboard up.
-    fun openSearch() {
-        scope.launch {
-            // The wall as it is drawn now, before anything covers it.
-            withFrameNanos { }
-            backdrop.capture()
-            searchState.focusField = true
-            searchState.showKeyboard = true
-            searchState.open = true
-            blurred = true
-        }
-    }
+    val underTools = { if (carousel) firstCard else if (underKeys.index >= 0) underKeys.requester else FocusRequester.Default }
 
     // The focus goes to the first album BEFORE the search closes. Closed first, the focused field or result
     // left the screen, Compose cleared the focus and searched afresh for somewhere to enter, and it chose an
     // album two rows down, scrolling the wall to it (seen on the Amiko, read from the focus's stack). With
     // the first album off screen (the wall scrolled before the search), the wall goes back to its top first.
-    fun closeSearch(focusWall: Boolean) {
-        if (focusWall) {
-            val now = runCatching { firstCard.requestFocus() }.getOrDefault(false)
-            scope.launch {
-                if (!now) grid.scrollToItem(0)
-                withFrameNanos { }
-                // Asked again (a no-op when it already holds): see [focusTwice].
-                runCatching { firstCard.requestFocus() }
-            }
-        }
-        searchState.close()
-        blurred = false
-        inResults = false
-    }
-
-    // A request for the focus made as the keyboard closes is spent waking the view's own focus, which the
-    // keyboard took; Compose then enters wherever it can (seen on the Amiko: the album under the field).
-    // Asked again a frame later, once the view has its focus, it lands. A no-op when the first one did.
-    fun focusTwice(target: FocusRequester, landed: () -> Boolean) {
-        runCatching { target.requestFocus() }
+    fun focusWall() {
+        val now = runCatching { firstCard.requestFocus() }.getOrDefault(false)
         scope.launch {
+            if (!now) grid.scrollToItem(0)
             withFrameNanos { }
-            if (!landed()) runCatching { target.requestFocus() }
-        }
-    }
-
-    fun toResults(): Boolean {
-        if (results.isEmpty()) return false
-        focusTwice(firstResult) { inResults }
-        return true
-    }
-
-    // The keyboard going away while the search is open, read off the window's insets every 150 ms: the
-    // keyboard takes the remote's first Back and the app hears nothing of it. (The window's focus does not
-    // change: the TV's keyboard leaves it with the app.) Typed and found: the first result. Typed, nothing
-    // found: the field. Nothing typed: the search closes.
-    // The activity's window, which the keyboard opens over, even where the screens are on a virtual display.
-    val view = LocalKeyboardView.current
-    val keyboardClosed by rememberUpdatedState {
-        when {
-            searchState.query.isBlank() -> closeSearch(focusWall = true)
-            !toResults() -> focusTwice(field) { false }
-        }
-    }
-    LaunchedEffect(open) {
-        if (!open) return@LaunchedEffect
-        var seen = false
-        while (true) {
-            val up = ViewCompat.getRootWindowInsets(view)?.isVisible(WindowInsetsCompat.Type.ime()) == true
-            if (seen && !up) keyboardClosed()
-            seen = up
-            delay(KEYBOARD_POLL_MS)
-        }
-    }
-
-    BackHandler(enabled = open && LocalOnTop.current) {
-        when {
-            inResults -> closeSearch(focusWall = true)
-            query.isNotBlank() && toResults() -> Unit
-            else -> closeSearch(focusWall = true)
+            // Asked again (a no-op when it already holds): see [WallFind]'s focusTwice.
+            runCatching { firstCard.requestFocus() }
         }
     }
 
@@ -422,89 +337,54 @@ fun AlbumsScreen(
             }
         }
 
-        AnimatedVisibility(
-            visible = open && blurred,
-            enter = fadeIn(tween(SEARCH_SLIDE_MS)),
-            exit = fadeOut(tween(SEARCH_SLIDE_MS)),
-            modifier = Modifier.matchParentSize(),
-        ) {
-            Box(Modifier.fillMaxSize()) {
-                GlassBackdrop(backdrop, Modifier.matchParentSize())
-                Box(Modifier.matchParentSize().background(Color(0x33000000)))
-            }
-        }
-        // The results it last showed, so it folds up with them rather than with "nothing found" once the
-        // search is closed and the text cleared.
-        var shownResults by remember { mutableStateOf<List<CloudAlbum>>(emptyList()) }
-        SideEffect { if (query.isNotBlank()) shownResults = results }
-        AnimatedVisibility(
-            visible = open && blurred && query.isNotBlank(),
-            enter = expandVertically(tween(SEARCH_SLIDE_MS, easing = FastOutSlowInEasing), expandFrom = Alignment.Top) + fadeIn(tween(SEARCH_SLIDE_MS)),
-            exit = shrinkVertically(tween(SEARCH_SLIDE_MS, easing = FastOutSlowInEasing), shrinkTowards = Alignment.Top) + fadeOut(tween(SEARCH_SLIDE_MS)),
-            modifier = Modifier
-                .align(Alignment.TopEnd)
-                .padding(top = 14.px + TOOL_HIGH + 12.px, end = 50.px, bottom = 34.px)
-                .width(searchWide),
-        ) {
-            SearchResults(
-                results = shownResults,
-                collection = collection,
-                images = images,
-                backdrop = backdrop,
-                opened = searchState.opened,
-                firstResult = firstResult,
-                returnRow = returnRow,
-                field = field,
-                onOpen = { album ->
-                    searchState.opened = album.key
-                    onOpenAlbum(album)
-                },
-                onFocus = { inResults = it },
-                modifier = Modifier.fillMaxSize(),
-            )
-        }
-
-        val keysAlpha by animateFloatAsState(if (open) 0f else 1f, tween(SEARCH_SLIDE_MS), label = "keys")
         // The orders' names, read here because the menu is built in the key's click.
         val orderNames = WallOrder.entries.associateWith { stringResource(it.label) }
-        Box(Modifier.align(Alignment.TopEnd).padding(top = 14.px, end = 50.px)) {
-            Row(
-                Modifier.align(Alignment.CenterEnd).graphicsLayer { alpha = keysAlpha },
-                horizontalArrangement = Arrangement.spacedBy(8.px),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                ToolBox {
-                    ToolKey(
-                        onClick = {
-                            menu.open(
-                                title = "",
-                                // The order in force wears the tick, as on the desktop (LibrarySort_Click).
-                                choices = WallOrder.entries.map { o -> MenuTick(orderNames.getValue(o), ticked = o == order) { onOrder(o) } },
-                                returnTo = orderKey,
-                            )
-                        },
-                        modifier = Modifier.focusRequester(orderKey).focusProperties { canFocus = !open; down = if (carousel) firstCard else if (underKeys.index >= 0) underKeys.requester else FocusRequester.Default },
-                    ) { Glyph(Fa.SORT, TOOL_GLYPH, Ink.Key) }
-                }
-                if (ownShelf) {
-                    ToolBox {
-                        ToolKey(onClick = { favouritesOn = !favouritesOn }, modifier = Modifier.focusProperties { canFocus = !open; down = if (carousel) firstCard else if (underKeys.index >= 0) underKeys.requester else FocusRequester.Default }) {
-                            Glyph(Fa.HEART, TOOL_GLYPH, if (favourites) Ink.Loved else Ink.Unloved, regular = !favourites)
+        WallFind(
+            state = searchState,
+            results = results,
+            keyOf = { it.key },
+            backdrop = backdrop,
+            mini = mini,
+            keys = if (ownShelf) 2 else 1,
+            keysDown = underTools,
+            focusWall = { focusWall() },
+            onOpen = onOpenAlbum,
+            row = { album ->
+                FindRow(
+                    picture = {
+                        Box(Modifier.fillMaxSize().clip(RoundedCornerShape(6.px)).background(Ink.Well)) {
+                            val cover = collection.cover(album)
+                            if (cover != null) {
+                                CoverImage(cover, images, ContentScale.Crop, Modifier.fillMaxSize(), onShown = {})
+                            }
                         }
+                    },
+                    title = albumTitle(album),
+                    explicit = album.tracks.any { it.tags?.advisory == EXPLICIT },
+                    line = albumArtist(album),
+                )
+            },
+        ) { open ->
+            ToolBox {
+                ToolKey(
+                    onClick = {
+                        menu.open(
+                            title = "",
+                            // The order in force wears the tick, as on the desktop (LibrarySort_Click).
+                            choices = WallOrder.entries.map { o -> MenuTick(orderNames.getValue(o), ticked = o == order) { onOrder(o) } },
+                            returnTo = orderKey,
+                        )
+                    },
+                    modifier = Modifier.focusRequester(orderKey).focusProperties { canFocus = !open; down = underTools() },
+                ) { Glyph(Fa.SORT, TOOL_GLYPH, Ink.Key) }
+            }
+            if (ownShelf) {
+                ToolBox {
+                    ToolKey(onClick = { favouritesOn = !favouritesOn }, modifier = Modifier.focusProperties { canFocus = !open; down = underTools() }) {
+                        Glyph(Fa.HEART, TOOL_GLYPH, if (favourites) Ink.Loved else Ink.Unloved, regular = !favourites)
                     }
                 }
             }
-            WallSearch(
-                state = searchState,
-                wide = searchWide,
-                keysWide = searchWide - SEARCH_WIDE,
-                modifier = Modifier.align(Alignment.CenterEnd),
-                onOpen = { openSearch() },
-                keysDown = { if (carousel) firstCard else if (underKeys.index >= 0) underKeys.requester else FocusRequester.Default },
-                onLeave = { toResults() },
-                onEmptyBlur = { closeSearch(focusWall = false) },
-                field = field,
-            )
         }
 
         // A new order being worked out: the wall blurred under the turning record.
@@ -519,45 +399,229 @@ fun AlbumsScreen(
 
     RowMenu(menu)
 
-    // Nothing is focused when a screen opens, and the first arrow press would be spent finding something.
-    // Back from an album opened from the results finds them again, with the album it opened in focus.
+    // Nothing is focused when a screen opens, and the first arrow press would be spent finding something. With the
+    // search open (Back from an album opened from its rows) the search gives the focus out itself ([WallFind]).
     LaunchedEffect(Unit) {
-        when {
-            searchState.open -> {
-                withFrameNanos { }
-                backdrop.capture()
-                blurred = true
-                withFrameNanos { }
-                val target = when {
-                    results.any { it.key == searchState.opened } -> returnRow
-                    results.isNotEmpty() -> firstResult
-                    else -> field
-                }
-                runCatching { target.requestFocus() }
-            }
-            else -> runCatching { firstCard.requestFocus() }
-        }
+        if (!searchState.open) runCatching { firstCard.requestFocus() }
     }
 }
 
 /**
- * The albums matching the search, in a panel of the smoked glass under the tools, as wide as the field
- * and the keys beside it: each a row of the cover (88·s, corner 6) and the name and artist at the wall's
- * sizes, lit while the remote stands on it. OK opens the album's page. Up from the first goes back to
- * the field. With nothing found it says so.
+ * The search over a screen of covers (LibraryTools, PegasusChrome.WallFind): the album wall's, and the artists
+ * carousel's ([ArtistsScreen]). Drawn over the screen's covers, in its top right: the tool [tools], told whether
+ * the search is open, with the search key ([WallSearch]) to their left.
+ *
+ * The key opens into the field, which slides over the tools as they fade. The covers are blurred under
+ * `#33000000`, the mini player is covered, and [results] (what the caller found for the words typed) are listed in
+ * a panel of the smoked glass under the field ([SearchResults]), each drawn by [row], as the radio's station search
+ * covers its screen. The covers are not narrowed. OK on a row calls [onOpen]; Back from what it opened comes back to
+ * that row with the search still open, found by [keyOf].
+ *
+ * Back while the search is open: from the field with something typed it goes to the first result, and with
+ * nothing typed (or nothing found) it closes the search; from the results it closes the search. The keyboard takes
+ * the first Back itself, so its closing is treated as that Back. A Back that closes the search hands the focus to
+ * the covers first ([focusWall]). [keys] is how many tool keys the field slides over, and [keysDown] where Down
+ * from the search key goes.
  */
 @Composable
-private fun SearchResults(
-    results: List<CloudAlbum>,
-    collection: Collection,
-    images: ImageLoader,
+fun <T> BoxScope.WallFind(
+    state: WallSearchState,
+    results: List<T>,
+    keyOf: (T) -> String,
+    backdrop: Backdrop,
+    mini: MiniPlayerState,
+    keys: Int,
+    keysDown: () -> FocusRequester,
+    focusWall: () -> Unit,
+    onOpen: (T) -> Unit,
+    row: @Composable (T) -> Unit,
+    tools: @Composable (open: Boolean) -> Unit,
+) {
+    val query = state.query
+    val open = state.open
+    val field = remember { FocusRequester() }
+    val firstResult = remember { FocusRequester() }
+    val returnRow = remember { FocusRequester() }
+    val scope = rememberCoroutineScope()
+    // The open field takes the place of the tool keys, which a search does not use, and the panel under it is as
+    // wide.
+    val searchWide = SEARCH_WIDE + (TOOL_WIDE + 2.px + 8.px) * keys
+    // The blur is drawn only once it has been taken of the covers as they stand, so it never shows a picture of
+    // another screen, or of itself.
+    var blurred by remember { mutableStateOf(false) }
+    var inResults by remember { mutableStateOf(false) }
+
+    // The search covers the covers, the mini player with them.
+    DisposableEffect(open) {
+        if (open) mini.cover()
+        onDispose { if (open) mini.uncover() }
+    }
+
+    // Opened from the search key, with the keyboard up.
+    fun openSearch() {
+        scope.launch {
+            // The covers as they are drawn now, before anything covers them.
+            withFrameNanos { }
+            backdrop.capture()
+            state.focusField = true
+            state.showKeyboard = true
+            state.open = true
+            blurred = true
+        }
+    }
+
+    fun closeSearch(toWall: Boolean) {
+        if (toWall) focusWall()
+        state.close()
+        blurred = false
+        inResults = false
+    }
+
+    // A request for the focus made as the keyboard closes is spent waking the view's own focus, which the
+    // keyboard took; Compose then enters wherever it can (seen on the Amiko: the album under the field).
+    // Asked again a frame later, once the view has its focus, it lands. A no-op when the first one did.
+    fun focusTwice(target: FocusRequester, landed: () -> Boolean) {
+        runCatching { target.requestFocus() }
+        scope.launch {
+            withFrameNanos { }
+            if (!landed()) runCatching { target.requestFocus() }
+        }
+    }
+
+    fun toResults(): Boolean {
+        if (results.isEmpty()) return false
+        focusTwice(firstResult) { inResults }
+        return true
+    }
+
+    // The keyboard going away while the search is open, read off the window's insets every 150 ms: the
+    // keyboard takes the remote's first Back and the app hears nothing of it. (The window's focus does not
+    // change: the TV's keyboard leaves it with the app.) Typed and found: the first result. Typed, nothing
+    // found: the field. Nothing typed: the search closes.
+    // The activity's window, which the keyboard opens over, even where the screens are on a virtual display.
+    val view = LocalKeyboardView.current
+    val keyboardClosed by rememberUpdatedState {
+        when {
+            state.query.isBlank() -> closeSearch(toWall = true)
+            !toResults() -> focusTwice(field) { false }
+        }
+    }
+    LaunchedEffect(open) {
+        if (!open) return@LaunchedEffect
+        var seen = false
+        while (true) {
+            val up = ViewCompat.getRootWindowInsets(view)?.isVisible(WindowInsetsCompat.Type.ime()) == true
+            if (seen && !up) keyboardClosed()
+            seen = up
+            delay(KEYBOARD_POLL_MS)
+        }
+    }
+
+    BackHandler(enabled = open && LocalOnTop.current) {
+        when {
+            inResults -> closeSearch(toWall = true)
+            query.isNotBlank() && toResults() -> Unit
+            else -> closeSearch(toWall = true)
+        }
+    }
+
+    AnimatedVisibility(
+        visible = open && blurred,
+        enter = fadeIn(tween(SEARCH_SLIDE_MS)),
+        exit = fadeOut(tween(SEARCH_SLIDE_MS)),
+        modifier = Modifier.matchParentSize(),
+    ) {
+        Box(Modifier.fillMaxSize()) {
+            GlassBackdrop(backdrop, Modifier.matchParentSize())
+            Box(Modifier.matchParentSize().background(Color(0x33000000)))
+        }
+    }
+    // The results it last showed, so it folds up with them rather than with "nothing found" once the
+    // search is closed and the text cleared.
+    var shownResults by remember { mutableStateOf<List<T>>(emptyList()) }
+    SideEffect { if (query.isNotBlank()) shownResults = results }
+    AnimatedVisibility(
+        visible = open && blurred && query.isNotBlank(),
+        enter = expandVertically(tween(SEARCH_SLIDE_MS, easing = FastOutSlowInEasing), expandFrom = Alignment.Top) + fadeIn(tween(SEARCH_SLIDE_MS)),
+        exit = shrinkVertically(tween(SEARCH_SLIDE_MS, easing = FastOutSlowInEasing), shrinkTowards = Alignment.Top) + fadeOut(tween(SEARCH_SLIDE_MS)),
+        modifier = Modifier
+            .align(Alignment.TopEnd)
+            .padding(top = 14.px + TOOL_HIGH + 12.px, end = 50.px, bottom = 34.px)
+            .width(searchWide),
+    ) {
+        SearchResults(
+            results = shownResults,
+            keyOf = keyOf,
+            backdrop = backdrop,
+            opened = state.opened,
+            firstResult = firstResult,
+            returnRow = returnRow,
+            field = field,
+            onOpen = { item ->
+                state.opened = keyOf(item)
+                onOpen(item)
+            },
+            onFocus = { inResults = it },
+            row = row,
+            modifier = Modifier.fillMaxSize(),
+        )
+    }
+
+    val keysAlpha by animateFloatAsState(if (open) 0f else 1f, tween(SEARCH_SLIDE_MS), label = "keys")
+    Box(Modifier.align(Alignment.TopEnd).padding(top = 14.px, end = 50.px)) {
+        Row(
+            Modifier.align(Alignment.CenterEnd).graphicsLayer { alpha = keysAlpha },
+            horizontalArrangement = Arrangement.spacedBy(8.px),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            tools(open)
+        }
+        WallSearch(
+            state = state,
+            wide = searchWide,
+            keysWide = searchWide - SEARCH_WIDE,
+            modifier = Modifier.align(Alignment.CenterEnd),
+            onOpen = { openSearch() },
+            keysDown = keysDown,
+            onLeave = { toResults() },
+            onEmptyBlur = { closeSearch(toWall = false) },
+            field = field,
+        )
+    }
+
+    // Back from a page opened from the results finds them again, with the row it opened in focus.
+    LaunchedEffect(Unit) {
+        if (!state.open) return@LaunchedEffect
+        withFrameNanos { }
+        backdrop.capture()
+        blurred = true
+        withFrameNanos { }
+        val target = when {
+            results.any { keyOf(it) == state.opened } -> returnRow
+            results.isNotEmpty() -> firstResult
+            else -> field
+        }
+        runCatching { target.requestFocus() }
+    }
+}
+
+/**
+ * The matches of a search ([WallFind]), in a panel of the smoked glass under the tools, as wide as the field
+ * and the keys beside it: each a row drawn by [row] ([FindRow]), lit while the remote stands on it. OK opens
+ * the row's page. Up from the first goes back to the field. With nothing found it says so.
+ */
+@Composable
+private fun <T> SearchResults(
+    results: List<T>,
+    keyOf: (T) -> String,
     backdrop: Backdrop,
     opened: String?,
     firstResult: FocusRequester,
     returnRow: FocusRequester,
     field: FocusRequester,
-    onOpen: (CloudAlbum) -> Unit,
+    onOpen: (T) -> Unit,
     onFocus: (Boolean) -> Unit,
+    row: @Composable (T) -> Unit,
     modifier: Modifier,
 ) {
     GlassPanel(backdrop, 12.s, modifier.onFocusChanged { onFocus(it.hasFocus) }) {
@@ -572,17 +636,17 @@ private fun SearchResults(
                 verticalArrangement = Arrangement.spacedBy(4.s),
                 modifier = Modifier.fillMaxSize(),
             ) {
-                itemsIndexed(results, key = { _, album -> album.key }) { i, album ->
+                itemsIndexed(results, key = { _, item -> keyOf(item) }) { i, item ->
                     var lit by remember { mutableStateOf(false) }
                     val shape = RoundedCornerShape(8.px)
                     DeskButton(
-                        onClick = { onOpen(album) },
+                        onClick = { onOpen(item) },
                         corner = 8.px,
                         contentAlignment = Alignment.CenterStart,
                         modifier = Modifier
                             .then(if (i == 0) Modifier.focusRequester(firstResult) else Modifier)
-                            .then(if (album.key == opened) Modifier.focusRequester(returnRow) else Modifier)
-                            // The albums under the blur can take the focus, so the remote is kept in the panel.
+                            .then(if (keyOf(item) == opened) Modifier.focusRequester(returnRow) else Modifier)
+                            // The covers under the blur can take the focus, so the remote is kept in the panel.
                             .focusProperties {
                                 left = FocusRequester.Cancel
                                 right = FocusRequester.Cancel
@@ -594,25 +658,30 @@ private fun SearchResults(
                             .background(if (lit) Color(0x33FFFFFF) else Color.Transparent, shape)
                             .padding(10.s),
                     ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Box(Modifier.size(88.s).clip(RoundedCornerShape(6.px)).background(Ink.Well)) {
-                                val cover = collection.cover(album)
-                                if (cover != null) {
-                                    CoverImage(cover, images, ContentScale.Crop, Modifier.fillMaxSize(), onShown = {})
-                                }
-                            }
-                            Spacer(Modifier.width(16.s))
-                            Column(verticalArrangement = Arrangement.spacedBy(4.s)) {
-                                MarkedTitle(albumTitle(album), album.tracks.any { it.tags?.advisory == EXPLICIT }, ui(CARD_TITLE_TEXT, FontWeight.SemiBold), Ink.Card, maxLines = 2)
-                                Text(albumArtist(album), style = ui(CARD_LINE_TEXT), color = Ink.Dim, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            }
-                        }
+                        row(item)
                     }
                 }
             }
         }
     }
 }
+
+/** One row of a search's matches ([SearchResults]): the [picture] (88·s) and the [title] (with the E after it when
+ * [explicit]) over the [line], at the wall's sizes. */
+@Composable
+fun FindRow(picture: @Composable () -> Unit, title: String, explicit: Boolean, line: String) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(FIND_PICTURE)) { picture() }
+        Spacer(Modifier.width(16.s))
+        Column(verticalArrangement = Arrangement.spacedBy(4.s)) {
+            MarkedTitle(title, explicit, ui(CARD_TITLE_TEXT, FontWeight.SemiBold), Ink.Card, maxLines = 2)
+            Text(line, style = ui(CARD_LINE_TEXT), color = Ink.Dim, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+    }
+}
+
+/** The side of a picture in a search's row ([FindRow]). */
+val FIND_PICTURE: Dp get() = 88.s
 
 /** Albums in a row on the wall and lists on the playlists screen: 6, where the desktop's `round(8 / s)` is
  * 7 at 1080, so each cover is larger from a couch. */
@@ -673,16 +742,16 @@ fun WallCard(art: @Composable () -> Unit, title: String, line: String?, explicit
 }
 
 /**
- * The wall's search (LibraryTools): a tool key with the magnifier until it is pressed, then the field,
- * which slides out to the left from the key's place to [wide] over [SEARCH_SLIDE_MS], over the order and
- * favourites keys ([keysWide]), which fade out under it, and folds back the same way when the search
+ * The search's key and field (LibraryTools): a tool key with the magnifier until it is pressed, then the field,
+ * which slides out to the left from the key's place to [wide] over [SEARCH_SLIDE_MS], over the tool keys
+ * ([keysWide]), which fade out under it, and folds back the same way when the search
  * closes, drawn whole until it is the key again. The field is corner 6, `#1FFFFFFF` with a 1 px
  * `#26FFFFFF` edge, the magnifier and the text 19·s.
  *
  * [onOpen] is the key pressed; the field then takes the focus (and the keyboard, with
  * [WallSearchState.showKeyboard]) as it appears. Down on the field and the keyboard's search key call
  * [onLeave]. Losing the focus with nothing typed calls [onEmptyBlur]. The keyboard closing is watched by
- * the wall ([AlbumsScreen]), not here: the field does not keep the focus when the keyboard hides.
+ * the search around it ([WallFind]), not here: the field does not keep the focus when the keyboard hides.
  */
 @Composable
 private fun WallSearch(
