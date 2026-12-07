@@ -38,4 +38,10 @@ class ActsMatchingTest {
         assertEquals(50, names(many, "band").size)
         assertEquals("Band 1", names(many, "band").first())
     }
+
+    @Test
+    fun `the grid's search lists every match`() {
+        val many = (1..80).map { act("Band $it") }
+        assertEquals(80, actsMatching(many, { many.map { ArtistWall.searchKey(it.name) } }, "band", most = Int.MAX_VALUE).size)
+    }
 }

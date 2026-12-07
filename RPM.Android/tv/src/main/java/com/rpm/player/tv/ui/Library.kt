@@ -435,6 +435,8 @@ fun <T> BoxScope.WallFind(
     focusWall: () -> Unit,
     onOpen: (T) -> Unit,
     row: @Composable (T) -> Unit,
+    /** What the card says when nothing matches. */
+    noMatch: Int = R.string.Viz_LibraryNoMatch,
     tools: @Composable (open: Boolean) -> Unit,
 ) {
     val query = state.query
@@ -494,26 +496,12 @@ fun <T> BoxScope.WallFind(
         return true
     }
 
-    // The keyboard going away while the search is open, read off the window's insets every 150 ms: the
-    // keyboard takes the remote's first Back and the app hears nothing of it. (The window's focus does not
-    // change: the TV's keyboard leaves it with the app.) Typed and found: the first result. Typed, nothing
-    // found: the field. Nothing typed: the search closes.
-    // The activity's window, which the keyboard opens over, even where the screens are on a virtual display.
-    val view = LocalKeyboardView.current
-    val keyboardClosed by rememberUpdatedState {
+    // The keyboard taking the remote's first Back. Typed and found: the first result. Typed, nothing found: the
+    // field. Nothing typed: the search closes.
+    KeyboardClosing(open) {
         when {
             state.query.isBlank() -> closeSearch(toWall = true)
             !toResults() -> focusTwice(field) { false }
-        }
-    }
-    LaunchedEffect(open) {
-        if (!open) return@LaunchedEffect
-        var seen = false
-        while (true) {
-            val up = ViewCompat.getRootWindowInsets(view)?.isVisible(WindowInsetsCompat.Type.ime()) == true
-            if (seen && !up) keyboardClosed()
-            seen = up
-            delay(KEYBOARD_POLL_MS)
         }
     }
 
@@ -563,6 +551,7 @@ fun <T> BoxScope.WallFind(
             },
             onFocus = { inResults = it },
             row = row,
+            noMatch = noMatch,
             modifier = Modifier.fillMaxSize(),
         )
     }
@@ -608,7 +597,7 @@ fun <T> BoxScope.WallFind(
 /**
  * The matches of a search ([WallFind]), in a panel of the smoked glass under the tools, as wide as the field
  * and the keys beside it: each a row drawn by [row] ([FindRow]), lit while the remote stands on it. OK opens
- * the row's page. Up from the first goes back to the field. With nothing found it says so.
+ * the row's page. Up from the first goes back to the field. With nothing found it says so ([noMatch]).
  */
 @Composable
 private fun <T> SearchResults(
@@ -622,13 +611,14 @@ private fun <T> SearchResults(
     onOpen: (T) -> Unit,
     onFocus: (Boolean) -> Unit,
     row: @Composable (T) -> Unit,
+    noMatch: Int,
     modifier: Modifier,
 ) {
     GlassPanel(backdrop, 12.s, modifier.onFocusChanged { onFocus(it.hasFocus) }) {
         Box(Modifier.matchParentSize().background(GLASS_DIM))
         if (results.isEmpty()) {
             Box(Modifier.fillMaxSize().padding(24.s), contentAlignment = Alignment.Center) {
-                Text(stringResource(R.string.Viz_LibraryNoMatch), style = ui(18.ts), color = Color(0xCCFFFFFF), textAlign = TextAlign.Center)
+                Text(stringResource(noMatch), style = ui(18.ts), color = Color(0xCCFFFFFF), textAlign = TextAlign.Center)
             }
         } else {
             LazyColumn(
@@ -662,6 +652,28 @@ private fun <T> SearchResults(
                     }
                 }
             }
+        }
+    }
+}
+
+/**
+ * Calls [onClosed] when the TV's keyboard goes away while [watching], read off the window's insets every
+ * [KEYBOARD_POLL_MS]: the keyboard takes the remote's first Back and the app hears nothing of it. (The window's
+ * focus does not change: the TV's keyboard leaves it with the app.) The insets are the activity window's, which the
+ * keyboard opens over, even where the screens are on a virtual display.
+ */
+@Composable
+internal fun KeyboardClosing(watching: Boolean, onClosed: () -> Unit) {
+    val view = LocalKeyboardView.current
+    val closed by rememberUpdatedState(onClosed)
+    LaunchedEffect(watching) {
+        if (!watching) return@LaunchedEffect
+        var seen = false
+        while (true) {
+            val up = ViewCompat.getRootWindowInsets(view)?.isVisible(WindowInsetsCompat.Type.ime()) == true
+            if (seen && !up) closed()
+            seen = up
+            delay(KEYBOARD_POLL_MS)
         }
     }
 }
@@ -751,10 +763,11 @@ fun WallCard(art: @Composable () -> Unit, title: String, line: String?, explicit
  * [onOpen] is the key pressed; the field then takes the focus (and the keyboard, with
  * [WallSearchState.showKeyboard]) as it appears. Down on the field and the keyboard's search key call
  * [onLeave]. Losing the focus with nothing typed calls [onEmptyBlur]. The keyboard closing is watched by
- * the search around it ([WallFind]), not here: the field does not keep the focus when the keyboard hides.
+ * the search around it ([WallFind], [KeyboardClosing]), not here: the field does not keep the focus when the
+ * keyboard hides. With no [keysWide] it opens from its own place, beside keys that stay (the artists grid's).
  */
 @Composable
-private fun WallSearch(
+internal fun WallSearch(
     state: WallSearchState,
     wide: Dp,
     keysWide: Dp,
@@ -882,7 +895,7 @@ internal val TOOL_GLYPH = 18.ts
 private val SEARCH_TEXT = 19.ts
 
 /** The open field's width before it takes the place of the order and favourites keys. */
-private val SEARCH_WIDE = 360.s
+internal val SEARCH_WIDE = 360.s
 private const val SEARCH_SLIDE_MS = 240
 private const val KEYBOARD_POLL_MS = 150L
 

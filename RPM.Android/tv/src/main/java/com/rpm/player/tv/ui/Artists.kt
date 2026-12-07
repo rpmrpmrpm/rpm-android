@@ -36,6 +36,7 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -43,6 +44,7 @@ import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -126,7 +128,13 @@ fun ArtistsScreen(
 /**
  * The acts in a grid, [ARTIST_COLUMNS] to a row, each a round photograph ([FaceCard]) with the name under it.
  *
- * Left out against the desktop: the search field.
+ * The search key stands left of the sort key, as on the album wall, and opens into a field there; the sort key stays
+ * beside it. Unlike the album wall's search, the words typed narrow the grid itself, as on the desktop
+ * (ArtistsSearch_TextChanged): once the typing has settled for [SEARCH_SETTLE_MS], only the acts whose name holds
+ * every word are shown ([actsMatching], all of them), from the top, and the alphabet follows them. With none, the
+ * grid says nothing matches. Back in the field (the keyboard takes the first) gives the focus to the grid when
+ * something is typed and found; with nothing typed it closes the field, and with nothing found the next Back does.
+ * Down from the field goes to the grid too.
  *
  * In name order an alphabet stands down the right edge ([AlphabetLadder]). Right from the last
  * column enters it and it grows; Up and Down step through the letters and scroll the list so the row of the letter's
@@ -134,7 +142,7 @@ fun ArtistsScreen(
  */
 @Composable
 private fun ArtistsGrid(
-    shown: List<ArtistWallItem>,
+    all: List<ArtistWallItem>,
     order: ArtistOrdering,
     collection: Collection,
     images: ImageLoader,
@@ -143,6 +151,20 @@ private fun ArtistsGrid(
     mini: MiniPlayerState,
     onOpenArtist: (ArtistWallItem) -> Unit,
 ) {
+    val search = state.artistSearch
+    // The words the grid is narrowed by: what is typed, once it has stood for [SEARCH_SETTLE_MS], so the grid is not
+    // laid out again for every letter.
+    var settled by remember { mutableStateOf(search.query) }
+    LaunchedEffect(search.query) {
+        // A cleared field gives the whole grid back at once.
+        if (search.query.isNotBlank() && search.query != settled) delay(SEARCH_SETTLE_MS)
+        settled = search.query
+    }
+    val keys = remember(all) { lazy { all.map { ArtistWall.searchKey(it.name) } } }
+    // The acts on show: every act, or those holding every word typed.
+    val shown = remember(all, settled) {
+        if (settled.isBlank()) all else actsMatching(all, { keys.value }, settled, most = Int.MAX_VALUE)
+    }
     val grid = rememberLazyGridState()
     // The side in pixels a card draws its photograph at, told by the cards themselves, for the decode ahead.
     var faceEdge by remember { mutableIntStateOf(0) }
@@ -185,9 +207,54 @@ private fun ArtistsGrid(
     }
     BackHandler(enabled = onLadder && LocalOnTop.current) { runCatching { letterHead.requestFocus() } }
 
+    // The top card, from the field. Asked again a frame later: a request made as the keyboard closes is spent waking
+    // the view's own focus, which the keyboard took (see [WallFind]). With the top card scrolled away, the grid goes
+    // back to its top first.
+    fun focusTop() {
+        val now = runCatching { first.requestFocus() }.getOrDefault(false)
+        scope.launch {
+            if (!now) grid.scrollToItem(0)
+            withFrameNanos { }
+            if (!topHolds) runCatching { first.requestFocus() }
+        }
+    }
+    // Leaving the field: to the grid when something is typed and found, which keeps the field open. With nothing
+    // typed the field closes, the focus going to the grid first so that Compose does not look for a new place.
+    // Typed and nothing found, the field keeps the focus as the keyboard closes, so the words can be read against
+    // the empty grid; a Back after that ([closeOnNothing]) closes the field and gives the whole grid back.
+    fun leaveField(closeOnNothing: Boolean) {
+        val found = search.query.isNotBlank() && actsMatching(all, { keys.value }, search.query, most = 1).isNotEmpty()
+        when {
+            found -> {
+                settled = search.query
+                focusTop()
+            }
+            search.query.isBlank() || closeOnNothing -> {
+                if (search.query.isBlank() && shown.isNotEmpty()) focusTop()
+                settled = ""
+                search.close()
+                scope.launch {
+                    withFrameNanos { }
+                    focusTop()
+                }
+            }
+        }
+    }
+    var inField by remember { mutableStateOf(false) }
+    KeyboardClosing(search.open) { leaveField(closeOnNothing = false) }
+    BackHandler(enabled = search.open && inField && LocalOnTop.current) { leaveField(closeOnNothing = true) }
+    // New words show the grid from its top. Not on the way in: Back from a page keeps the grid where it was.
+    var narrowedOnce by remember { mutableStateOf(false) }
+    LaunchedEffect(settled) {
+        if (narrowedOnce) grid.scrollToItem(0)
+        narrowedOnce = true
+    }
+
     Box(Modifier.fillMaxSize()) {
         if (shown.isEmpty()) {
-            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Message(stringResource(R.string.Rpm_Library_Empty)) }
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                Message(stringResource(if (all.isEmpty()) R.string.Rpm_Library_Empty else R.string.Artists_NoMatch))
+            }
         } else {
             LazyVerticalGrid(
                 state = grid,
@@ -264,7 +331,27 @@ private fun ArtistsGrid(
         val sortName = stringResource(R.string.Viz_ArtistsSort)
         // The orders' names, read here because the menu is built in the key's click.
         val orderNames = ArtistOrdering.entries.associateWith { stringResource(orderLabel(it)) }
-        Box(Modifier.align(Alignment.TopEnd).padding(top = 14.px, end = 50.px)) {
+        val underTools = { if (underKeys.index >= 0) underKeys.requester else FocusRequester.Default }
+        Row(
+            Modifier.align(Alignment.TopEnd).padding(top = 14.px, end = 50.px),
+            horizontalArrangement = Arrangement.spacedBy(8.px),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            WallSearch(
+                state = search,
+                wide = SEARCH_WIDE,
+                keysWide = 0.px,
+                modifier = Modifier.onFocusChanged { inField = search.open && it.hasFocus },
+                onOpen = {
+                    search.focusField = true
+                    search.showKeyboard = true
+                    search.open = true
+                },
+                keysDown = underTools,
+                onLeave = { leaveField(closeOnNothing = false) },
+                onEmptyBlur = { search.close() },
+                field = remember { FocusRequester() },
+            )
             ToolBox {
                 ToolKey(
                     onClick = {
@@ -282,7 +369,7 @@ private fun ArtistsGrid(
                             returnTo = orderKey,
                         )
                     },
-                    modifier = Modifier.focusRequester(orderKey).focusProperties { down = if (underKeys.index >= 0) underKeys.requester else FocusRequester.Default }.semantics { contentDescription = sortName },
+                    modifier = Modifier.focusRequester(orderKey).focusProperties { down = underTools() }.semantics { contentDescription = sortName },
                 ) { Glyph(Fa.SORT, TOOL_GLYPH, Ink.Key) }
             }
         }
@@ -426,6 +513,7 @@ private fun ArtistsCarousel(
                     line = albumCount(act.own.size),
                 )
             },
+            noMatch = R.string.Artists_NoMatch,
         ) { open ->
             ToolBox {
                 ToolKey(
@@ -482,11 +570,11 @@ private fun BoxScope.RingFace(act: ArtistWallItem, collection: Collection, image
 }
 
 /**
- * The acts of [shown] whose name holds every word of [query], in the order of [shown], at most [FIND_MOST]. Names
+ * The acts of [shown] whose name holds every word of [query], in the order of [shown], at most [most]. Names
  * and words are compared as the artists search compares them ([ArtistWall.searchKey]: case, accents and everything
  * but letters and digits folded away). [keys] gives every act's name so folded, in the order of [shown].
  */
-internal fun actsMatching(shown: List<ArtistWallItem>, keys: () -> List<String>, query: String): List<ArtistWallItem> {
+internal fun actsMatching(shown: List<ArtistWallItem>, keys: () -> List<String>, query: String, most: Int = FIND_MOST): List<ArtistWallItem> {
     val words = query.split(' ', '\t').map(ArtistWall::searchKey).filter { it.isNotEmpty() }
     if (words.isEmpty()) return emptyList()
     val folded = keys()
@@ -494,7 +582,7 @@ internal fun actsMatching(shown: List<ArtistWallItem>, keys: () -> List<String>,
     for (i in shown.indices) {
         if (words.all { it in folded[i] }) {
             found += shown[i]
-            if (found.size == FIND_MOST) break
+            if (found.size == most) break
         }
     }
     return found
@@ -510,6 +598,9 @@ private fun keptAct(before: List<ArtistWallItem>, front: Int, now: List<ArtistWa
 
 /** How many acts the carousel's search lists at most. */
 private const val FIND_MOST = 50
+
+/** How long the typing in the grid's search field stands before the grid is narrowed: the desktop's. */
+private const val SEARCH_SETTLE_MS = 220L
 
 /** The letters of the list in name order and where each begins. [starts] holds, for each of [letters], the place in
  * the list of the first act filed under it. */
