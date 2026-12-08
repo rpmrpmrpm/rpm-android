@@ -50,17 +50,20 @@ import com.rpm.player.phone.ui.CoverCorner
 import kotlin.math.ceil
 
 /**
- * Suggested by staff, on the radio home: each group of stations the admin marked as a suggestion ([StationGroup]), in
- * the admin's order. A group is a glass card with the group's banner picture, and a row of the group's stations that lies
- * over the foot of the card. The stations are drawn as on the other shelves of the radio home ([ShelfRow]).
+ * Suggested by staff, on the radio home: one of the groups of stations the admin marked as a suggestion ([StationGroup]).
+ * The radio home shows a different group on each launch of the app
+ * ([com.rpm.player.core.radio.RadioHomePicks.staffGroup]); the group's page lists the others. The group is a glass card
+ * with the group's banner picture, and a row of the group's stations that lies over the foot of the card. The stations
+ * are drawn as on the other shelves of the radio home ([ShelfRow]).
  *
- * @param groups each group with its stations as they are shown, none of them empty.
- * @param backdrop what the cards frost while their picture is not there yet: the page's ground.
- * @param onOpenGroup opens a group's page ([StationGroupPage]): a tap on its card.
+ * @param stations the group's stations as they are shown, not empty.
+ * @param backdrop what the card frosts while its picture is not there yet: the page's ground.
+ * @param onOpenGroup opens the group's page ([StationGroupPage]): a tap on its card.
  */
 @Composable
 internal fun StaffPicks(
-    groups: List<Pair<StationGroup, List<RadioStation>>>,
+    group: StationGroup,
+    stations: List<RadioStation>,
     backdrop: Backdrop,
     images: ImageLoader,
     logoStamp: String,
@@ -69,9 +72,7 @@ internal fun StaffPicks(
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         BasicText(stringResource(R.string.Radio_HomeStaffPicks), Modifier.padding(horizontal = 20.dp), style = display(19f).copy(color = Color.White))
-        Column(verticalArrangement = Arrangement.spacedBy(SECTIONS_APART)) {
-            for ((group, stations) in groups) SuggestedGroup(group, stations, backdrop, images, logoStamp, onTune, onOpenGroup)
-        }
+        SuggestedGroup(group, stations, backdrop, images, logoStamp, onTune, onOpenGroup)
     }
 }
 

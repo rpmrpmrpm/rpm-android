@@ -133,6 +133,14 @@ object RadioHomePicks {
     }
 
     /**
+     * The one suggested group the radio home shows on the [launch]th launch of the app, counted from 1. The groups take
+     * turns in the admin's order, one launch each, so a person who opens the app again sees the next one. Null when
+     * there are none.
+     */
+    fun <T> staffGroup(groups: List<T>, launch: Int): T? =
+        if (groups.isEmpty()) null else groups[Math.floorMod(launch - 1, groups.size)]
+
+    /**
      * The quick selection: what the person pinned, in the order they pinned it, then [savedMost] of their saved stations,
      * then the suggestions. Pass the saved stations in the order to take them ([mostHeard]).
      */

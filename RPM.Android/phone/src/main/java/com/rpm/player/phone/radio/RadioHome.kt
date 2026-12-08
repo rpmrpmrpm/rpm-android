@@ -132,8 +132,9 @@ private const val ANSWER_RETRY_MS = 10_000L
  *   on any station pins it here ([StationHolds]).
  * - **A row of the saved stations**: every one of them, the one saved or heard most recently first
  *   ([RadioHomePicks.savedRow]), drawn as the local stations are. Left out while there are none.
- * - **Suggested by staff**: each group of stations the admin marked as a suggestion, as a glass card with the group's
- *   banner picture and a row of its stations over the foot of the card ([StaffPicks]). Left out while there are none.
+ * - **Suggested by staff**: one of the groups of stations the admin marked as a suggestion, a different one on each
+ *   launch of the app ([RadioHomePicks.staffGroup]), as a glass card with the group's banner picture and a row of its
+ *   stations over the foot of the card ([StaffPicks]). Left out while there are none.
  * - **A row of local stations**: the most played stations of the listener's country. Left out when the directory has
  *   none for that country: the stations read then are the world's, and the last row already shows those.
  * - **A row of the world's most played stations**, without the local ones.
@@ -145,6 +146,8 @@ private const val ANSWER_RETRY_MS = 10_000L
  *
  * @param pinned the stations pinned to Quick selection, in the order they were pinned.
  * @param onScreen whether this page is the one showing: the banner turns only then.
+ * @param launch this launch of the app, counted from 1 ([com.rpm.player.phone.PhoneSettings.countLaunch]): it decides
+ * which suggested group is shown.
  * @param onOpenGroup opens a suggested group's page ([StationGroupPage]).
  */
 @Composable
@@ -155,6 +158,7 @@ fun RadioHome(
     pinned: List<RadioStation>,
     bottomRoom: Dp,
     onScreen: Boolean,
+    launch: Int,
     onTune: (RadioStation) -> Unit,
     onOpenTuner: () -> Unit,
     onOpenGroup: (StationGroup) -> Unit,
@@ -217,6 +221,9 @@ fun RadioHome(
     val staffPicks = remember(suggestionAnswers, rules) {
         suggestionAnswers.map { (group, stations) -> group to rules.shown(stations) }.filter { it.second.isNotEmpty() }
     }
+    // The section shows one group, and the groups take turns from one launch to the next. The banner still takes its
+    // staff stations from every group.
+    val staffPick = remember(staffPicks, launch) { RadioHomePicks.staffGroup(staffPicks, launch) }
     val today = remember { LocalDate.now().toEpochDay() }
     val staffStations = remember(staffPicks, today) { RadioHomePicks.staff(staffPicks.map { it.second }, today) }
     // The stations with a card picture of their own first, those that also have a description from the admin before
@@ -301,7 +308,7 @@ fun RadioHome(
             if (savedRow.isNotEmpty()) {
                 StationShelf(stringResource(R.string.Radio_HomeSavedStations), savedRow, images, rules.logoStamp, onTune)
             }
-            if (staffPicks.isNotEmpty()) StaffPicks(staffPicks, ground, images, rules.logoStamp, onTune, onOpenGroup)
+            staffPick?.let { (group, stations) -> StaffPicks(group, stations, ground, images, rules.logoStamp, onTune, onOpenGroup) }
             if (local.isNotEmpty()) StationShelf(stringResource(R.string.Radio_HomeLocal), local, images, rules.logoStamp, onTune)
             if (popular.isNotEmpty()) StationShelf(stringResource(R.string.Radio_HomePopular), popular, images, rules.logoStamp, onTune)
             when {

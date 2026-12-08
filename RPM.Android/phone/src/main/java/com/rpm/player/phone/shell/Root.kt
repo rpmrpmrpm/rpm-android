@@ -1041,6 +1041,8 @@ private fun Shell(services: Services, settings: PhoneSettings, ready: LibrarySta
                                 pinned = settings.pinnedStations,
                                 bottomRoom = chrome,
                                 onScreen = tab == Tab.Radio && radioOpened.isEmpty(),
+                                // Counted once per process: every call gives the same number.
+                                launch = remember { settings.countLaunch() },
                                 onTune = homeActions.onTune,
                                 onOpenTuner = { radioOpened = radioOpened + RADIO_TUNER },
                                 onOpenGroup = openGroup,

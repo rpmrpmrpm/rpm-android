@@ -67,6 +67,14 @@ class RadioHomePicksTest {
     }
 
     @Test
+    fun `the suggested groups take turns on the radio home, one launch each`() {
+        val groups = listOf("pinguin", "other", "third")
+        assertEquals(listOf("pinguin", "other", "third", "pinguin"), (1..4).map { RadioHomePicks.staffGroup(groups, it) })
+        assertEquals("pinguin", RadioHomePicks.staffGroup(listOf("pinguin"), 7))
+        assertEquals(null, RadioHomePicks.staffGroup(emptyList<String>(), 1))
+    }
+
+    @Test
     fun `a folded entry counts as the station it is folded into`() {
         val quick = RadioHomePicks.quick(
             pinned = listOf(station("main", folded = listOf("other"))),
