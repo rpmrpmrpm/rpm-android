@@ -626,7 +626,7 @@ class PhoneSettings(context: Context) {
     fun pinStation(station: RadioStation, on: Boolean) {
         val others = pinnedStations.filterNot { station.answersTo(it.uuid) }
         // Kept as the directory files it: the folded entries and the admin's edit are worked out again when it is shown.
-        val kept = station.copy(shownName = null, otherLogos = emptyList(), alsoFiledAs = emptyList(), edit = null)
+        val kept = station.copy(shownName = null, otherLogos = emptyList(), alsoFiledAs = emptyList(), mergedFrom = emptyList(), edit = null)
         pinnedStations = if (on) (others + kept).takeLast(PINNED_STATIONS) else others
         prefs.edit().putString(KEY_RADIO_PINNED, WireJson.encodeToString(ListSerializer(RadioStation.serializer()), pinnedStations)).apply()
     }

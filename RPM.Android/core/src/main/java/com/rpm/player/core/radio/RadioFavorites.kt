@@ -54,7 +54,7 @@ class RadioFavorites(
             mutex.withLock {
                 readOnce()
                 // Saved without what folding added. That is never saved.
-                val plain = station.copy(shownName = null, otherLogos = emptyList(), alsoFiledAs = emptyList())
+                val plain = station.copy(shownName = null, otherLogos = emptyList(), alsoFiledAs = emptyList(), mergedFrom = emptyList())
                 settle(ledger.changed(plain, saved = !ledger.holds(station.uuid), now = clock()))
             }
         }

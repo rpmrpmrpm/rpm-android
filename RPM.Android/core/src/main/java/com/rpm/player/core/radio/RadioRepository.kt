@@ -34,9 +34,9 @@ sealed interface Essential {
  * stations shown with a different title, tags or description ([edits], by lower-case uuid).
  */
 data class StationRules(val hidden: Set<String>, val logoStamp: String, val edits: Map<String, StationEdit>, val cards: StationCards) {
-    /** Hidden only when the station and every entry folded into it are hidden, as on the desktop. */
-    fun hides(station: RadioStation): Boolean =
-        station.uuid.lowercase() in hidden && station.alsoFiledAs.all { it.lowercase() in hidden }
+    /** Whether the admin hid this one directory entry. Asked of each entry, not of a station as the list
+     * shows it: a folded station loses only its hidden entries ([RadioResults.withoutHidden]). */
+    fun isHidden(uuid: String): Boolean = uuid.lowercase() in hidden
 
     /** The admin's edit for [station]: its own entry's, else the first folded entry's that has one (the
      * desktop's `StationEdits.Set.Of`). The admin saves an edit under every entry of a station, so the
@@ -53,11 +53,11 @@ data class StationRules(val hidden: Set<String>, val logoStamp: String, val edit
         return if (edit == station.edit) station else station.copy(edit = edit)
     }
 
-    /** [stations] without the hidden ones, carrying their edits, with the full name given where two
-     * would print the same. Apply this when a row is drawn, not when an answer is stored: the rules can
-     * change after the answer is stored. */
+    /** [stations] without the hidden streams ([RadioResults.withoutHidden]), carrying their edits, with the
+     * full name given where two would print the same. Apply this when a row is drawn, not when an answer is
+     * stored: the rules can change after the answer is stored. */
     fun shown(stations: List<RadioStation>): List<RadioStation> =
-        RadioNames.distinguish(stations.filterNot(::hides).map(::edited))
+        RadioNames.distinguish(RadioResults.withoutHidden(stations, ::isHidden).map(::edited))
 
     /** The uuids of the stations the admin filed under [genre] by their tags, in a stable order. A genre
      * search adds them to the directory's answer, because the directory is asked by its own tags and

@@ -1,7 +1,6 @@
 package com.rpm.player.core.radio
 
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -58,10 +57,10 @@ class RadioTest {
     }
 
     @Test
-    fun `a station is hidden only when it and every entry folded into it are hidden`() {
-        val folded = station("a", "X", "https://x.example").copy(alsoFiledAs = listOf("b"))
-        assertFalse(StationRules(setOf("a"), "", emptyMap(), StationCards.NONE).hides(folded))
-        assertTrue(StationRules(setOf("a", "b"), "", emptyMap(), StationCards.NONE).hides(folded))
+    fun `a station that was not folded is hidden only when it and every uuid it carries are hidden`() {
+        val saved = station("a", "X", "https://x.example").copy(alsoFiledAs = listOf("b"))
+        assertEquals(listOf(saved), StationRules(setOf("a"), "", emptyMap(), StationCards.NONE).shown(listOf(saved)))
+        assertTrue(StationRules(setOf("a", "b"), "", emptyMap(), StationCards.NONE).shown(listOf(saved)).isEmpty())
     }
 
     @Test

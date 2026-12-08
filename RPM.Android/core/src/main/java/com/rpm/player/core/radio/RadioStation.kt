@@ -52,6 +52,11 @@ data class RadioStation(
     @Transient val otherLogos: List<String> = emptyList(),
     /** The uuids of the other entries folded into this one. */
     @Transient val alsoFiledAs: List<String> = emptyList(),
+    /** The directory entries this station was folded from, its own entry among them. Empty when nothing was
+     * folded into it. The admin can hide some entries of a station, for example its 32k copy, and keep the
+     * others; [RadioResults.withoutHidden] takes the hidden entries out of this list and folds the rest again,
+     * so the station plays only the streams that are left. */
+    @Transient val mergedFrom: List<RadioStation> = emptyList(),
     /** The admin's edit, applied when the station is drawn ([StationRules.shown]). [name] and [tags]
      * stay the directory's, so a favourite is saved and folded as the directory files it. */
     @Transient val edit: StationEdit? = null,

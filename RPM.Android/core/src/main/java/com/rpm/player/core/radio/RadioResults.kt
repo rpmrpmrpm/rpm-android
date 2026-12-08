@@ -7,7 +7,8 @@ import java.net.URI
  * bitrate, per person who added it). Same rules as `RadioResults.OnePerStation` in RPM.Core: entries are
  * joined when they share a folded name in the same country, or the same stream address in the same
  * country. The group keeps its first position, the reachable entry with the highest bitrate supplies
- * the stream, and the other entries' uuids go into [RadioStation.alsoFiledAs] (the hidden rule needs them).
+ * the stream, the other entries' uuids go into [RadioStation.alsoFiledAs], and every entry of the group goes
+ * into [RadioStation.mergedFrom] (the hidden rule, [withoutHidden], needs them).
  *
  * The desktop also ranks the group's logos by `RadioLogo.Rank`. Here the kept entry's logo comes
  * first and the others follow in the order found. The rpm API's own logo is asked for first anyway
@@ -90,8 +91,55 @@ object RadioResults {
         return kept
     }
 
+    /**
+     * [stations] without the streams the admin has hidden. [isHidden] says whether one directory entry is
+     * hidden, by its uuid.
+     *
+     * A folded station ([RadioStation.mergedFrom] is not empty) loses only its hidden entries. The entries
+     * that are left are folded again ([onePerStation]), so the station plays the best stream that is not
+     * hidden, and it leaves the list when every entry is hidden. So the admin can hide the 32k and 64k
+     * copies of a station and keep its 192k stream, and a hidden stream is never played.
+     *
+     * A station that was not folded, such as a favourite or a heard station, is one stream somebody chose.
+     * It leaves the list only when its own uuid and every uuid in [RadioStation.alsoFiledAs] are hidden;
+     * playing a different stream instead would silently retune it.
+     *
+     * The order is kept. Where the entries that are left no longer belong together (the hidden entry was
+     * what joined them), each part takes the place of the station it came from. [stations] itself is
+     * returned when nothing is hidden.
+     *
+     * The desktop's `RadioResults.WithoutHidden` (RPM.Core) and the iPhone's RPMRadio have the same rule.
+     * Change all three together, so the apps agree on which stations are hidden.
+     */
+    fun withoutHidden(stations: List<RadioStation>, isHidden: (String) -> Boolean): List<RadioStation> {
+        // Copied only when something changes, so a list with nothing hidden is returned as it is.
+        var shown: ArrayList<RadioStation>? = null
+        for ((i, station) in stations.withIndex()) {
+            val instead: List<RadioStation>? = if (station.mergedFrom.isEmpty()) {
+                if (isHidden(station.uuid) && station.alsoFiledAs.all(isHidden)) emptyList() else null
+            } else {
+                val left = station.mergedFrom.filterNot { isHidden(it.uuid) }
+                when {
+                    left.size == station.mergedFrom.size -> null
+                    left.isEmpty() -> emptyList()
+                    else -> onePerStation(left)
+                }
+            }
+            if (instead == null) {
+                shown?.add(station)
+                continue
+            }
+            val copy = shown ?: ArrayList<RadioStation>(stations.size).apply { addAll(stations.subList(0, i)) }
+            copy.addAll(instead)
+            shown = copy
+        }
+        return shown ?: stations
+    }
+
     private fun better(kept: RadioStation, other: RadioStation): RadioStation {
         val winner = if (rank(other) > rank(kept)) other else kept
+        // The original entries of both, for withoutHidden. An entry that was not folded yet stands for itself.
+        val merged = rowsOf(kept) + rowsOf(other)
         val filed = ArrayList<String>(4)
         for (source in listOf(kept, other)) {
             for (id in source.alsoFiledAs + source.uuid) {
@@ -108,8 +156,12 @@ object RadioResults {
             favicon = logos.firstOrNull() ?: winner.favicon,
             otherLogos = logos.drop(1),
             alsoFiledAs = filed,
+            mergedFrom = merged,
         )
     }
+
+    private fun rowsOf(station: RadioStation): List<RadioStation> =
+        station.mergedFrom.ifEmpty { listOf(station) }
 
     private fun drawable(url: String?): Boolean =
         url != null && (url.startsWith("http://", ignoreCase = true) || url.startsWith("https://", ignoreCase = true))

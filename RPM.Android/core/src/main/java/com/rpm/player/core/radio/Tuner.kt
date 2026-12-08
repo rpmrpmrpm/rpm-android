@@ -171,9 +171,9 @@ class Tuner(
                 answer is TunerAnswer.Listed -> answer.stations
                 else -> emptyList()
             }
-            // Hidden ones are removed first, then each station gets its edit, so the genre filter reads the
-            // admin's tags and the order and the names read the admin's title.
-            val shown = listed.filterNot(rules::hides).map(rules::edited)
+            // Hidden streams are removed first ([RadioResults.withoutHidden]), then each station gets its edit,
+            // so the genre filter reads the admin's tags and the order and the names read the admin's title.
+            val shown = RadioResults.withoutHidden(listed, rules::isHidden).map(rules::edited)
             val kept = settings.sieve.through(shown)
             val stations = RadioNames.distinguish(settings.order.sort(kept))
             val empty = when {

@@ -71,7 +71,7 @@ class StationListens(private val file: File, private val scope: CoroutineScope, 
                 val key = station.uuid.lowercase()
                 val was = heard[key]
                 heard[key] = ListenRow(
-                    station = station.copy(shownName = null, otherLogos = emptyList(), alsoFiledAs = emptyList()),
+                    station = station.copy(shownName = null, otherLogos = emptyList(), alsoFiledAs = emptyList(), mergedFrom = emptyList()),
                     heardSeconds = (was?.heardSeconds ?: 0.0) + seconds,
                     tunes = (was?.tunes ?: 0) + if (newTune) 1 else 0,
                     lastHeardAt = clock() / 1000,
