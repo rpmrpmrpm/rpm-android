@@ -34,7 +34,11 @@ import kotlin.math.roundToInt
  * face (the face is outside the window, or its eyes are under the status bar). The first square that is not
  * skipped fills the frame from its top. If every square is skipped, the first wide photograph is cropped
  * around its faces ([SaliencyCrop]). If there is no such photograph, the first skipped square is shown
- * anyway. Faces are found with ML Kit's bundled model, on a copy at most 512 pixels long. The iPhone app
+ * anyway.
+ *
+ * **A frame at least [WIDE_FRAME] times as wide as it is tall takes the wide photograph first**, as the cards and the
+ * artist's band are on a phone on its side: a square cut to that frame would keep only a thin strip of its height. The
+ * squares follow there if the artist has no wide photograph or it cannot be read. The iPhone app has no frame this wide. Faces are found with ML Kit's bundled model, on a copy at most 512 pixels long. The iPhone app
  * also finds the point of attention in a picture with no face. This Android app has no model for that, so
  * a picture with no face is filled from its top.
  *
@@ -91,6 +95,16 @@ class Portraits(private val context: Context, private val images: ImageLoader, p
         val said = answer.art
         // A choice is kept only from a whole answer in which every square looked at could be read.
         var settles = answer.whole
+        // The first wide photograph, cropped around its faces.
+        val wide: suspend () -> Bitmap? = {
+            said.backgrounds.firstOrNull()?.let { backdrop ->
+                cut(backdrop, scene, Fit.FindTheFace)?.also {
+                    if (settles) lock.withLock { settled[ask] = backdrop to Fit.FindTheFace }
+                }
+            }
+        }
+        val wideFirst = scene.aspect >= WIDE_FRAME
+        if (wideFirst) wide()?.let { return it }
         var covered: String? = null
         for (square in said.thumbs.take(SQUARES_READ)) {
             val photograph = load(square)
@@ -109,12 +123,7 @@ class Portraits(private val context: Context, private val images: ImageLoader, p
             if (settles) lock.withLock { settled[ask] = square to Fit.FillFromTop }
             return picture
         }
-        said.backgrounds.firstOrNull()?.let { backdrop ->
-            cut(backdrop, scene, Fit.FindTheFace)?.let { picture ->
-                if (settles) lock.withLock { settled[ask] = backdrop to Fit.FindTheFace }
-                return picture
-            }
-        }
+        if (!wideFirst) wide()?.let { return it }
         // Nothing else can be shown. This result is not stored, because a backdrop that fails to load now may load
         // later.
         return covered?.let { cut(it, scene, Fit.FillFromTop) }
@@ -250,6 +259,9 @@ class Portraits(private val context: Context, private val images: ImageLoader, p
 
         /** How many cuts are kept. */
         const val KEEP = 8
+
+        /** The shape, width over height, from which a frame takes the wide photograph before the squares. */
+        const val WIDE_FRAME = 1.6
     }
 }
 

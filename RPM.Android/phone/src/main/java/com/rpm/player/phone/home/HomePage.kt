@@ -794,7 +794,8 @@ private fun BannerCardView(
     val cover: Any? = album?.let { collection.cover(it) } ?: list?.let { collection.cover(it) }
     val portraits = (LocalContext.current.applicationContext as PhoneApplication).portraits
     // The artist's square photograph, if its face is clear of the frame. Otherwise the backdrop, cropped around the
-    // faces. This is what the iPhone's card asks for (`BackdropStore.portrait`).
+    // faces. This is what the iPhone's card asks for (`BackdropStore.portrait`). On a phone on its side the card is
+    // wide, and the backdrop comes first ([Portraits]).
     // Whether the photograph has been looked for, found or not: the front card is drawn once it has (`onReady`).
     var looked by remember(album?.key, scene, cardPicture) { mutableStateOf(false) }
     val context = LocalContext.current
