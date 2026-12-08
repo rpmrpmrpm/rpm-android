@@ -1000,9 +1000,10 @@ private class RevealStation(private val air: Float) : androidx.compose.foundatio
  * sizes, where the desktop has 14 and 12.
  *
  * The essential row's wide cards ([wide], 16:9) are dressed differently: the card picture the admin chose ([picture],
- * cropped to the card's middle) under a wash in the logo's own main colour, or the room (softened,
- * [ESSENTIAL_SOFTEN]) where there is no picture, with no logo drawn over it (the admin's pictures carry the station's
- * own mark); and under it, centred, the name and what the station is ([blurbs]), or its country where nothing says.
+ * cropped to the card's middle) under a wash in the logo's own main colour, with no logo drawn over it (the admin's
+ * pictures carry the station's own mark). Where there is no picture, the room (softened, [ESSENTIAL_SOFTEN]) with the
+ * logo well in its middle, as the desktop draws it; without the well the card would show no sign of the station. Under
+ * the card, centred, the name and what the station is ([blurbs]), or its country where nothing says.
  */
 @Composable
 private fun StationCard(
@@ -1074,6 +1075,8 @@ private fun WideStationCard(
                 if (picture != null) {
                     CoverImage(picture, images, ContentScale.Crop, Modifier.matchParentSize(), onShown = {})
                     Box(Modifier.matchParentSize().background(tint?.copy(alpha = PICTURE_TINT) ?: CARD_PICTURE_VEIL))
+                } else {
+                    LogoWell(logo, images, side = maxHeight * 0.5f, modifier = Modifier.align(Alignment.Center))
                 }
             }
             Text(station.display, style = ui(CARD_TITLE_TEXT, FontWeight.SemiBold), color = Ink.Card, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
