@@ -232,7 +232,7 @@ private fun Steps(
     Box(Modifier.fillMaxSize()) {
         Box(Modifier.fillMaxSize().backdropSource(backdrop)) {
             PageGroundView(edit.ground.wire)
-            Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().imePadding()) {
+            Column(sheetColumn().statusBarsPadding().navigationBarsPadding().imePadding()) {
                 Row(Modifier.fillMaxWidth().padding(start = MARGIN, end = 8.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                     BasicText(
                         stringResource(R.string.Wizard_StepOf, step.ordinal + 1, SetupStep.entries.size).uppercase(),

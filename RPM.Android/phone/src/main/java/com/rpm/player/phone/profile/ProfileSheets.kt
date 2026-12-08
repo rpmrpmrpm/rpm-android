@@ -10,9 +10,11 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -23,6 +25,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
@@ -91,6 +94,17 @@ import androidx.compose.foundation.horizontalScroll
 
 private val MARGIN = 20.dp
 
+/** The widest a page risen over a profile keeps its content ([sheetColumn]). */
+private val SHEET_MOST = 600.dp
+
+/**
+ * The column a page risen over a profile keeps its content in: the screen's height, and the screen's width up to
+ * [SHEET_MOST], in the middle. Upright that is the whole screen. On a phone on its side the lines stay short enough to
+ * read, and the content stays clear of the camera's cut-out at the side. The page's ground still fills the screen.
+ */
+internal fun BoxScope.sheetColumn(): Modifier =
+    Modifier.align(Alignment.TopCenter).fillMaxHeight().widthIn(max = SHEET_MOST).fillMaxWidth()
+
 /** Replies deeper than this are drawn at this depth, so a long thread still has room for its text. */
 private const val DEEPEST = 5
 private val STEP = 16.dp
@@ -140,7 +154,7 @@ internal fun ThreadPage(
         Box(Modifier.fillMaxSize().backdropSource(backdrop)) {
             // The page owner's chosen background, as on the page the thread belongs to.
             PageGroundView(page.profile?.pageGround.orEmpty())
-            Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().imePadding()) {
+            Column(sheetColumn().statusBarsPadding().navigationBarsPadding().imePadding()) {
                 Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                     Spacer(Modifier.weight(1f))
                     // The reader's own post can be deleted from here, as from its card.
@@ -363,7 +377,7 @@ internal fun NoticesPage(notices: Notices, images: ImageLoader, onClose: () -> U
 
     Box(Modifier.fillMaxSize()) {
         VinylGround()
-        Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
+        Column(sheetColumn().statusBarsPadding().navigationBarsPadding()) {
             Row(Modifier.fillMaxWidth().padding(start = MARGIN, end = 8.dp, top = 12.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 PageTitle(stringResource(R.string.Rpm_Notify_Title), Modifier.weight(1f))
                 CloseKey(onClose)

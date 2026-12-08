@@ -28,6 +28,13 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -117,6 +124,7 @@ import com.rpm.player.phone.design.display
 import com.rpm.player.phone.design.icon
 import com.rpm.player.phone.design.kicker
 import com.rpm.player.phone.design.rememberBackdrop
+import com.rpm.player.phone.shell.rememberSideLayout
 import com.rpm.player.phone.design.rememberPicture
 import com.rpm.player.phone.design.system
 import com.rpm.player.phone.library.ReportSheet
@@ -138,6 +146,14 @@ import kotlinx.coroutines.withContext
 
 /** The banner's height, under the status bar too. */
 private val BANNER_TALL = 190.dp
+
+/** The banner's height in the column at the left, on a phone on its side: lower, so the lines under the photo fit. */
+private val BANNER_BESIDE = 130.dp
+
+/** The share of the page's width that the column at the left takes on a phone on its side, and its least and most. */
+private const val SIDE_SHARE = 0.4f
+private val SIDE_LEAST = 300.dp
+private val SIDE_MOST = 420.dp
 private val PHOTO = 120.dp
 
 /** How far the photo's centre stands above the banner's foot. */
@@ -156,6 +172,9 @@ internal const val REVIEW_LINES = 10
  * and anyone else's page, opened from a name.
  *
  * Every entry in the feed is the page owner's own, so every row uses the owner's name and photo.
+ *
+ * On a phone on its side ([rememberSideLayout]) the top (banner, photo, name and the lines under it) stands in a column
+ * of its own at the left, under the round keys, and the tabs and the entries scroll beside it.
  *
  * @param playing the song playing on this phone, for the post box's switch; null when nothing is.
  * @param albumOf the reader's own copy of a reviewed album, for Open album; null when it is not in their collection.
@@ -258,140 +277,162 @@ fun ProfileScreen(
     val postBox = remember { PostBoxHold() }
     val list = rememberLazyListState()
     LetGoOnScroll(postBox, list.interactionSource)
-    Box(Modifier.fillMaxSize().letsGoOfPostBox(postBox)) {
+    // On a phone on its side the top stands in a column at the left, and the list beside it starts under the status bar.
+    val beside = rememberSideLayout()
+    val statusBar = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+    // The sample page shows the badge, so the look can be seen; a real page shows it to supporters.
+    val supporter = page.profile?.supporter == true || (page.isOwn && ownWearsMark) || page.isSample
+    val top: @Composable () -> Unit = {
+        Top(
+            page, images, supporter, if (follows) playingPhoto else page.banner,
+            bannerTall = if (beside) BANNER_BESIDE else BANNER_TALL,
+            beside = beside,
+            onFriend = { step -> scope.launch { page.friend(step) } },
+        )
+    }
+    BoxWithConstraints(Modifier.fillMaxSize().letsGoOfPostBox(postBox)) {
+        val side = (maxWidth * SIDE_SHARE).coerceIn(SIDE_LEAST, SIDE_MOST)
         Box(Modifier.fillMaxSize().backdropSource(backdrop)) {
             PageGroundView(page.profile?.pageGround.orEmpty())
-            LazyColumn(Modifier.fillMaxSize(), state = list) {
-                item(key = "top", contentType = "top") {
-                    // The sample page shows the badge, so the look can be seen; a real page shows it to supporters.
-                    val supporter = page.profile?.supporter == true || (page.isOwn && ownWearsMark) || page.isSample
-                    Top(page, images, supporter, if (follows) playingPhoto else page.banner, onFriend = { step -> scope.launch { page.friend(step) } })
+            Row(Modifier.fillMaxSize()) {
+                if (beside) {
+                    Column(Modifier.width(side).fillMaxHeight().verticalScroll(rememberScrollState())) {
+                        top()
+                        Spacer(Modifier.height(20.dp + bottomRoom))
+                    }
                 }
-                item(key = "tabs", contentType = "tabs") {
-                    ProfileTabRow(page, tabsMotion, backdrop, Modifier.padding(top = 16.dp))
-                }
-                // The post box and the sample's note belong to All posts.
-                val onAll = page.tab == ProfileTab.All
-                if (page.isOwn && onAll) {
-                    item(key = "box", contentType = "box") {
-                        PostBox(page, playing, Modifier.padding(horizontal = MARGIN), hold = postBox) {
-                            scope.launch { if (page.post(playing) == PostResult.MayOffend) offending = true }
+                LazyColumn(
+                    Modifier.weight(1f).fillMaxHeight(),
+                    state = list,
+                    contentPadding = PaddingValues(top = if (beside) statusBar + 12.dp else 0.dp),
+                ) {
+                    if (!beside) item(key = "top", contentType = "top") { top() }
+                    item(key = "tabs", contentType = "tabs") {
+                        ProfileTabRow(page, tabsMotion, backdrop, Modifier.padding(top = if (beside) 0.dp else 16.dp))
+                    }
+                    // The post box and the sample's note belong to All posts.
+                    val onAll = page.tab == ProfileTab.All
+                    if (page.isOwn && onAll) {
+                        item(key = "box", contentType = "box") {
+                            PostBox(page, playing, Modifier.padding(horizontal = MARGIN), hold = postBox) {
+                                scope.launch { if (page.post(playing) == PostResult.MayOffend) offending = true }
+                            }
                         }
                     }
-                }
-                if (page.isSample && onAll) {
-                    item(key = "sample") {
-                        BasicText(
-                            stringResource(R.string.Rpm_Profile_SampleNote),
-                            Modifier.padding(horizontal = MARGIN).padding(top = 16.dp),
-                            style = kicker(),
-                        )
-                    }
-                }
-                val profile = page.profile
-                val trouble = page.trouble
-                when {
-                    profile?.blocked == true -> item(key = "blocked") {
-                        Column(Modifier.padding(horizontal = MARGIN).padding(top = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                            Quiet(stringResource(R.string.Rpm_Profile_Blocked))
-                            SmallKey(stringResource(R.string.Rpm_Profile_Unblock), Weight.Ghost) { scope.launch { page.unblock() } }
-                        }
-                    }
-                    trouble != null -> item(key = "trouble") {
-                        Quiet(stringResource(trouble), Modifier.padding(horizontal = MARGIN).padding(top = 16.dp))
-                    }
-                    page.tab == ProfileTab.Reviews -> tabList("reviews", page.reviews, if (page.isOwn) R.string.Rpm_Profile_ReviewsEmptyOwn else R.string.Rpm_Profile_ReviewsEmpty, key = { it.key }) { item ->
-                        val review = (item as? FeedItem.OfReview)?.review ?: return@tabList
-                        ReviewRow(
-                            review, isOwn = page.isOwn, albumOf(review), coverOf, albumCover, images, Modifier.padding(horizontal = MARGIN).padding(top = 12.dp),
-                            onVote = { value -> scope.launch { page.voteReview(review.review, value) } },
-                            onRead = { readingReview = item.key },
-                        )
-                    }
-                    page.tab == ProfileTab.Recommendations -> {
-                        if (page.isOwn && onRecommend != null) {
-                            item(key = "recommend") { RecommendSomethingKey(Modifier.padding(horizontal = MARGIN).padding(top = 4.dp), onRecommend) }
-                        }
-                        tabList(
-                            "recommendations",
-                            page.recommendations,
-                            if (page.isOwn) R.string.Rpm_Profile_RecommendationsEmptyOwn else R.string.Rpm_Profile_RecommendationsEmpty,
-                            key = { it.key },
-                        ) { item ->
-                            val post = (item as? FeedItem.OfPost)?.post ?: return@tabList
-                            PostRow(
-                                post, page.photo, images, isOwn = page.isOwn,
-                                supporter = post.authorSupporter || page.profile?.supporter == true || (page.isOwn && ownWearsMark),
-                                Modifier.padding(horizontal = MARGIN).padding(top = 12.dp),
-                                onVote = { value -> scope.launch { page.vote(post, value) } },
-                                onOpen = { scope.launch { page.open(post) } },
-                                onMenu = { at -> postMenu = post to at },
+                    if (page.isSample && onAll) {
+                        item(key = "sample") {
+                            BasicText(
+                                stringResource(R.string.Rpm_Profile_SampleNote),
+                                Modifier.padding(horizontal = MARGIN).padding(top = 16.dp),
+                                style = kicker(),
                             )
                         }
                     }
-                    page.tab == ProfileTab.Replies -> tabList(
-                        "replies",
-                        page.authored,
-                        if (page.isOwn) R.string.Rpm_Profile_RepliesEmptyOwn else R.string.Rpm_Profile_RepliesEmpty,
-                        key = { it.key },
-                    ) { item ->
-                        AuthoredReplyRow(
-                            item,
-                            mine = item.reply.userId == me,
+                    val profile = page.profile
+                    val trouble = page.trouble
+                    when {
+                        profile?.blocked == true -> item(key = "blocked") {
+                            Column(Modifier.padding(horizontal = MARGIN).padding(top = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                Quiet(stringResource(R.string.Rpm_Profile_Blocked))
+                                SmallKey(stringResource(R.string.Rpm_Profile_Unblock), Weight.Ghost) { scope.launch { page.unblock() } }
+                            }
+                        }
+                        trouble != null -> item(key = "trouble") {
+                            Quiet(stringResource(trouble), Modifier.padding(horizontal = MARGIN).padding(top = 16.dp))
+                        }
+                        page.tab == ProfileTab.Reviews -> tabList("reviews", page.reviews, if (page.isOwn) R.string.Rpm_Profile_ReviewsEmptyOwn else R.string.Rpm_Profile_ReviewsEmpty, key = { it.key }) { item ->
+                            val review = (item as? FeedItem.OfReview)?.review ?: return@tabList
+                            ReviewRow(
+                                review, isOwn = page.isOwn, albumOf(review), coverOf, albumCover, images, Modifier.padding(horizontal = MARGIN).padding(top = 12.dp),
+                                onVote = { value -> scope.launch { page.voteReview(review.review, value) } },
+                                onRead = { readingReview = item.key },
+                            )
+                        }
+                        page.tab == ProfileTab.Recommendations -> {
+                            if (page.isOwn && onRecommend != null) {
+                                item(key = "recommend") { RecommendSomethingKey(Modifier.padding(horizontal = MARGIN).padding(top = 4.dp), onRecommend) }
+                            }
+                            tabList(
+                                "recommendations",
+                                page.recommendations,
+                                if (page.isOwn) R.string.Rpm_Profile_RecommendationsEmptyOwn else R.string.Rpm_Profile_RecommendationsEmpty,
+                                key = { it.key },
+                            ) { item ->
+                                val post = (item as? FeedItem.OfPost)?.post ?: return@tabList
+                                PostRow(
+                                    post, page.photo, images, isOwn = page.isOwn,
+                                    supporter = post.authorSupporter || page.profile?.supporter == true || (page.isOwn && ownWearsMark),
+                                    Modifier.padding(horizontal = MARGIN).padding(top = 12.dp),
+                                    onVote = { value -> scope.launch { page.vote(post, value) } },
+                                    onOpen = { scope.launch { page.open(post) } },
+                                    onMenu = { at -> postMenu = post to at },
+                                )
+                            }
+                        }
+                        page.tab == ProfileTab.Replies -> tabList(
+                            "replies",
+                            page.authored,
+                            if (page.isOwn) R.string.Rpm_Profile_RepliesEmptyOwn else R.string.Rpm_Profile_RepliesEmpty,
+                            key = { it.key },
+                        ) { item ->
+                            AuthoredReplyRow(
+                                item,
+                                mine = item.reply.userId == me,
+                                images,
+                                Modifier.padding(horizontal = MARGIN).padding(top = 12.dp),
+                                onOpen = {
+                                    val post = item.post.copy(ownerId = item.ownerId)
+                                    if (item.ownerId == page.userId) scope.launch { page.open(post) } else onOpenPost(post)
+                                },
+                                onVote = { value -> scope.launch { page.vote(item, value) } },
+                            )
+                        }
+                        page.tab == ProfileTab.Favorites -> favoritesTab(
+                            page,
                             images,
-                            Modifier.padding(horizontal = MARGIN).padding(top = 12.dp),
-                            onOpen = {
-                                val post = item.post.copy(ownerId = item.ownerId)
-                                if (item.ownerId == page.userId) scope.launch { page.open(post) } else onOpenPost(post)
-                            },
-                            onVote = { value -> scope.launch { page.vote(item, value) } },
+                            onShare = { on -> scope.launch { page.shareFavorites(on, publishFavorites) } },
+                            onShowAll = { showingAll = it },
                         )
-                    }
-                    page.tab == ProfileTab.Favorites -> favoritesTab(
-                        page,
-                        images,
-                        onShare = { on -> scope.launch { page.shareFavorites(on, publishFavorites) } },
-                        onShowAll = { showingAll = it },
-                    )
-                    page.answered && page.feed.isEmpty() -> item(key = "empty") {
-                        Quiet(
-                            stringResource(if (page.isOwn) R.string.Rpm_Profile_FeedEmptyOwn else R.string.Rpm_Profile_FeedEmpty),
-                            Modifier.padding(horizontal = MARGIN).padding(top = 16.dp),
-                        )
-                    }
-                    else -> {
-                        items(page.feed, key = { it.key }, contentType = { if (it is FeedItem.OfPost) "post" else "review" }) { item ->
-                            val modifier = Modifier.padding(horizontal = MARGIN).padding(top = 12.dp)
-                            when (item) {
-                                is FeedItem.OfPost -> PostRow(
-                                    item.post, page.photo, images, isOwn = page.isOwn,
-                                    supporter = item.post.authorSupporter || page.profile?.supporter == true || (page.isOwn && ownWearsMark) || page.isSample,
-                                    modifier,
-                                    onVote = { value -> scope.launch { page.vote(item.post, value) } },
-                                    onOpen = { scope.launch { page.open(item.post) } },
-                                    onMenu = { at -> postMenu = item.post to at },
-                                )
-                                is FeedItem.OfReview -> ReviewRow(
-                                    item.review, isOwn = page.isOwn, albumOf(item.review), coverOf, albumCover, images, modifier,
-                                    onVote = { value -> scope.launch { page.voteReview(item.review.review, value) } },
-                                    onRead = { readingReview = item.key },
-                                )
-                            }
+                        page.answered && page.feed.isEmpty() -> item(key = "empty") {
+                            Quiet(
+                                stringResource(if (page.isOwn) R.string.Rpm_Profile_FeedEmptyOwn else R.string.Rpm_Profile_FeedEmpty),
+                                Modifier.padding(horizontal = MARGIN).padding(top = 16.dp),
+                            )
                         }
-                        if (page.next != null) {
-                            item(key = "more") {
-                                LaunchedEffect(page.next) { page.more() }
-                                Spacer(Modifier.height(40.dp))
+                        else -> {
+                            items(page.feed, key = { it.key }, contentType = { if (it is FeedItem.OfPost) "post" else "review" }) { item ->
+                                val modifier = Modifier.padding(horizontal = MARGIN).padding(top = 12.dp)
+                                when (item) {
+                                    is FeedItem.OfPost -> PostRow(
+                                        item.post, page.photo, images, isOwn = page.isOwn,
+                                        supporter = item.post.authorSupporter || page.profile?.supporter == true || (page.isOwn && ownWearsMark) || page.isSample,
+                                        modifier,
+                                        onVote = { value -> scope.launch { page.vote(item.post, value) } },
+                                        onOpen = { scope.launch { page.open(item.post) } },
+                                        onMenu = { at -> postMenu = item.post to at },
+                                    )
+                                    is FeedItem.OfReview -> ReviewRow(
+                                        item.review, isOwn = page.isOwn, albumOf(item.review), coverOf, albumCover, images, modifier,
+                                        onVote = { value -> scope.launch { page.voteReview(item.review.review, value) } },
+                                        onRead = { readingReview = item.key },
+                                    )
+                                }
+                            }
+                            if (page.next != null) {
+                                item(key = "more") {
+                                    LaunchedEffect(page.next) { page.more() }
+                                    Spacer(Modifier.height(40.dp))
+                                }
                             }
                         }
                     }
+                    item(key = "foot") { Spacer(Modifier.height(40.dp + bottomRoom)) }
                 }
-                item(key = "foot") { Spacer(Modifier.height(40.dp + bottomRoom)) }
             }
         }
 
         // The round keys over the banner. Outside the backdrop's source: glass inside it would frost itself.
-        Row(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = MARGIN, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.then(if (beside) Modifier.width(side) else Modifier.fillMaxWidth()).statusBarsPadding().padding(horizontal = MARGIN, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             onBack?.let { BackKey(backdrop, it) }
             Spacer(Modifier.weight(1f))
             val label = stringResource(R.string.Rpm_Profile_Menu)
@@ -638,12 +679,20 @@ private fun MenuKey(backdrop: com.rpm.player.phone.design.Backdrop, unread: Int,
 // ── the top: banner, photo, name and the lines under it ──
 
 @Composable
-private fun Top(page: PersonPage, images: ImageLoader, supporter: Boolean, banner: String?, onFriend: (FriendStep) -> Unit) {
+private fun Top(
+    page: PersonPage,
+    images: ImageLoader,
+    supporter: Boolean,
+    banner: String?,
+    bannerTall: Dp,
+    beside: Boolean,
+    onFriend: (FriendStep) -> Unit,
+) {
     val profile = page.profile
     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
         // Drawn after the lines under it (zIndex), so a supporter's glow can drift over the name.
-        Box(Modifier.fillMaxWidth().height(BANNER_TALL + PHOTO / 2 - PHOTO_LIFT).zIndex(1f)) {
-            banner?.let { address -> FadingBanner(address, images) }
+        Box(Modifier.fillMaxWidth().height(bannerTall + PHOTO / 2 - PHOTO_LIFT).zIndex(1f)) {
+            banner?.let { address -> FadingBanner(address, images, bannerTall, fadesAtEnd = beside) }
             // A supporter's photo has a gold ring and a glow that lights up around it.
             Box(Modifier.align(Alignment.BottomCenter), contentAlignment = Alignment.Center) {
                 Box(Modifier.border(if (supporter) 3.dp else 2.dp, if (supporter) Ink.gold else Ink.white(0x33), CircleShape)) {
@@ -745,10 +794,13 @@ private fun PresenceDot(online: Boolean) {
  * The banner across the top, as the artist page's photograph: sharp at the top, blurred towards its foot, and faded
  * out into the page's own background, so it has no lower edge. The blur needs Android 12; before that the banner only
  * fades.
+ *
+ * @param fadesAtEnd whether the banner also fades out towards its right edge: in the column at the left of a phone on its
+ * side, where the entries stand beside it.
  */
 @Composable
-private fun FadingBanner(address: String, images: ImageLoader) {
-    val picture = rememberPicture(address, 400.dp, BANNER_TALL + PHOTO / 2)
+private fun FadingBanner(address: String, images: ImageLoader, tall: Dp, fadesAtEnd: Boolean) {
+    val picture = rememberPicture(address, 400.dp, tall + PHOTO / 2)
     Box(
         Modifier
             .fillMaxSize()
@@ -757,6 +809,7 @@ private fun FadingBanner(address: String, images: ImageLoader) {
                 drawContent()
                 // Keeps the top whole and lets the page show through towards the foot.
                 drawRect(Brush.verticalGradient(0f to Color.Black, 0.45f to Color.Black, 1f to Color.Transparent), blendMode = BlendMode.DstIn)
+                if (fadesAtEnd) drawRect(Brush.horizontalGradient(0.6f to Color.Black, 1f to Color.Transparent), blendMode = BlendMode.DstIn)
             },
     ) {
         AsyncImage(model = picture, contentDescription = null, imageLoader = images, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())

@@ -285,7 +285,7 @@ fun RecommendPicker(sources: RecommendSources, backdrop: Backdrop, images: Image
     }
     Box(Modifier.fillMaxSize()) {
         VinylGround()
-        Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().imePadding()) {
+        Column(sheetColumn().statusBarsPadding().navigationBarsPadding().imePadding()) {
             Row(Modifier.fillMaxWidth().padding(start = MARGIN, end = 8.dp, top = 12.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                 // One word, as every page title is: the whole question did not fit the title's single line.
                 PageTitle(stringResource(R.string.Rpm_Profile_Recommend), Modifier.weight(1f))

@@ -512,7 +512,7 @@ internal fun FavoritesAllPage(page: PersonPage, kind: FavoriteKind, images: Imag
     )
     Box(Modifier.fillMaxSize()) {
         PageGroundView(page.profile?.pageGround.orEmpty())
-        Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
+        Column(sheetColumn().statusBarsPadding().navigationBarsPadding()) {
             Row(Modifier.fillMaxWidth().padding(start = MARGIN, end = 8.dp, top = 12.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 PageTitle(title, Modifier.weight(1f))
                 CloseKey(onClose)

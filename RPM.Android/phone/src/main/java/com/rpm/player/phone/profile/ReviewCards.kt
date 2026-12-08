@@ -255,7 +255,7 @@ internal fun ReviewPage(
     BackHandler(onBack = onClose)
     Box(Modifier.fillMaxSize()) {
         PageGroundView(ground)
-        Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
+        Column(sheetColumn().statusBarsPadding().navigationBarsPadding()) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp)) {
                 Spacer(Modifier.weight(1f))
                 CloseKey(onClose)

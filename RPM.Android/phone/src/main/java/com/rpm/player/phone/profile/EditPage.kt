@@ -182,7 +182,7 @@ internal fun EditPage(page: PersonPage, images: ImageLoader, ownBadges: List<Str
     Box(Modifier.fillMaxSize()) {
         Box(Modifier.fillMaxSize().backdropSource(backdrop)) {
             PageGroundView(edit.ground.wire)
-            Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().imePadding()) {
+            Column(sheetColumn().statusBarsPadding().navigationBarsPadding().imePadding()) {
                 Row(Modifier.fillMaxWidth().padding(start = MARGIN, end = 8.dp, top = 12.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                     PageTitle(stringResource(R.string.Rpm_Profile_EditPage), Modifier.weight(1f))
                     CloseKey(::close)
