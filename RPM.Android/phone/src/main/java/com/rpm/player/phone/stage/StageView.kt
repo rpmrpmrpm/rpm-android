@@ -580,9 +580,10 @@ private fun clock(ms: Long): String {
 }
 
 /**
- * Previous, play, next and stop, left-aligned under the column. The row is moved back by 16 so the tip of the
- * rewind arrow, not its invisible circle, lines up with the start of the bar. Stop is a key of its own here, where
- * there is room; every key gives the chrome another six seconds.
+ * Previous, play, next and stop, left-aligned under the column. The row is moved back by 16 so the tip of the first
+ * glyph, not its invisible circle, lines up with the start of the bar. Stop is a key of its own here, where there is
+ * room; every key gives the chrome another six seconds. On a station previous and next are not shown, because a
+ * station has no queue.
  */
 @Composable
 private fun Transport(now: NowPlaying, player: Player, onPressed: () -> Unit) {
@@ -592,9 +593,11 @@ private fun Transport(now: NowPlaying, player: Player, onPressed: () -> Unit) {
         horizontalArrangement = Arrangement.spacedBy(18.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Key(Glyph.backward, 16f, Ink.white(0xB8), stringResource(R.string.Transport_Previous), enabled = !onStation) {
-            player.seekToPrevious()
-            onPressed()
+        if (!onStation) {
+            Key(Glyph.backward, 16f, Ink.white(0xB8), stringResource(R.string.Transport_Previous), enabled = true) {
+                player.seekToPrevious()
+                onPressed()
+            }
         }
         // A ring in place of the glyph while the player waits, as the iPhone's stage shows it.
         BusyKey(now.isBusy, ring = 20.dp) {
@@ -603,9 +606,11 @@ private fun Transport(now: NowPlaying, player: Player, onPressed: () -> Unit) {
                 onPressed()
             }
         }
-        Key(Glyph.forward, 16f, Ink.white(0xB8), stringResource(R.string.Transport_Next), enabled = !onStation && player.hasNextMediaItem()) {
-            player.seekToNext()
-            onPressed()
+        if (!onStation) {
+            Key(Glyph.forward, 16f, Ink.white(0xB8), stringResource(R.string.Transport_Next), enabled = player.hasNextMediaItem()) {
+                player.seekToNext()
+                onPressed()
+            }
         }
         Key(Glyph.stop, 16f, Ink.white(0xB8), stringResource(R.string.Transport_Stop), enabled = true) {
             // The queue is emptied, as the iPhone's stop does. Nothing is loaded then, and the phone turns back.

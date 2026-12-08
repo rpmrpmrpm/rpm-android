@@ -791,7 +791,8 @@ private fun clock(ms: Long): String {
  * Play in the exact centre, where a thumb finds it without looking, previous and next on either side. Nothing else is
  * in the row: stop is a hold of the play key. **The glyph shows what was asked for**, not what is coming out, so a pause
  * just pressed does not turn back into play while the track opens; a ring shows once a wait is long ([BusyKey]).
- * [scale] sizes the keys and their gaps.
+ * [scale] sizes the keys and their gaps. On a station previous and next are not shown, because a station has no queue;
+ * play stays in the centre.
  */
 @Composable
 private fun Transport(now: NowPlaying, player: Player, modifier: Modifier = Modifier, scale: Float = 1f) {
@@ -801,9 +802,9 @@ private fun Transport(now: NowPlaying, player: Player, modifier: Modifier = Modi
         horizontalArrangement = Arrangement.spacedBy(24.dp * scale, Alignment.CenterHorizontally),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Key(Glyph.backward, 22f * scale, 56.dp * scale, stringResource(R.string.Transport_Previous), enabled = !onStation) { player.seekToPrevious() }
+        if (!onStation) Key(Glyph.backward, 22f * scale, 56.dp * scale, stringResource(R.string.Transport_Previous), enabled = true) { player.seekToPrevious() }
         BusyKey(now.isBusy, 24.dp * scale) { PlayKey(now, player, scale) }
-        Key(Glyph.forward, 22f * scale, 56.dp * scale, stringResource(R.string.Transport_Next), enabled = !onStation && player.hasNextMediaItem()) { player.seekToNext() }
+        if (!onStation) Key(Glyph.forward, 22f * scale, 56.dp * scale, stringResource(R.string.Transport_Next), enabled = player.hasNextMediaItem()) { player.seekToNext() }
     }
 }
 

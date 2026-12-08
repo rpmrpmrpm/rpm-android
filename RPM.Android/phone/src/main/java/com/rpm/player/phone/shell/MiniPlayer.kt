@@ -86,8 +86,8 @@ private val BAR = 2.dp
  * along the bottom grows as the track plays, in the cover's accent. A tap anywhere that is not a key opens the player.
  *
  * Stop is not shown here: on a strip this size it would be hit by accident, and stopping is never urgent. On a station
- * the previous and next keys are disabled, because a station has no queue. A station's lines are the song it announced
- * and its artist, else its name over its country and quality, never its name twice.
+ * the previous and next keys are not shown, because a station has no queue: play stands alone at the right. A station's
+ * lines are the song it announced and its artist, else its name over its country and quality, never its name twice.
  */
 @Composable
 fun MiniPlayer(now: NowPlaying, player: Player, images: ImageLoader, backdrop: Backdrop, onOpen: () -> Unit) {
@@ -120,7 +120,7 @@ fun MiniPlayer(now: NowPlaying, player: Player, images: ImageLoader, backdrop: B
                 OnceTicker(offline ?: said(now), display(11f).copy(color = Ink.white(0x88)))
             }
             Row {
-                Key(Glyph.backward, stringResource(R.string.Transport_Previous), enabled = !onStation) { player.seekToPrevious() }
+                if (!onStation) Key(Glyph.backward, stringResource(R.string.Transport_Previous), enabled = true) { player.seekToPrevious() }
                 // The key shows what was asked for, not what is coming out, and a ring if the wait is long.
                 BusyKey(now.isBusy, 16.dp) {
                     Key(
@@ -129,7 +129,7 @@ fun MiniPlayer(now: NowPlaying, player: Player, images: ImageLoader, backdrop: B
                         enabled = true,
                     ) { toggle(player) }
                 }
-                Key(Glyph.forward, stringResource(R.string.Transport_Next), enabled = !onStation && player.hasNextMediaItem()) { player.seekToNext() }
+                if (!onStation) Key(Glyph.forward, stringResource(R.string.Transport_Next), enabled = player.hasNextMediaItem()) { player.seekToNext() }
             }
         }
         Spacer(Modifier.height(STRIP - ABOVE_ROW - ROW - BAR))
