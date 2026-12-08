@@ -584,7 +584,7 @@ private val PLAYING_EDGE = SolidColor(Color.White)
  * hearts are shown and cannot be pressed, and the other stations have none.
  */
 @Composable
-private fun StationRow(
+internal fun StationRow(
     station: RadioStation,
     images: ImageLoader,
     logoStamp: String,

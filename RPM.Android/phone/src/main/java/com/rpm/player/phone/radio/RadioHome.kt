@@ -62,6 +62,7 @@ import com.rpm.player.core.radio.RadioGenres
 import com.rpm.player.core.radio.RadioHomePicks
 import com.rpm.player.core.radio.RadioRepository
 import com.rpm.player.core.radio.RadioStation
+import com.rpm.player.core.radio.StationGroup
 import com.rpm.player.core.radio.StationPick
 import com.rpm.player.core.radio.StationWhy
 import com.rpm.player.core.radio.countryName
@@ -100,6 +101,8 @@ import com.rpm.player.phone.ui.ArtGround
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
+import java.time.LocalDate
 import java.util.Locale
 import com.rpm.player.phone.ui.coverSquare
 
@@ -109,18 +112,28 @@ private const val LOCAL_ROW = 20
 /** How many of the world's most played stations the last row shows. */
 private const val POPULAR_ROW = 20
 
+/** How many times the suggestions' genres are asked for while an answer is empty, and how long apart. */
+private const val ANSWER_TRIES = 3
+private const val ANSWER_RETRY_MS = 10_000L
+
 /**
  * The radio tab's first page, built like home ([com.rpm.player.phone.home.HomePage]). From the top:
  *
- * - **The banner**: the stations heard most and the local stations, one of each in turn ([RadioHomePicks.banner]), the
- *   stations with both a card picture and a description from the admin first. Each card shows its card picture, or else
- *   stands on its station's room, as home's radio card does. It says why the station is there, and under the name the
- *   station's description, or else its genre and country.
- * - **Quick selection**, drawn as home's is: the stations the person pinned, then their saved stations, then stations
- *   suggested from the genres they listen to ([RadioHomePicks.quick]). A long press on any station pins it here
- *   ([StationHolds]).
- * - **A row of the saved stations**: every one of them, in the order they were saved, drawn as the local stations are.
- *   Left out while there are none.
+ * - **The banner** ([RadioHomePicks.banner]): two of the stations heard most ("On repeat"), two of the stations the
+ *   staff suggest, a different two each day ([RadioHomePicks.staff]), and for the rest stations suggested from the
+ *   person's taste, one of each in turn. While there is no taste to go by, the local stations stand in for the
+ *   suggestions. From each of these, the stations with a card picture of their own are taken first, from anywhere in
+ *   the list, and those that also have a description from the admin before the others; they also come first on the
+ *   banner. Each card shows its card picture, or else stands on its station's room, as home's radio card does. It says
+ *   why the station is there, and under the name the station's description, or else its genre and country.
+ * - **Quick selection**, drawn as home's is ([RadioHomePicks.quick]): the stations the person pinned, then the three
+ *   saved stations they hear most, then the rest of the suggestions from their taste: the genres they listen to, from
+ *   their own country, with a station from another country after every two ([RadioHomePicks.suggested]). A long press
+ *   on any station pins it here ([StationHolds]).
+ * - **A row of the saved stations**: every one of them, the one saved or heard most recently first
+ *   ([RadioHomePicks.savedRow]), drawn as the local stations are. Left out while there are none.
+ * - **Suggested by staff**: each group of stations the admin marked as a suggestion, as a glass card with the group's
+ *   banner picture and a row of its stations over the foot of the card ([StaffPicks]). Left out while there are none.
  * - **A row of local stations**: the most played stations of the listener's country. Left out when the directory has
  *   none for that country: the stations read then are the world's, and the last row already shows those.
  * - **A row of the world's most played stations**, without the local ones.
@@ -132,6 +145,7 @@ private const val POPULAR_ROW = 20
  *
  * @param pinned the stations pinned to Quick selection, in the order they were pinned.
  * @param onScreen whether this page is the one showing: the banner turns only then.
+ * @param onOpenGroup opens a suggested group's page ([StationGroupPage]).
  */
 @Composable
 fun RadioHome(
@@ -143,38 +157,91 @@ fun RadioHome(
     onScreen: Boolean,
     onTune: (RadioStation) -> Unit,
     onOpenTuner: () -> Unit,
+    onOpenGroup: (StationGroup) -> Unit,
 ) {
     val essential by radio.essential.collectAsStateWithLifecycle()
     val rules by radio.rules.collectAsStateWithLifecycle()
     val saved by radio.saved.collectAsStateWithLifecycle()
     val heardRows by radio.listens.top.collectAsStateWithLifecycle()
+    val savedAt by radio.favorites.savedAt.collectAsStateWithLifecycle()
     val popularAll by radio.popular.collectAsStateWithLifecycle()
     // Each time the radio is shown: what is stale is read again, as the tuner does.
     LaunchedEffect(Unit) { radio.refresh() }
 
+    val country = (essential as? Essential.Read)?.countryCode
     val local = remember(essential, rules) {
         (essential as? Essential.Read)?.takeIf { it.countryCode != null }?.let { rules.shown(it.stations) }.orEmpty().take(LOCAL_ROW)
     }
     val heard = remember(heardRows, rules) { rules.shown(heardRows.map { it.station }) }
-    // The stations the admin gave both a card picture and a description first: their cards are the best looking ones.
-    val banner = remember(heard, local, rules) {
-        RadioHomePicks.banner(heard, local) { rules.cards.addressOf(it) != null && it.edit?.description != null }
-    }
     val pinnedShown = remember(pinned, rules) { rules.shown(pinned) }
     val savedShown = remember(saved, rules) { rules.shown(saved.stations) }
+    // The times saved are this person's own: another account's stations, on a shared collection, go by the listens alone.
+    val savedRow = remember(savedShown, savedAt, heardRows, saved.mine) {
+        RadioHomePicks.savedRow(savedShown, if (saved.mine) savedAt else emptyMap(), heardRows)
+    }
     // The person's own stations, the pinned and saved ones first: they decide a tie between two genres.
     val theirs = remember(pinnedShown, savedShown, heard) { pinnedShown + savedShown + heard.take(RadioHomePicks.TASTE_FROM) }
     val genres = remember(theirs) { RadioHomePicks.taste(theirs) }
-    // The directory's answers for those genres. With no genres yet, the local and the world's stations stand in.
-    val answers by produceState(emptyList<List<RadioStation>>(), genres) {
-        value = coroutineScope { genres.map { genre -> async { radio.stationsOf(genre) } }.awaitAll() }
+    // The directory's answers for those genres: in the listener's country, and in the whole world. Asked once the
+    // country is known, or known to be unknown, so the first suggestions are not all from abroad. An empty answer is
+    // asked again a few times: a failed read is not kept, so it is read again, and an empty one is kept and costs nothing.
+    val countryRead = essential !is Essential.NotRead
+    val answers by produceState(emptyList<List<RadioStation>>() to emptyList<List<RadioStation>>(), genres, country, countryRead) {
+        if (!countryRead) return@produceState
+        repeat(ANSWER_TRIES) { tried ->
+            if (tried > 0) delay(ANSWER_RETRY_MS)
+            value = coroutineScope {
+                val home = genres.map { genre -> async { if (country == null) emptyList() else radio.stationsOf(genre, country) } }
+                val world = genres.map { genre -> async { radio.stationsOf(genre) } }
+                home.awaitAll() to world.awaitAll()
+            }
+            if ((value.first + value.second).none { it.isEmpty() }) return@produceState
+        }
     }
     val popular = remember(popularAll, rules, local) { RadioHomePicks.without(rules.shown(popularAll), local).take(POPULAR_ROW) }
-    val suggested = remember(answers, rules, theirs, genres, local, popular) {
-        val from = if (genres.isEmpty()) listOf(local, popular) else answers.map(rules::shown)
-        RadioHomePicks.suggested(from, theirs)
+    // With no genres yet, the local stations and the world's stand in for the answers.
+    // All of them: the banner looks through them all for stations with a card picture, and the quick selection takes
+    // as many of the rest as it has room for.
+    val forYou = remember(answers, rules, theirs, genres, country, local, popular) {
+        if (genres.isEmpty()) {
+            RadioHomePicks.suggested(listOf(local), listOf(popular), country, theirs, most = Int.MAX_VALUE)
+        } else {
+            RadioHomePicks.suggested(answers.first.map(rules::shown), answers.second.map(rules::shown), country, theirs, most = Int.MAX_VALUE)
+        }
     }
-    val quick = remember(pinnedShown, savedShown, suggested) { RadioHomePicks.quick(pinnedShown, savedShown, suggested) }
+    // The groups the admin marked as suggestions, each with its stations as the directory lists them.
+    val suggestions = remember(rules) { suggestedGroups(rules) }
+    val suggestionAnswers by produceState(emptyList<Pair<StationGroup, List<RadioStation>>>(), suggestions) {
+        value = coroutineScope { suggestions.map { group -> async { group to radio.stationsIn(group) } }.awaitAll() }
+    }
+    val staffPicks = remember(suggestionAnswers, rules) {
+        suggestionAnswers.map { (group, stations) -> group to rules.shown(stations) }.filter { it.second.isNotEmpty() }
+    }
+    val today = remember { LocalDate.now().toEpochDay() }
+    val staffStations = remember(staffPicks, today) { RadioHomePicks.staff(staffPicks.map { it.second }, today) }
+    // The stations with a card picture of their own first, those that also have a description from the admin before
+    // the others: their cards are the best looking ones. Until there is a taste to go by and its answers are in, the
+    // local stations fill the banner's last places.
+    val banner = remember(heard, staffStations, forYou, local, genres, rules) {
+        val byTaste = genres.isNotEmpty() && forYou.isNotEmpty()
+        RadioHomePicks.banner(
+            heard,
+            staffStations,
+            if (byTaste) forYou else local,
+            if (byTaste) StationWhy.ForYou else StationWhy.Local,
+        ) { station ->
+            when {
+                rules.cards.addressOf(station) == null -> 0
+                station.edit?.description == null -> 1
+                else -> 2
+            }
+        }
+    }
+    // The quick selection does not repeat the banner's suggestions.
+    val savedQuick = remember(savedShown, heardRows) { RadioHomePicks.mostHeard(savedShown, heardRows) }
+    val quick = remember(pinnedShown, savedQuick, forYou, banner) {
+        RadioHomePicks.quick(pinnedShown, savedQuick, RadioHomePicks.without(forYou, banner.map { it.station }))
+    }
     val why = remember(banner) { banner.associate { it.station.uuid to it.why } }
 
     val density = LocalDensity.current
@@ -190,8 +257,12 @@ fun RadioHome(
     val atTop by remember { derivedStateOf { scroll.value < 1 } }
     val overhang = if (banner.isNotEmpty() && heading > 0.dp) heading + statusBar else 0.dp
     val actions = remember(onTune) { HomeActions(onOpen = {}, onOpenList = {}, onPlay = { _, _, _ -> }, onTune = onTune) }
-    val nearYou = stringResource(R.string.Radio_HomeNearYou)
-    val onRepeat = stringResource(R.string.Radio_HomeOnRepeat)
+    val kickers = mapOf(
+        StationWhy.Heard to stringResource(R.string.Radio_HomeOnRepeat),
+        StationWhy.Local to stringResource(R.string.Radio_HomeNearYou),
+        StationWhy.Staff to stringResource(R.string.Radio_HomeStaffPicks),
+        StationWhy.ForYou to stringResource(R.string.Radio_HomeForYou),
+    )
 
     Box(Modifier.fillMaxSize()) {
         // The front card's picture or colours, as home's ground takes them. The app's own ground until a card has dressed
@@ -220,16 +291,17 @@ fun RadioHome(
                     onDress = { dress = it },
                     onReady = {},
                     actions = actions,
-                    stationWords = { station -> stationCardWords(station, if (why[station.uuid] == StationWhy.Local) nearYou else onRepeat) },
+                    stationWords = { station -> stationCardWords(station, kickers[why[station.uuid]] ?: kickers.getValue(StationWhy.Heard)) },
                     stationPicture = { rules.cards.addressOf(it) },
                 )
             } else {
                 Spacer(Modifier.height(heading + statusBar))
             }
             QuickStations(quick, images, rules.logoStamp, onTune)
-            if (savedShown.isNotEmpty()) {
-                StationShelf(stringResource(R.string.Radio_HomeSavedStations), savedShown, images, rules.logoStamp, onTune)
+            if (savedRow.isNotEmpty()) {
+                StationShelf(stringResource(R.string.Radio_HomeSavedStations), savedRow, images, rules.logoStamp, onTune)
             }
+            if (staffPicks.isNotEmpty()) StaffPicks(staffPicks, ground, images, rules.logoStamp, onTune, onOpenGroup)
             if (local.isNotEmpty()) StationShelf(stringResource(R.string.Radio_HomeLocal), local, images, rules.logoStamp, onTune)
             if (popular.isNotEmpty()) StationShelf(stringResource(R.string.Radio_HomePopular), popular, images, rules.logoStamp, onTune)
             when {
@@ -354,28 +426,47 @@ private fun QuickStation(pick: StationPick, images: ImageLoader, logoStamp: Stri
 /** A row of stations under a heading, scrolled sideways, at the size of home's rows of records. */
 @Composable
 private fun StationShelf(heading: String, stations: List<RadioStation>, images: ImageLoader, logoStamp: String, onTune: (RadioStation) -> Unit) {
-    val art = ROW_ART.dp
-    val holds = LocalStationHolds.current
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         BasicText(heading, Modifier.padding(horizontal = 20.dp), style = display(19f).copy(color = Color.White))
-        LazyRow(contentPadding = PaddingValues(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-            items(stations, key = { it.uuid }) { station ->
-                Column(
-                    Modifier.width(art).holdPress(remember { MutableInteractionSource() }, { onTune(station) }, holds?.let { { it.of(station) } }),
-                    verticalArrangement = Arrangement.spacedBy(7.dp),
-                ) {
-                    val well = coverSquare(art)
-                    Box(Modifier.size(art).clip(well).background(Color.Black.copy(alpha = 0x22 / 255f)).border(1.dp, Ink.cardBorder, well)) {
-                        StationFace(station, logoStamp, images, art, inset = 16.dp, Modifier.fillMaxSize()) {
-                            BasicText(Glyph.radio, style = icon(30f).copy(color = Ink.white(0x3A)))
-                        }
-                        AdsCorner(station.carriesAds)
+        ShelfRow(stations, images, logoStamp, onTune)
+    }
+}
+
+/**
+ * The stations of a shelf, scrolled sideways: each one's logo at the size of home's records ([ROW_ART]), with its name and
+ * its genre and country under it. A tap tunes in, a long press opens the station's menu ([StationHolds]).
+ *
+ * @param well what fills a logo's square under the logo. Transparent on the page's ground; opaque where the row lies over
+ * a picture, so the picture does not show through a logo with gaps.
+ */
+@Composable
+internal fun ShelfRow(
+    stations: List<RadioStation>,
+    images: ImageLoader,
+    logoStamp: String,
+    onTune: (RadioStation) -> Unit,
+    modifier: Modifier = Modifier,
+    well: Color = Color.Transparent,
+) {
+    val art = ROW_ART.dp
+    val holds = LocalStationHolds.current
+    LazyRow(modifier, contentPadding = PaddingValues(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+        items(stations, key = { it.uuid }) { station ->
+            Column(
+                Modifier.width(art).holdPress(remember { MutableInteractionSource() }, { onTune(station) }, holds?.let { { it.of(station) } }),
+                verticalArrangement = Arrangement.spacedBy(7.dp),
+            ) {
+                val square = coverSquare(art)
+                Box(Modifier.size(art).clip(square).background(well).background(Color.Black.copy(alpha = 0x22 / 255f)).border(1.dp, Ink.cardBorder, square)) {
+                    StationFace(station, logoStamp, images, art, inset = 16.dp, Modifier.fillMaxSize()) {
+                        BasicText(Glyph.radio, style = icon(30f).copy(color = Ink.white(0x3A)))
                     }
-                    Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
-                        BasicText(station.display, maxLines = 1, overflow = TextOverflow.Ellipsis, style = system(12f, FontWeight.Medium).copy(color = Color.White))
-                        shortLine(station)?.let {
-                            BasicText(it, maxLines = 1, overflow = TextOverflow.Ellipsis, style = system(11f).copy(color = Ink.secondary))
-                        }
+                    AdsCorner(station.carriesAds)
+                }
+                Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                    BasicText(station.display, maxLines = 1, overflow = TextOverflow.Ellipsis, style = system(12f, FontWeight.Medium).copy(color = Color.White))
+                    shortLine(station)?.let {
+                        BasicText(it, maxLines = 1, overflow = TextOverflow.Ellipsis, style = system(11f).copy(color = Ink.secondary))
                     }
                 }
             }

@@ -144,7 +144,10 @@ import com.rpm.player.phone.library.GenrePage
 import com.rpm.player.phone.radio.LocalStationHolds
 import com.rpm.player.phone.radio.RadioHome
 import com.rpm.player.phone.radio.RadioPage
+import com.rpm.player.phone.radio.StationGroupPage
 import com.rpm.player.phone.radio.StationHolds
+import com.rpm.player.phone.radio.groupOf
+import com.rpm.player.phone.radio.othersThan
 import com.rpm.player.phone.settings.SettingsTab
 import com.rpm.player.phone.supporter.SupporterNudge
 import com.rpm.player.phone.supporter.SupporterNudgeCard
@@ -167,6 +170,7 @@ import com.rpm.player.core.cloud.FavoriteChange
 import com.rpm.player.core.cloud.Recommend
 import com.rpm.player.core.library.SongSearch
 import com.rpm.player.core.radio.RadioStation
+import com.rpm.player.core.radio.StationGroup
 import com.rpm.player.phone.profile.reportCounts
 import com.rpm.player.core.cloud.FeedReview
 import com.rpm.player.core.cloud.ProfileSample
@@ -339,7 +343,7 @@ private fun Shell(services: Services, settings: PhoneSettings, ready: LibrarySta
     var tab by rememberSaveable { mutableStateOf(Tab.Home) }
     var opened by rememberSaveable(stateSaver = Step.stack) { mutableStateOf(listOf<Step>()) }
     var homeOpened by rememberSaveable(stateSaver = Step.stack) { mutableStateOf(listOf<Step>()) }
-    // The radio tab's stack: its home, and over it the tuner ([RADIO_TUNER]).
+    // The radio tab's stack: its home, and over it the tuner ([RADIO_TUNER]) and station groups' pages ([RADIO_GROUP]).
     var radioOpened by rememberSaveable { mutableStateOf(listOf<String>()) }
     var playerUp by rememberSaveable { mutableStateOf(false) }
     var chrome by remember { mutableStateOf(0.dp) }
@@ -1027,7 +1031,11 @@ private fun Shell(services: Services, settings: PhoneSettings, ready: LibrarySta
                     }
                     // The radio's home, and the tuner sliding in over it, as a page opened on home does.
                     Tab.Radio -> AnimatedContent(targetState = radioOpened, transitionSpec = { pushOrPop() }, label = "radio stack") { stack ->
-                        if (stack.isEmpty()) {
+                        val step = stack.lastOrNull()
+                        // A group's page is opened by its id. A group that is gone from the rules opens nothing.
+                        val group = step?.takeIf { it.startsWith(RADIO_GROUP) }?.let { groupOf(rules, it.removePrefix(RADIO_GROUP)) }
+                        val openGroup = { opened: StationGroup -> radioOpened = radioOpened + (RADIO_GROUP + opened.id) }
+                        if (step == null) {
                             RadioHome(
                                 services.radio,
                                 collection,
@@ -1037,7 +1045,27 @@ private fun Shell(services: Services, settings: PhoneSettings, ready: LibrarySta
                                 onScreen = tab == Tab.Radio && radioOpened.isEmpty(),
                                 onTune = homeActions.onTune,
                                 onOpenTuner = { radioOpened = radioOpened + RADIO_TUNER },
+                                onOpenGroup = openGroup,
                             )
+                        } else if (step.startsWith(RADIO_GROUP)) {
+                            if (group != null) {
+                                StationGroupPage(
+                                    services.radio,
+                                    group,
+                                    others = othersThan(rules, group),
+                                    collection = collection,
+                                    images = images,
+                                    tuned = now?.station?.logo?.uuid,
+                                    bottomRoom = chrome,
+                                    onTune = homeActions.onTune,
+                                    // The saved stations of a shared collection are its owner's, and are never changed from here.
+                                    onSave = { station -> if (services.radio.saved.value.mine) services.radio.favorites.toggle(station) },
+                                    onOpenGroup = openGroup,
+                                    onBack = { radioOpened = radioOpened.dropLast(1) },
+                                )
+                            } else {
+                                LaunchedEffect(step) { radioOpened = radioOpened.dropLast(1) }
+                            }
                         } else {
                             RadioPage(
                                 services.radio,
@@ -1546,6 +1574,9 @@ private const val PICK_MOST = 100
 
 /** The radio tab's page over its home: the tuner. */
 private const val RADIO_TUNER = "tuner"
+
+/** The radio stack's name for a station group's page: this, then the group's id. */
+private const val RADIO_GROUP = "group:"
 
 /**
  * A page that is opened slides in from the right, over the page it was opened from. That page moves back by a

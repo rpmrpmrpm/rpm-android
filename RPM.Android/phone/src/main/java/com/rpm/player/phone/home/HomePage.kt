@@ -447,8 +447,21 @@ internal data class BannerDress(val wearing: Any?, val roomed: Boolean, val colo
  * What a station's banner card says over its title and under it, where the page has its own words for it. The radio
  * home says why the station is there; home says nothing more than that it is a station. [lines] is how many lines
  * [line] may take: two for the station's description, which the admin keeps to 80 characters, one for anything else.
+ * [title] takes the place of the station's name, where the page has a better title for the card: a station group's page
+ * puts the group's name there.
+ *
+ * With [kickerUnder], the kicker is drawn under the title instead of over it, in the kicker's small letters: a station
+ * group's page puts the group's description there, under its name. [sleeve] is the address of a picture for the square
+ * beside the words, in place of the station's logo: a station group's own logo.
  */
-internal class BannerWords(val kicker: String, val line: String?, val lines: Int = 1)
+internal class BannerWords(
+    val kicker: String,
+    val line: String?,
+    val lines: Int = 1,
+    val title: String? = null,
+    val kickerUnder: Boolean = false,
+    val sleeve: String? = null,
+)
 
 /**
  * A station's card picture ([com.rpm.player.core.radio.StationCards]) read to fill a card [width] by [height] pixels,
@@ -460,6 +473,71 @@ private suspend fun readStationPicture(context: Context, images: ImageLoader, ad
     val request = ImageRequest.Builder(context).data(address).size(width, height).scale(Scale.FILL).allowHardware(false).build()
     return (images.execute(request) as? SuccessResult)?.image?.toBitmap()
 }
+
+/**
+ * A wide picture made into a card's photograph [width] by [height] pixels without losing its sides: the picture whole
+ * across the width, [top] pixels from the top, on a field of one colour that fills the rest of the card. The colour is
+ * the average of the picture's edge, where a banner picture has its background, so the picture seems to go on into it.
+ * The picture's foot fades into the field, and the card's blur toward its foot then runs on from there. A station
+ * group's page draws its banner picture so: cut to fill a card this shape, a picture with the group's name written
+ * across it would lose the ends of the name. Null where it could not be read.
+ */
+private suspend fun readWholePicture(context: Context, images: ImageLoader, address: String, width: Int, height: Int, top: Int): Bitmap? {
+    if (width <= 0 || height <= 0) return null
+    val request = ImageRequest.Builder(context).data(address).size(width, height).scale(Scale.FIT).allowHardware(false).build()
+    val picture = (images.execute(request) as? SuccessResult)?.image?.toBitmap() ?: return null
+    if (picture.width <= 0 || picture.height <= 0) return null
+    return withContext(Dispatchers.Default) {
+        val field = edgeColour(picture)
+        val made = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+        val canvas = android.graphics.Canvas(made)
+        canvas.drawColor(field)
+        val tall = picture.height * width / picture.width
+        val foot = top + tall
+        canvas.drawBitmap(picture, null, android.graphics.Rect(0, top, width, foot), android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG))
+        // The field's colour over the picture's foot, from nothing to whole, so the picture has no hard lower edge.
+        val fadeFrom = foot - (tall * PICTURE_FADE).toInt()
+        val fade = android.graphics.Paint().apply {
+            shader = android.graphics.LinearGradient(
+                0f, fadeFrom.toFloat(), 0f, foot.toFloat(),
+                field and 0x00FFFFFF, field, android.graphics.Shader.TileMode.CLAMP,
+            )
+        }
+        canvas.drawRect(0f, fadeFrom.toFloat(), width.toFloat(), foot.toFloat(), fade)
+        made
+    }
+}
+
+/** The average colour of the pixels along [picture]'s four edges, opaque, read from a copy [EDGE_PIXELS] wide. */
+private fun edgeColour(picture: Bitmap): Int {
+    val small = Bitmap.createScaledBitmap(picture, EDGE_PIXELS, maxOf(2, EDGE_PIXELS * picture.height / picture.width), true)
+    var red = 0L
+    var green = 0L
+    var blue = 0L
+    var counted = 0
+    fun add(x: Int, y: Int) {
+        val pixel = small.getPixel(x, y)
+        red += android.graphics.Color.red(pixel)
+        green += android.graphics.Color.green(pixel)
+        blue += android.graphics.Color.blue(pixel)
+        counted++
+    }
+    for (x in 0 until small.width) {
+        add(x, 0)
+        add(x, small.height - 1)
+    }
+    for (y in 1 until small.height - 1) {
+        add(0, y)
+        add(small.width - 1, y)
+    }
+    return android.graphics.Color.rgb((red / counted).toInt(), (green / counted).toInt(), (blue / counted).toInt())
+}
+
+/** How wide a copy of a whole picture its edge colour is read from ([edgeColour]). */
+private const val EDGE_PIXELS = 64
+
+/** How much of a whole picture's height, from its foot, fades into the field under it. */
+private const val PICTURE_FADE = 0.3f
 
 /** Where the ground starts to move to the card's colour: when this share of the way to the quick selection is scrolled. */
 private const val LEAD_FROM = 0.4f
@@ -503,6 +581,9 @@ private const val DWELL_MS = 7_000L
 /**
  * Cards across the top of the page, one screen wide. They are swiped one card at a time, with a dot under them
  * for each card. The card in front sets the page's colours.
+ *
+ * @param wholePicture draws a station's card picture whole across the card under the status bar, over a field of its
+ * colours ([readWholePicture]), instead of cut to fill the card. A station group's page asks for this for its banner.
  */
 @Composable
 internal fun Banner(
@@ -521,6 +602,7 @@ internal fun Banner(
     modifier: Modifier = Modifier,
     stationWords: ((RadioStation) -> BannerWords)? = null,
     stationPicture: ((RadioStation) -> String?)? = null,
+    wholePicture: Boolean = false,
 ) {
     // Every card's room runs on one clock, so the copy of the first card after the last draws the same frame as the first
     // card when one takes the other's place (`RoomView.Zero.shared` on iPhone).
@@ -619,6 +701,7 @@ internal fun Banner(
                     onRoom = { room, here -> if (here) rooms[card] = room else if (rooms[card] === room) rooms.remove(card) },
                     onDress = onDress, onReady = onReady, actions = actions, stationWords = stationWords,
                     cardPicture = (cards[card] as? BannerCard.OfStation)?.station?.let { stationPicture?.invoke(it) },
+                    wholeFrom = if (wholePicture) statusBar else null,
                 )
             }
             BannerReflections(pager, cards.size, runOffs, rooms, plate, mirror, pull, platePx)
@@ -686,6 +769,7 @@ private fun BannerCardView(
     actions: HomeActions,
     stationWords: ((RadioStation) -> BannerWords)?,
     cardPicture: String?,
+    wholeFrom: Dp? = null,
 ) {
     val album = (card as? BannerCard.OfAlbum)?.album
     val list = (card as? BannerCard.OfList)?.list
@@ -702,7 +786,13 @@ private fun BannerCardView(
         if (cardPicture != null) {
             // Read once the frame is known, as a photograph is cut, at the size the banner reads it ahead.
             if (scene == null) return@produceState
-            value = with(density) { readStationPicture(context, images, cardPicture, width.roundToPx(), plate.roundToPx()) }
+            value = with(density) {
+                if (wholeFrom != null) {
+                    readWholePicture(context, images, cardPicture, width.roundToPx(), plate.roundToPx(), wholeFrom.roundToPx())
+                } else {
+                    readStationPicture(context, images, cardPicture, width.roundToPx(), plate.roundToPx())
+                }
+            }
             looked = true
             return@produceState
         }
@@ -743,7 +833,7 @@ private fun BannerCardView(
         is BannerCard.OfList -> stringResource(R.string.Home_MadeForYou)
         is BannerCard.OfStation -> words?.kicker ?: stringResource(R.string.Rpm_Tab_Radio)
     }
-    val title = album?.album ?: list?.let { listName(it.name) } ?: station?.display.orEmpty()
+    val title = album?.album ?: list?.let { listName(it.name) } ?: words?.title ?: station?.display.orEmpty()
     // A generated list's card stands on the room in the list's own colours, and its sleeve wears the list's frame, as
     // on the playlists view (`HomeBannerView`'s list card on iPhone).
     val framed = list?.let { FramedList.of(it, title) }
@@ -834,16 +924,31 @@ private fun BannerCardView(
             horizontalArrangement = Arrangement.spacedBy(BANNER_MARGIN),
             verticalAlignment = Alignment.Bottom,
         ) {
-            BannerSleeve(cover, station, list != null, framed, logoStamp, images)
+            val sleeve = words?.sleeve
+            if (sleeve != null) {
+                BannerSleeve(sleeve, null, list = false, framed = null, logoStamp, images)
+            } else {
+                BannerSleeve(cover, station, list != null, framed, logoStamp, images)
+            }
             val shadow = Shadow(Color.Black.copy(alpha = 0.6f), Offset(0f, 1f), blurRadius = 6f)
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 // A station's card has the AD mark beside the kicker, where it does not cut the title short. Home and
                 // the radio home both draw this card.
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    BasicText(kicker, style = display(12f).copy(color = Ink.white(0xCC), letterSpacing = pt(1.5f), shadow = shadow))
-                    if (station?.carriesAds == true) AdsBadge()
+                val kickerLine = @Composable {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        BasicText(
+                            kicker,
+                            Modifier.weight(1f, fill = false),
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                            style = display(12f).copy(color = Ink.white(0xCC), letterSpacing = pt(1.5f), shadow = shadow),
+                        )
+                        if (station?.carriesAds == true) AdsBadge()
+                    }
                 }
+                if (words?.kickerUnder != true) kickerLine()
                 BasicText(title, maxLines = 2, overflow = TextOverflow.Ellipsis, style = displayBold(22f).copy(color = Color.White, shadow = shadow))
+                if (words?.kickerUnder == true) kickerLine()
                 if (!subtitle.isNullOrEmpty()) {
                     BasicText(subtitle, maxLines = words?.lines ?: 1, overflow = TextOverflow.Ellipsis, style = system(13f).copy(color = Ink.white(0xD1), shadow = shadow))
                 }

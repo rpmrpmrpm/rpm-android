@@ -240,15 +240,34 @@ private fun AboutKey(label: Int, onClick: () -> Unit) {
  */
 @Composable
 fun CentredAboutText(article: EncyclopediaArticle, modifier: Modifier = Modifier, lead: String? = null, capitalKeys: Boolean = false) {
+    val text = remember(article) { firstParagraph(article) }
+    CentredAboutText(text, article.url, modifier, lead, capitalKeys) { Credit(article, Modifier.fillMaxWidth(), Arrangement.Center) }
+}
+
+/**
+ * [text] centred under a name, folded and unfolded as the encyclopedia text is ([CentredAboutText] for an article): a
+ * station group's bio, written in the admin. [key] tells one text from another, so a text keeps whether it was unfolded.
+ *
+ * @param credit drawn under the text when it is shown whole, or null for none.
+ */
+@Composable
+fun CentredAboutText(
+    text: String,
+    key: String,
+    modifier: Modifier = Modifier,
+    lead: String? = null,
+    capitalKeys: Boolean = false,
+    credit: (@Composable () -> Unit)? = null,
+) {
     val prefix = lead?.let { it + LEAD_GAP }.orEmpty()
-    val words = remember(article, prefix) { prefix + firstParagraph(article) }
+    val words = remember(text, prefix) { prefix + text }
     val more = stringResource(R.string.Rpm_About_ReadMore).let { if (capitalKeys) it.uppercase() else it }.replace(' ', '\u00A0')
     val less = stringResource(R.string.Rpm_About_ReadLess).let { if (capitalKeys) it.uppercase() else it }.replace(' ', '\u00A0')
     val measurer = rememberTextMeasurer()
     val body = display(14f).copy(color = Ink.white(0xB3), lineHeight = pt(14f * 1.2f + 7f), textAlign = TextAlign.Center)
     val bold = (if (capitalKeys) displayBold(12f).copy(letterSpacing = pt(0.6f)) else displayBold(14f)).copy(color = Ink.white(0xF0)).toSpanStyle()
     val dim = Dimmed(prefix.length, SpanStyle(color = Ink.white(0x80)))
-    var open by rememberSaveable(article.url) { mutableStateOf(false) }
+    var open by rememberSaveable(key) { mutableStateOf(false) }
 
     BoxWithConstraints(modifier.fillMaxWidth()) {
         val width = constraints.maxWidth
@@ -269,7 +288,7 @@ fun CentredAboutText(article: EncyclopediaArticle, modifier: Modifier = Modifier
                 } else {
                     BasicText(folded, toggle, maxLines = ABOUT_LINES, style = body)
                 }
-                if (unfolded || fits) Credit(article, Modifier.fillMaxWidth(), Arrangement.Center)
+                if (unfolded || fits) credit?.invoke()
             }
         }
     }

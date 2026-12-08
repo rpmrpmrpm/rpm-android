@@ -37,6 +37,11 @@ data class FavoriteLedger(
             .sortedWith(compareBy<Map.Entry<String, FavoriteChange>> { it.value.changedAt }.thenBy { it.key })
             .map { it.value.station }
 
+    /** When each saved station was saved, in Unix milliseconds, by its uuid in lower case. A device's first ledger has
+     * its places (0, 1, 2…) there, which count as long ago. */
+    val savedAt: Map<String, Long>
+        get() = changes.filterValues { it.saved }.mapValues { it.value.changedAt }
+
     fun holds(uuid: String): Boolean = changes[uuid.lowercase()]?.saved == true
 
     /** The station saved or unsaved here, at [now], or just after the change it replaces, so the new change

@@ -30,10 +30,17 @@ sealed interface Essential {
 }
 
 /**
- * What the rpm API says about stations: the ones an admin hid, the stamp of the logo set, and the
- * stations shown with a different title, tags or description ([edits], by lower-case uuid).
+ * What the rpm API says about stations: the ones an admin hid, the stamp of the logo set, the
+ * stations shown with a different title, tags or description ([edits], by lower-case uuid), and the
+ * groups of stations the admin made ([groups], in the admin's order).
  */
-data class StationRules(val hidden: Set<String>, val logoStamp: String, val edits: Map<String, StationEdit>, val cards: StationCards) {
+data class StationRules(
+    val hidden: Set<String>,
+    val logoStamp: String,
+    val edits: Map<String, StationEdit>,
+    val cards: StationCards,
+    val groups: List<StationGroup> = emptyList(),
+) {
     /** Whether the admin hid this one directory entry. Asked of each entry, not of a station as the list
      * shows it: a folded station loses only its hidden entries ([RadioResults.withoutHidden]). */
     fun isHidden(uuid: String): Boolean = uuid.lowercase() in hidden
@@ -114,8 +121,11 @@ class RadioRepository(
     private var rulesAskedAtMs = 0L
     private var rulesTag: String? = null
 
-    /** The directory's answers for one genre, by genre, with when they were read ([stationsOf]). */
-    private val genreAnswers = ConcurrentHashMap<String, Pair<Long, List<RadioStation>>>()
+    /** The directory's answers for one genre, by genre and country, with when they were read ([stationsOf]). */
+    private val genreAnswers = ConcurrentHashMap<Pair<String, String?>, Pair<Long, List<RadioStation>>>()
+
+    /** The directory's answers for one group's stations, by the group's uuids, with when they were read ([stationsIn]). */
+    private val groupAnswers = ConcurrentHashMap<List<String>, Pair<Long, List<RadioStation>>>()
 
     /** Reads what is stale: the essential stations after 30 minutes or a failure, the rules after an
      * hour. Also syncs the station listens and the saved stations. Called when the radio screen opens.
@@ -154,19 +164,40 @@ class RadioRepository(
     }
 
     /**
-     * The world's most played stations of [genre] (a name from [RadioGenres.all]), one entry per station, before the rules
-     * are applied. Kept for 30 minutes. Empty for a name that is not a genre, or when the directory does not answer.
+     * The most played stations of [genre] (a name from [RadioGenres.all]) in the world, or in one country when
+     * [countryCode] is given, one entry per station, before the rules are applied. Kept for 30 minutes. Empty for a name
+     * that is not a genre, or when the directory does not answer.
      */
-    suspend fun stationsOf(genre: String): List<RadioStation> {
+    suspend fun stationsOf(genre: String, countryCode: String? = null): List<RadioStation> {
         val term = RadioGenres.term(genre) ?: return emptyList()
         val now = clock()
-        genreAnswers[genre]?.let { (at, stations) -> if (now - at < ESSENTIAL_GOOD_FOR_MS) return stations }
+        val key = genre to countryCode?.uppercase()
+        genreAnswers[key]?.let { (at, stations) -> if (now - at < ESSENTIAL_GOOD_FOR_MS) return stations }
         return try {
             val found = withContext(Dispatchers.IO) {
-                RadioResults.onePerStation(browser.search(RadioQuery(name = null, tag = term, countryCode = null, limit = GENRE_COUNT)))
+                RadioResults.onePerStation(browser.search(RadioQuery(name = null, tag = term, countryCode = countryCode, limit = GENRE_COUNT)))
             }
-            genreAnswers[genre] = now to found
+            genreAnswers[key] = now to found
             found
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            emptyList()
+        }
+    }
+
+    /**
+     * The stations of [group] from the directory, in the order the admin put them, before the rules are applied. A uuid
+     * the directory no longer knows is left out. Kept for 30 minutes. Empty when the directory does not answer.
+     */
+    suspend fun stationsIn(group: StationGroup): List<RadioStation> {
+        val now = clock()
+        groupAnswers[group.stations]?.let { (at, stations) -> if (now - at < ESSENTIAL_GOOD_FOR_MS) return stations }
+        return try {
+            val found = withContext(Dispatchers.IO) { browser.byUuid(group.stations) }.associateBy { it.uuid.lowercase() }
+            val ordered = group.stations.mapNotNull { found[it] }
+            groupAnswers[group.stations] = now to ordered
+            ordered
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {
@@ -226,6 +257,7 @@ class RadioRepository(
                         StationEdit.of(e.name, e.tags, e.description, e.ads)?.let { uuid.trim().lowercase() to it }
                     }.toMap(),
                     cards = StationCards(wire.cards.map { it.trim().lowercase() }.toSet(), wire.cardStamp),
+                    groups = wire.groups.mapNotNull { it.toGroup(wire.groupStamp) },
                 )
             }
         } catch (e: CancellationException) {
@@ -259,7 +291,51 @@ class RadioRepository(
         val edits: Map<String, EditWire> = emptyMap(),
         val cards: List<String> = emptyList(),
         val cardStamp: String = "",
+        val groups: List<GroupWire> = emptyList(),
+        val groupStamp: String = "",
     )
+
+    /** One group of stations as the API sends it ([StationGroup]). [banner] and [logo] say whether the admin gave it a
+     * banner picture and a logo picture. A group without an id, a name or a station is left out, and so is a link that is
+     * not a web address, and a [logoStation] that is not one of the group's stations. */
+    @Serializable
+    private data class GroupWire(
+        val id: String = "",
+        val name: String = "",
+        val stations: List<String> = emptyList(),
+        val suggested: Boolean = false,
+        val banner: Boolean = false,
+        val description: String? = null,
+        val bio: String? = null,
+        val links: List<LinkWire> = emptyList(),
+        val logo: Boolean = false,
+        val logoStation: String? = null,
+    ) {
+        fun toGroup(stamp: String): StationGroup? {
+            val uuids = stations.map { it.trim().lowercase() }.filter { it.isNotEmpty() }.distinct()
+            if (id.isBlank() || name.isBlank() || uuids.isEmpty()) return null
+            return StationGroup(
+                id.trim(),
+                name.trim(),
+                uuids,
+                suggested,
+                if (banner) StationGroup.bannerAddress(id.trim(), stamp) else null,
+                description?.trim()?.takeIf { it.isNotEmpty() },
+                bio?.trim()?.takeIf { it.isNotEmpty() },
+                links.mapNotNull { link ->
+                    val url = link.url.trim()
+                    if (!url.startsWith("https://", ignoreCase = true) && !url.startsWith("http://", ignoreCase = true)) return@mapNotNull null
+                    StationLink(url, link.name?.trim()?.takeIf { it.isNotEmpty() })
+                },
+                if (logo) StationGroup.logoAddress(id.trim(), stamp) else null,
+                logoStation?.trim()?.lowercase()?.takeIf { it in uuids },
+            )
+        }
+    }
+
+    /** One link of a group as the API sends it: the address, and the name the admin gave it, if any. */
+    @Serializable
+    private data class LinkWire(val url: String = "", val name: String? = null)
 
     /** One station's edit as the API sends it; null values are the directory's own. [ads] is true for a station
      * that carries advertising and false for one that does not; the API leaves it out when the admin did not set it. */

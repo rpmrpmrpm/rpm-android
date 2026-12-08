@@ -38,6 +38,11 @@ class RadioFavorites(
     private val _stations = MutableStateFlow<List<RadioStation>>(emptyList())
     val stations: StateFlow<List<RadioStation>> = _stations.asStateFlow()
 
+    private val _savedAt = MutableStateFlow<Map<String, Long>>(emptyMap())
+
+    /** When each saved station was saved ([FavoriteLedger.savedAt]). */
+    val savedAt: StateFlow<Map<String, Long>> = _savedAt.asStateFlow()
+
     private val _unsent = MutableStateFlow(false)
 
     /** Whether a change made here has not been accepted by the cloud yet. [FavoritesSync] sends when it turns true. */
@@ -86,6 +91,7 @@ class RadioFavorites(
         if (next == ledger) return
         ledger = next
         _stations.value = next.saved
+        _savedAt.value = next.savedAt
         _unsent.value = next.unsent.isNotEmpty()
         write(next)
     }
@@ -103,6 +109,7 @@ class RadioFavorites(
             unreadable = true
         }
         _stations.value = ledger.saved
+        _savedAt.value = ledger.savedAt
         _unsent.value = ledger.unsent.isNotEmpty()
     }
 
