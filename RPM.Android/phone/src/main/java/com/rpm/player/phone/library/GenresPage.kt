@@ -388,7 +388,8 @@ fun GenrePage(
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val width = maxWidth
         val height = maxHeight
-        val (columns, art) = WallLayout.wall(width.value.toDouble(), 194.0, EDGE, WALL_GUTTER, WALL_COLUMNS)
+        val (stride, most) = sideWall(194.0, WALL_COLUMNS)
+        val (columns, art) = WallLayout.wall(width.value.toDouble(), stride, EDGE, WALL_GUTTER, most)
         val caption = remember(art) { AlbumCaption.of(art) }
         val plate = minOf(width * HEAD_SHAPE, height * HEAD_MOST) + statusBar
         Box(Modifier.fillMaxSize().backdropSource(page)) {

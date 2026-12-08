@@ -196,9 +196,7 @@ private const val QUEUE_GLYPH = ""
  * @param onClosed called once the sheet is down, so the caller can remove it.
  * @param bars whether the spectrum bars beside the cover move with the music: the setting ([PhoneSettings.playerBars]).
  * @param sideways lays the sheet out for a phone on its side ([SidewaysPlayer]): the modern style of the setting
- *   ([PhoneSettings.landscapePlayer]). Back then asks for portrait, as the stage does, and the sheet stays up.
- * @param onPortrait turns the app upright: Back while [sideways], and every way out of the sheet while it is sideways,
- *   because the pages under it are drawn for a phone held upright.
+ *   ([PhoneSettings.landscapePlayer]). Put away, it shows the pages on their side.
  * @param tap the sound being heard, for a visualiser behind the sheet on its side; null offers only the room.
  * @param visual what is drawn behind the sheet on its side: one of the stage's looks, or null for the room
  *   ([PhoneSettings.landscapeVisual]).
@@ -230,7 +228,6 @@ fun NowPlayingSheet(
     bars: Boolean = true,
     playingKilobits: Int? = null,
     sideways: Boolean = false,
-    onPortrait: () -> Unit = {},
     tap: AudioTap? = null,
     visual: StageLook? = null,
     onVisual: (StageLook?) -> Unit = {},
@@ -282,14 +279,12 @@ fun NowPlayingSheet(
         val fullyUp by remember { derivedStateOf { offset.value == 0f } }
         var up by remember { mutableStateOf(true) }
         val sheetSpring = spring<Float>(dampingRatio = 1f, stiffness = SHEET_STIFFNESS)
-        // Raised by turning the phone, the sheet is simply there, as the stage is: a sheet rising over the pages turned
-        // on their side would show them for a moment.
-        LaunchedEffect(Unit) { if (sideways) offset.snapTo(0f) else offset.animateTo(0f, sheetSpring) }
+        // The sheet rises from the mini player, upright or on its side.
+        LaunchedEffect(Unit) { offset.animateTo(0f, sheetSpring) }
 
         fun putAway(then: () -> Unit = {}) {
             if (!up) return
             up = false
-            if (sideways) onPortrait()
             PageColour.release(colourPage)
             scope.launch {
                 offset.animateTo(height, sheetSpring)
@@ -298,7 +293,7 @@ fun NowPlayingSheet(
             }
         }
         LaunchedEffect(leaving) { if (leaving) putAway() }
-        BackHandler { if (sideways) onPortrait() else putAway() }
+        BackHandler { putAway() }
 
         // The song menu on the queue's rows. It is drawn over the sheet, in its own layer, and its add to playlist puts
         // the player away first: the picker is drawn under it, as for the playlist item in the player's own menu.

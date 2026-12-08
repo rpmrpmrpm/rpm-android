@@ -63,6 +63,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import com.rpm.player.phone.design.isSquare
+import com.rpm.player.phone.shell.rememberSideLayout
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
@@ -162,6 +163,28 @@ private val SQUARE_UNDER_SLEEVE = 236.dp
 
 /** On a square screen, the sleeve's or the list picture's smallest edge, however little height the page has. */
 internal val SQUARE_SLEEVE_LEAST = 120.dp
+
+/** Beside its words, the height the record's or the list's column needs under the row of the sleeve and the words: the
+ *  gap, the keys and a margin under them. */
+internal val BESIDE_UNDER_ROW = 84.dp
+
+/** Beside its words, the most of the column's width the sleeve or the list's picture takes. The words have the rest. */
+private const val BESIDE_SHARE = 0.42f
+
+/** Beside its words, the share of the page's width that the record's or the list's column takes: more than on a square
+ *  screen ([SQUARE_LEFT]), as the page is wide and the words need a line long enough for the facts. */
+internal const val BESIDE_LEFT = 0.5f
+
+/** Beside its words, the sleeve's or the list picture's smallest edge. */
+private val BESIDE_LEAST = 88.dp
+
+/** The space between the sleeve and the words beside it. */
+internal val BESIDE_GAP = 16.dp
+
+/** The edge of a sleeve or a list's picture beside its words: the [height] left for it, within its share of a column
+ *  [column] wide (with its margins). */
+internal fun besideEdge(height: Dp, column: Dp): Dp =
+    height.coerceAtMost((column - 40.dp) * BESIDE_SHARE).coerceAtLeast(BESIDE_LEAST)
 
 /**
  * One record. It matches the iPhone's `AlbumPage` (RPMUI/AlbumPage.swift). The page uses its own background:
@@ -311,6 +334,12 @@ fun AlbumPage(
         val wide = maxWidth
         val high = maxHeight
         val square = isSquare(wide, high)
+        // The height left for the sleeve on a square page, once the title, the facts and the keys under it have their
+        // room above the mini player and the tab bar.
+        val overKeys = high - top - bottomRoom - SQUARE_UNDER_SLEEVE
+        // A phone on its side is too short for the sleeve over its words, so the sleeve stands beside them. A square
+        // screen such as the Titan's keeps the sleeve over them.
+        val beside = square && rememberSideLayout()
         // The cover's colour leads the ground, with the cover faint over it, as on the artist page ([rememberLead]).
         val led = rememberLead(cover, images)
         val header: @Composable (Dp) -> Unit = { edge ->
@@ -323,6 +352,7 @@ fun AlbumPage(
                 download = download,
                 anyPlayable = album.tracks.any(canPlay),
                 keysFirst = square,
+                beside = beside,
             )
         }
         Box(Modifier.fillMaxSize().backdropSource(page)) {
@@ -333,11 +363,15 @@ fun AlbumPage(
                 // them on the right. Each side scrolls on its own, and both start level under the back key.
                 val side = rememberScrollState()
                 ScrollsToTop(side)
-                val left = wide * SQUARE_LEFT
-                // What is left of the page's height for the sleeve once the title, the facts and the keys under it have
-                // their room above the mini player and the tab bar: the keys are on screen before the column is
+                val left = wide * (if (beside) BESIDE_LEFT else SQUARE_LEFT)
+                // The sleeve takes what is left of the page's height, so the keys are on screen before the column is
                 // scrolled. Never wider than the column, and never so small that the sleeve stops being the picture.
-                val edge = (high - top - bottomRoom - SQUARE_UNDER_SLEEVE).coerceIn(SQUARE_SLEEVE_LEAST, left - 40.dp)
+                // Beside its words it shares the column's width with them.
+                val edge = if (beside) {
+                    besideEdge(high - top - bottomRoom - BESIDE_UNDER_ROW, left)
+                } else {
+                    overKeys.coerceIn(SQUARE_SLEEVE_LEAST, left - 40.dp)
+                }
                 Row(Modifier.fillMaxSize()) {
                     Column(
                         Modifier
@@ -428,6 +462,7 @@ private fun Header(
     download: DownloadKey?,
     anyPlayable: Boolean,
     keysFirst: Boolean,
+    beside: Boolean,
 ) {
     Column(
         // The space under the keys sets the track list apart from the header.
@@ -436,53 +471,20 @@ private fun Header(
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Spacer(Modifier.height(top))
-        CaseAndDisc(album, cover, disc, images, edge)
-        Column(Modifier.padding(top = 10.dp), verticalArrangement = Arrangement.spacedBy(4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            // The record's name on two lines, shortened only past them, and its edition ("Deluxe", "Bonus Edition") on a
-            // quieter line of its own under it, as the desktop's record page shows them (AlbumTitle).
-            val title = remember(album.album) { AlbumTitle.split(album.album) }
-            MarkedTitle(title.name, album.isExplicit, displayBold(24f).copy(color = Color.White, textAlign = TextAlign.Center), maxLines = 2, edge = 18.dp)
-            if (title.editions.isNotEmpty()) {
-                BasicText(
-                    title.editions.joinToString(EDITION_GAP),
-                    style = display(13f).copy(color = Ink.white(0xB3), fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center),
-                )
+        if (beside) {
+            // **On a page too short for the sleeve over its words**, the sleeve stands beside them, and the keys and
+            // the text follow under the two.
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(BESIDE_GAP), verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.width(edge)) { CaseAndDisc(album, cover, disc, images, edge) }
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    RecordWords(album, artists, onArtist, centred = false)
+                    RecordFacts(album, rating, centred = false)
+                }
             }
-            ArtistLine(album.artist, artists, onArtist)
-        }
-        // How much record there is, as a chip because it describes the record above it, and what it is made of under
-        // it, quieter, because that describes the file and not the music.
-        Column(verticalArrangement = Arrangement.spacedBy(4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            val year = remember(album) { album.tracks.mapNotNull { it.tags?.year?.takeIf { y -> y > 0 } }.minOrNull() }
-            val counted = count(album)
-            BasicText(
-                buildAnnotatedString {
-                    if (year != null) {
-                        withStyle(SpanStyle(color = Ink.white(0x8A))) { append(year.toString() + YEAR_GAP) }
-                    }
-                    append(counted)
-                },
-                Modifier
-                    .clip(RoundedCornerShape(percent = 50))
-                    .background(Ink.white(0x1F))
-                    .padding(horizontal = 10.dp, vertical = 3.dp),
-                style = display(12f).copy(color = Ink.white(0xE6)),
-            )
-            val mono = stringResource(R.string.Track_Mono)
-            val format = remember(album, mono) { AudioFormat.of(album.tracks, mono) }
-            if (format.isNotEmpty()) {
-                BasicText(format, style = display(12f).copy(color = Ink.white(0x8A), fontStyle = FontStyle.Italic))
-            }
-        }
-        // What the wall makes of the record, once rpm has answered. A wall that never answers leaves no line at all.
-        if (rating != null) {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                StarRating(rating.first, 13f)
-                BasicText(
-                    if (rating.second == 1) stringResource(R.string.Rpm_Album_RatingsOne) else stringResource(R.string.Rpm_Album_Ratings, rating.second),
-                    style = display(12f).copy(color = Ink.white(0xAA)),
-                )
-            }
+        } else {
+            CaseAndDisc(album, cover, disc, images, edge)
+            RecordWords(album, artists, onArtist, centred = true, Modifier.padding(top = 10.dp))
+            RecordFacts(album, rating, centred = true)
         }
         // The text and the keys in a column of their own, so the text brings the space above it with it when it arrives
         // late ([ArrivingAbout]): in the header's own spacing, that space would appear in one step.
@@ -525,6 +527,75 @@ private fun Header(
         // Only while it is true: the list is then in the order the server sent, and is not shown as the running order.
         if (album.tracks.none { (it.tags?.trackNumber ?: 0) > 0 }) {
             BasicText(stringResource(R.string.Rpm_Album_Unordered), style = display(11f).copy(color = Ink.white(0x77)))
+        }
+    }
+}
+
+/**
+ * The record's name on two lines, shortened only past them, its edition ("Deluxe", "Bonus Edition") on a quieter line of
+ * its own under it, as the desktop's record page shows them (AlbumTitle), and the artist. Under the sleeve they are
+ * centred; beside it they start at its side.
+ */
+@Composable
+private fun RecordWords(album: CloudAlbum, artists: List<ArtistWallItem>, onArtist: (ArtistWallItem) -> Unit, centred: Boolean, modifier: Modifier = Modifier) {
+    val align = if (centred) TextAlign.Center else TextAlign.Start
+    Column(
+        modifier,
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+        horizontalAlignment = if (centred) Alignment.CenterHorizontally else Alignment.Start,
+    ) {
+        val title = remember(album.album) { AlbumTitle.split(album.album) }
+        // Smaller beside the sleeve, where the line is short.
+        MarkedTitle(title.name, album.isExplicit, displayBold(if (centred) 24f else 20f).copy(color = Color.White, textAlign = align), maxLines = 2, edge = if (centred) 18.dp else 15.dp)
+        if (title.editions.isNotEmpty()) {
+            BasicText(
+                title.editions.joinToString(EDITION_GAP),
+                style = display(13f).copy(color = Ink.white(0xB3), fontWeight = FontWeight.SemiBold, textAlign = align),
+            )
+        }
+        ArtistLine(album.artist, artists, onArtist)
+    }
+}
+
+/**
+ * How much record there is, as a chip because it describes the record above it, and what it is made of under it,
+ * quieter, because that describes the file and not the music. Then what the wall makes of the record, once rpm has
+ * answered: a wall that never answers leaves no line at all.
+ */
+@Composable
+private fun RecordFacts(album: CloudAlbum, rating: Pair<Double, Int>?, centred: Boolean) {
+    val align = if (centred) Alignment.CenterHorizontally else Alignment.Start
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp), horizontalAlignment = align) {
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp), horizontalAlignment = align) {
+            val year = remember(album) { album.tracks.mapNotNull { it.tags?.year?.takeIf { y -> y > 0 } }.minOrNull() }
+            val counted = count(album)
+            BasicText(
+                buildAnnotatedString {
+                    if (year != null) {
+                        withStyle(SpanStyle(color = Ink.white(0x8A))) { append(year.toString() + YEAR_GAP) }
+                    }
+                    append(counted)
+                },
+                Modifier
+                    .clip(RoundedCornerShape(percent = 50))
+                    .background(Ink.white(0x1F))
+                    .padding(horizontal = 10.dp, vertical = 3.dp),
+                style = display(12f).copy(color = Ink.white(0xE6)),
+            )
+            val mono = stringResource(R.string.Track_Mono)
+            val format = remember(album, mono) { AudioFormat.of(album.tracks, mono) }
+            if (format.isNotEmpty()) {
+                BasicText(format, style = display(12f).copy(color = Ink.white(0x8A), fontStyle = FontStyle.Italic))
+            }
+        }
+        if (rating != null) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                StarRating(rating.first, 13f)
+                BasicText(
+                    if (rating.second == 1) stringResource(R.string.Rpm_Album_RatingsOne) else stringResource(R.string.Rpm_Album_Ratings, rating.second),
+                    style = display(12f).copy(color = Ink.white(0xAA)),
+                )
+            }
         }
     }
 }

@@ -167,6 +167,16 @@ import com.rpm.player.phone.ui.coverSquare
  * iPhone).
  */
 private val BANNER = 352.dp
+
+/**
+ * The banner's plate on a phone on its side ([com.rpm.player.phone.shell.rememberSideLayout]). The screen is short
+ * there, so the plate is too: the card along its foot then stands clear of the mini player.
+ */
+private val BANNER_SIDEWAYS = 232.dp
+
+/** The banner's plate for the way the phone is held: [BANNER] upright, [BANNER_SIDEWAYS] on its side. */
+@Composable
+private fun bannerPlate(): Dp = if (com.rpm.player.phone.shell.rememberSideLayout()) BANNER_SIDEWAYS else BANNER
 private val BANNER_SLEEVE = 124.dp
 private val BANNER_MARGIN = 22.dp
 
@@ -236,6 +246,12 @@ internal val QUICK_ART = 44.dp
 internal val QUICK_STATION_INSET = 4.dp
 internal val PEEK = 32.dp
 internal val PANELS_APART = 16.dp
+
+/**
+ * The widest a panel of the quick selection is drawn. Upright a panel is nearly the screen's width; on a phone on its
+ * side two panels then stand side by side, and the lines stay short enough to read.
+ */
+internal val PANEL_MOST = 400.dp
 
 /** The space between the sections of the page. */
 internal val SECTIONS_APART = 26.dp
@@ -607,6 +623,7 @@ internal fun Banner(
     // Every card's room runs on one clock, so the copy of the first card after the last draws the same frame as the first
     // card when one takes the other's place (`RoomView.Zero.shared` on iPhone).
     val roomZero = remember { System.nanoTime() }
+    val banner = bannerPlate()
     // A copy of the first card stands after the last, so the strip runs on from the last card to the first. When it comes
     // to rest on the copy, it is put back on the first card without a movement (`BannerRing` on iPhone).
     val ring = cards.size > 1
@@ -645,7 +662,7 @@ internal fun Banner(
             // The photograph is cut for the height the card is drawn at, including the overhang. If it were cut for
             // the plate alone and then stretched to the taller card, a face in the clear area would be pushed up behind
             // the status bar.
-            val scene = remember(maxWidth, overhang, statusBar) { bannerScene(maxWidth, overhang, statusBar) }
+            val scene = remember(maxWidth, overhang, statusBar, banner) { bannerScene(maxWidth, banner, overhang, statusBar) }
             // The other cards' photographs are cut ahead, one at a time, once the front card has had its turn, so a card
             // that turns in has its photograph already (`HomeBannerView.preload` on iPhone).
             val portraits = (LocalContext.current.applicationContext as PhoneApplication).portraits
@@ -658,14 +675,14 @@ internal fun Banner(
                 for (card in cards.drop(1)) {
                     val address = (card as? BannerCard.OfStation)?.station?.let { stationPicture?.invoke(it) }
                     if (address != null) {
-                        with(density) { readStationPicture(context, images, address, maxWidth.roundToPx(), (BANNER + overhang).roundToPx()) }
+                        with(density) { readStationPicture(context, images, address, maxWidth.roundToPx(), (banner + overhang).roundToPx()) }
                         continue
                     }
                     val record = (card as? BannerCard.OfAlbum)?.album?.takeIf { it.artist.isNotBlank() } ?: continue
                     portraits.portrait(record.artist, record.album, scene)
                 }
             }
-            val plate = BANNER + overhang
+            val plate = banner + overhang
             val mirror = bannerMirror(cards.size)
             val platePx = with(LocalDensity.current) { plate.toPx() }
             // Each card's photograph as baked for its run-off and reflection ([RunOff]), by card. The strip draws the
@@ -721,9 +738,9 @@ internal fun Banner(
  * `HomeBannerMetrics`. The frame is the card's width and drawn height, with the status bar over its top, the
  * right margin, and the space for the cover and the writing along its foot.
  */
-private fun bannerScene(width: Dp, overhang: Dp, statusBar: Dp): ArtScene {
+private fun bannerScene(width: Dp, banner: Dp, overhang: Dp, statusBar: Dp): ArtScene {
     val wide = width.value.toDouble()
-    val plate = (BANNER + overhang).value.toDouble()
+    val plate = (banner + overhang).value.toDouble()
     val band = (BANNER_MARGIN + BANNER_SLEEVE + BANNER_MARGIN).value.toDouble()
     val covered = minOf(statusBar.value, overhang.value).coerceAtLeast(0f).toDouble()
     return ArtScene.forClearLeft(
@@ -1135,7 +1152,7 @@ fun PicksRow(
             }
         }
         BoxWithConstraints(Modifier.fillMaxWidth()) {
-            val width = maxWidth - 40.dp - if (panels.size > 1) PEEK else 0.dp
+            val width = minOf(maxWidth - 40.dp - if (panels.size > 1) PEEK else 0.dp, PANEL_MOST)
             val trailing = maxOf(20.dp, maxWidth - 20.dp - width)
             HorizontalPager(
                 rememberPagerState { panels.size },

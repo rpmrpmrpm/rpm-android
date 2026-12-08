@@ -53,6 +53,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import com.rpm.player.phone.design.isSquare
+import com.rpm.player.phone.shell.rememberSideLayout
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
@@ -228,12 +229,17 @@ fun PlaylistPage(
         val wide = maxWidth
         val high = maxHeight
         val square = isSquare(wide, high)
+        // The height left for the picture on a square page, once the name, the chip and the keys under it have their room.
+        val overKeys = high - top - bottomRoom - SQUARE_UNDER_LIST_PICTURE
+        // A phone on its side is too short for the picture over its words, so it stands beside them, as on the record
+        // page. A square screen such as the Titan's keeps the picture over them.
+        val beside = square && rememberSideLayout()
         // The list's picture, its name, how much is in it, the line about it and the keys. On a square screen the line
         // about the list comes after the keys, as on the record page, so the keys are on screen before it is scrolled.
         val header: @Composable (Dp) -> Unit = { edge ->
                     val empty = order.isEmpty()
                     val sleeve = picture ?: order.firstOrNull()?.let(coverOf)
-                    ListHead(name, sleeve, holding(order.size, seconds(order), missing), listAbout(order, blurb), if (blurb == null) 2 else 3, images, edge, top, framed, drifts = true, keysFirst = square, article = article) {
+                    ListHead(name, sleeve, holding(order.size, seconds(order), missing), listAbout(order, blurb), if (blurb == null) 2 else 3, images, edge, top, framed, drifts = true, keysFirst = square, article = article, beside = beside) {
                         // Shuffle, then Play in the middle in a glass circle, then the download key, as on the album page.
                         // A list with no download key keeps its place empty, so Play stays in the middle of the page.
                         // Adding and rearranging are in the menu.
@@ -300,8 +306,12 @@ fun PlaylistPage(
                 // right, each side scrolling on its own. Rearranging works on the right-hand list as on a tall page.
                 val side = rememberScrollState()
                 ScrollsToTop(side)
-                val left = wide * SQUARE_LEFT
-                val edge = (high - top - bottomRoom - SQUARE_UNDER_LIST_PICTURE).coerceIn(SQUARE_SLEEVE_LEAST, left - 40.dp)
+                val left = wide * (if (beside) BESIDE_LEFT else SQUARE_LEFT)
+                val edge = if (beside) {
+                    besideEdge(high - top - bottomRoom - BESIDE_UNDER_ROW, left)
+                } else {
+                    overKeys.coerceIn(SQUARE_SLEEVE_LEAST, left - 40.dp)
+                }
                 Row(Modifier.fillMaxSize()) {
                     Column(
                         Modifier
@@ -396,6 +406,8 @@ internal fun RoomGround(palette: RoomPalette, seed: String) {
  * the name, how much is in the list as a chip, a line about the list, and the round keys, centred.
  *
  * @param about the line under the chip, or null for none. [aboutLines] is the most lines it may take.
+ * @param beside the picture beside the name and the chip, for a page too short to have it over them, as the album page
+ * does there.
  */
 @Composable
 internal fun ListHead(
@@ -411,6 +423,7 @@ internal fun ListHead(
     drifts: Boolean = false,
     keysFirst: Boolean = false,
     article: String? = null,
+    beside: Boolean = false,
     keys: @Composable RowScope.() -> Unit,
 ) {
     Column(
@@ -419,17 +432,32 @@ internal fun ListHead(
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Spacer(Modifier.height(top))
-        PlaylistSleeve(picture, Glyph.record, edge, mark = 52f, images, framed, drifts = drifts)
-        BasicText(name, Modifier.padding(top = 10.dp), maxLines = 3, style = displayBold(24f).copy(color = Color.White, textAlign = TextAlign.Center))
-        BasicText(
-            holding,
-            Modifier
-                .clip(RoundedCornerShape(percent = 50))
-                .background(Ink.white(0x1F))
-                .padding(horizontal = 10.dp, vertical = 3.dp),
-            // Centred, so a chip that wraps in a narrow column (a square screen's) keeps its lines in the middle.
-            style = display(12f).copy(color = Ink.white(0xE6), textAlign = TextAlign.Center),
-        )
+        val chip: @Composable (TextAlign) -> Unit = { align ->
+            BasicText(
+                holding,
+                Modifier
+                    .clip(RoundedCornerShape(percent = 50))
+                    .background(Ink.white(0x1F))
+                    .padding(horizontal = 10.dp, vertical = 3.dp),
+                // Centred under the picture, so a chip that wraps in a narrow column (a square screen's) keeps its lines
+                // in the middle.
+                style = display(12f).copy(color = Ink.white(0xE6), textAlign = align),
+            )
+        }
+        if (beside) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(BESIDE_GAP), verticalAlignment = Alignment.CenterVertically) {
+                PlaylistSleeve(picture, Glyph.record, edge, mark = 40f, images, framed, drifts = drifts)
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    // Smaller beside the picture, where the line is short.
+                    BasicText(name, maxLines = 3, overflow = TextOverflow.Ellipsis, style = displayBold(20f).copy(color = Color.White))
+                    chip(TextAlign.Start)
+                }
+            }
+        } else {
+            PlaylistSleeve(picture, Glyph.record, edge, mark = 52f, images, framed, drifts = drifts)
+            BasicText(name, Modifier.padding(top = 10.dp), maxLines = 3, style = displayBold(24f).copy(color = Color.White, textAlign = TextAlign.Center))
+            chip(TextAlign.Center)
+        }
         // What the list is and who is on it. The desktop shows the same line under a list's name. Above the keys, or
         // under them where [keysFirst] asks, as on a square screen.
         val line: @Composable () -> Unit = {

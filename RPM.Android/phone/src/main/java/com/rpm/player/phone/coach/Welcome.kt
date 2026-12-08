@@ -20,14 +20,21 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.displayCutout
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
+import com.rpm.player.phone.shell.rememberSideLayout
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -344,6 +351,9 @@ private val ACCENT = Color(0xFF04C8FF)
 /**
  * One step: "Step 2 of 3", the title and the line under it, the step's own choices, and at the foot the row of dots
  * with the key that goes on. [skip] adds "Skip for now" beside it.
+ *
+ * On a phone on its side ([rememberSideLayout]) the words and the keys stand in a column at the start, and the choices
+ * have the rest of the width and the whole height to scroll in: under the words they would have a strip of the screen.
  */
 @Composable
 private fun Step(
@@ -358,37 +368,32 @@ private fun Step(
     skipLabel: String? = null,
     content: @Composable () -> Unit,
 ) {
-    Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
-        Column(
-            Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 24.dp).padding(top = 28.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            BasicText(stringResource(R.string.Wizard_StepOf, at, of).uppercase(), style = kicker())
-            BasicText(title, style = displayBold(28f).copy(color = Color.White, lineHeight = 34.sp))
-            BasicText(body, style = display(14f).copy(color = Color(0xC4FFFFFF), lineHeight = 20.sp))
-            Spacer(Modifier.height(14.dp))
-            content()
+    val heading = @Composable {
+        BasicText(stringResource(R.string.Wizard_StepOf, at, of).uppercase(), style = kicker())
+        BasicText(title, style = displayBold(28f).copy(color = Color.White, lineHeight = 34.sp))
+        BasicText(body, style = display(14f).copy(color = Color(0xC4FFFFFF), lineHeight = 20.sp))
+    }
+    // The desktop's dots: lit up to the step showing.
+    val dots = @Composable { modifier: Modifier ->
+        Row(modifier, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+            for (dot in 1..of) Box(Modifier.size(9.dp).clip(CircleShape).background(if (dot <= at) ACCENT else Color(0x38FFFFFF)))
         }
-        // The desktop's dots: lit up to the step showing.
-        val dots = @Composable { modifier: Modifier ->
-            Row(modifier, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-                for (dot in 1..of) Box(Modifier.size(9.dp).clip(CircleShape).background(if (dot <= at) ACCENT else Color(0x38FFFFFF)))
+    }
+    val nextKey = @Composable { stretches: Boolean ->
+        GlassButton(onClick = next, weight = Weight.Primary, stretches = stretches, inset = 22.dp) { style ->
+            nextGlyph?.let {
+                BasicText(it, style = icon(12f).copy(color = style.color))
+                Spacer(Modifier.width(8.dp))
             }
+            BasicText(nextLabel ?: stringResource(R.string.Wizard_Next), maxLines = 1, style = style)
         }
-        val nextKey = @Composable { stretches: Boolean ->
-            GlassButton(onClick = next, weight = Weight.Primary, stretches = stretches, inset = 22.dp) { style ->
-                nextGlyph?.let {
-                    BasicText(it, style = icon(12f).copy(color = style.color))
-                    Spacer(Modifier.width(8.dp))
-                }
-                BasicText(nextLabel ?: stringResource(R.string.Wizard_Next), maxLines = 1, style = style)
-            }
-        }
+    }
+    val keys = @Composable { modifier: Modifier ->
         if (skip != null) {
             // A step with a skip key has two keys with long words ("Play and show me around"). A phone is too narrow
             // for both beside the dots, and the words would wrap onto three lines. So the dots stand on their own row,
             // the key that goes on takes the width, and the skip key is under it.
-            Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp).padding(top = 18.dp, bottom = 8.dp)) {
+            Column(modifier) {
                 dots(Modifier)
                 Spacer(Modifier.height(14.dp))
                 nextKey(true)
@@ -402,17 +407,54 @@ private fun Step(
                 ) { BasicText(skipLabel ?: stringResource(R.string.Wizard_SkipForNow), style = system(14f).copy(color = Ink.white(0xB3))) }
             }
         } else {
-            Row(
-                Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 18.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
+            Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 dots(Modifier.weight(1f))
                 nextKey(false)
             }
         }
     }
+    // Clear of the bars, and of a camera cut-out at the side of a phone on its side.
+    val edges = Modifier
+        .fillMaxSize()
+        .statusBarsPadding()
+        .navigationBarsPadding()
+        .windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal))
+    if (rememberSideLayout()) {
+        Row(edges) {
+            Column(Modifier.weight(SIDE_WORDS).fillMaxHeight().padding(start = 24.dp, end = 12.dp)) {
+                Column(
+                    Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(top = 20.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) { heading() }
+                keys(Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 8.dp))
+            }
+            Column(Modifier.weight(1f - SIDE_WORDS).fillMaxHeight().verticalScroll(rememberScrollState()).padding(start = 12.dp, end = 24.dp, top = 20.dp, bottom = 20.dp)) {
+                content()
+            }
+        }
+    } else {
+        Column(edges) {
+            Column(
+                Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 24.dp).padding(top = 28.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                heading()
+                Spacer(Modifier.height(14.dp))
+                content()
+            }
+            keys(
+                if (skip != null) {
+                    Modifier.fillMaxWidth().padding(horizontal = 24.dp).padding(top = 18.dp, bottom = 8.dp)
+                } else {
+                    Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 18.dp)
+                },
+            )
+        }
+    }
 }
+
+/** On a phone on its side, the share of the width a step's words and keys take; its choices have the rest. */
+private const val SIDE_WORDS = 0.42f
 
 /** The backdrops, as the settings page shows them, larger; the one tapped is the ground at once. Gold only for a supporter. */
 @Composable

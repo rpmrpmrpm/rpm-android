@@ -12,24 +12,42 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.calculateEndPadding
+import androidx.compose.foundation.layout.calculateStartPadding
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.tappableElement
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
@@ -82,6 +100,115 @@ fun Chrome(backdrop: Backdrop, showing: Tab, onShow: (Tab) -> Unit, miniPlayer: 
 
 /** How far the shapes stand in from the sides, and the capsule up from the bottom. */
 private val EDGE = 16.dp
+
+/**
+ * Whether the pages are laid out on their side: the screen is clearly wider than it is tall. A square screen, such as
+ * the Titan's, keeps the upright layout either way up.
+ */
+@Composable
+fun rememberSideLayout(): Boolean {
+    val configuration = LocalConfiguration.current
+    return configuration.screenWidthDp > configuration.screenHeightDp * SIDE_LAYOUT_RATIO
+}
+
+/** How much wider than tall the screen has to be for the side layout. */
+private const val SIDE_LAYOUT_RATIO = 1.2f
+
+/**
+ * Where the pages go in the side layout: after the rail of tabs, and clear of a camera cut-out or the system's keys at
+ * either side. The status bar stays at the top, and the pages leave room for it as they do upright.
+ */
+@Composable
+fun sideRoom(): PaddingValues {
+    val direction = LocalLayoutDirection.current
+    val safe = WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal).asPaddingValues()
+    return PaddingValues(start = safe.calculateStartPadding(direction) + EDGE + RAIL_WIDTH, end = safe.calculateEndPadding(direction))
+}
+
+/**
+ * A page that covers the whole screen (a profile, the downloads), kept clear of a camera cut-out and of the system's keys
+ * at the screen's sides, which a phone has only on its side. The strips beside the page are black, as the cut-out and the
+ * keys are, and they take the touches there, so none reaches the app under the page. Upright it changes nothing.
+ */
+@Composable
+fun ClearOfSides(content: @Composable () -> Unit) {
+    val sides = WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)
+    Box(
+        Modifier
+            .fillMaxSize()
+            .drawBehind {
+                val left = sides.getLeft(this, layoutDirection).toFloat()
+                val right = sides.getRight(this, layoutDirection).toFloat()
+                if (left > 0f) drawRect(Color.Black, size = Size(left, size.height))
+                if (right > 0f) drawRect(Color.Black, topLeft = Offset(size.width - right, 0f), size = Size(right, size.height))
+            }
+            .clickable(remember { MutableInteractionSource() }, indication = null) {}
+            .windowInsetsPadding(sides),
+    ) { content() }
+}
+
+/**
+ * The chrome for a phone on its side ([rememberSideLayout]): the tabs stand one above the other in a glass rail at the
+ * start of the screen, and the mini player floats along the foot of the pages, no wider than [MINI_MOST]. The pages are
+ * laid out between the rail and the end of the screen ([sideRoom]). Like [Chrome] it is drawn over the pages, and only
+ * its two shapes take touches.
+ *
+ * @param onBottomRoom the room the chrome takes from the foot of the pages, as [Chrome]'s height is for upright pages.
+ */
+@Composable
+fun SideChrome(backdrop: Backdrop, showing: Tab, onShow: (Tab) -> Unit, miniPlayer: (@Composable () -> Unit)?, onBottomRoom: (Dp) -> Unit, modifier: Modifier = Modifier) {
+    val density = LocalDensity.current
+    val direction = LocalLayoutDirection.current
+    val keys = WindowInsets.tappableElement.getBottom(density)
+    val below: Dp = if (keys > 0) with(density) { keys.toDp() } + 8.dp else EDGE
+    val safeStart = WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal).asPaddingValues().calculateStartPadding(direction)
+    val statusBar = with(density) { WindowInsets.statusBars.getTop(density).toDp() }
+    val room = sideRoom()
+
+    Box(modifier.fillMaxSize()) {
+        // Centred in the height under the status bar.
+        TabRail(backdrop, showing, onShow, Modifier.align(Alignment.CenterStart).padding(start = safeStart + EDGE, top = statusBar))
+        if (miniPlayer != null) {
+            Box(
+                Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(start = room.calculateStartPadding(direction) + EDGE, end = room.calculateEndPadding(direction) + EDGE, bottom = below)
+                    .widthIn(max = MINI_MOST)
+                    .onSizeChanged { onBottomRoom(with(density) { it.height.toDp() } + below + 8.dp) },
+            ) {
+                miniPlayer()
+            }
+        } else {
+            LaunchedEffect(below) { onBottomRoom(below) }
+        }
+    }
+}
+
+/** The widest the mini player is drawn on a phone on its side: a strip across the whole page would be hard to read. */
+private val MINI_MOST = 560.dp
+
+/** The width of the rail of tabs, the glass included. A tab in it is as wide as a tab in the upright capsule. */
+private val RAIL_WIDTH = 80.dp
+
+/**
+ * The tabs one above the other in a glass rail, for a phone on its side. As in [TabBar], the selected tab sits on a
+ * white pill that slides to the new tab with a spring.
+ */
+@Composable
+private fun TabRail(backdrop: Backdrop, showing: Tab, onShow: (Tab) -> Unit, modifier: Modifier) {
+    val rounding = RoundedCornerShape(TAB_HEIGHT / 2 + 4.dp)
+    val pill = RoundedCornerShape(percent = 50)
+    val at by animateFloatAsState(showing.ordinal.toFloat(), spring(dampingRatio = 0.8f, stiffness = PILL_STIFFNESS), label = "rail pill")
+
+    Box(modifier.width(RAIL_WIDTH).chromeGlass(backdrop, rounding).padding(4.dp)) {
+        Box(Modifier.offset(y = TAB_HEIGHT * at).fillMaxWidth().height(TAB_HEIGHT).clip(pill).background(Ink.white(0x24)))
+        Column {
+            for (tab in Tab.entries) {
+                TabFace(tab, lit = tab == showing, Modifier.fillMaxWidth()) { onShow(tab) }
+            }
+        }
+    }
+}
 
 /**
  * Four tabs in a glass capsule, as the iPhone's `RPMTabBar`. The selected tab sits on a white pill. The pill

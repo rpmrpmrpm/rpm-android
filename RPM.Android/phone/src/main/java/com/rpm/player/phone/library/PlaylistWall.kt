@@ -104,7 +104,8 @@ fun PlaylistWall(
 ) {
     val pinch by rememberUpdatedState(onPinch)
     BoxWithConstraints(Modifier.fillMaxSize()) {
-        val (columns, art) = WallLayout.wall(maxWidth.value.toDouble(), targetStride, EDGE, WALL_GUTTER, WALL_COLUMNS)
+        val (stride, most) = sideWall(targetStride, WALL_COLUMNS)
+        val (columns, art) = WallLayout.wall(maxWidth.value.toDouble(), stride, EDGE, WALL_GUTTER, most)
         val caption = AlbumCaption.of(art)
         val grid = rememberLazyGridState()
         ScrollsToTop(grid)

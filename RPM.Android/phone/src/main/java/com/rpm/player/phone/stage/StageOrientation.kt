@@ -28,17 +28,14 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 
 /**
- * Which ways up the app goes, and who decides. The iPhone's `StageOrientation` (RPMUI/StageOrientation.swift).
+ * Which ways up the app goes, and who decides.
  *
- * **Landscape is the stage, and the stage is a record on a deck.** Every other screen is drawn for a phone held
- * upright, and the one screen that wants the phone turned exists only while something is loaded. So turning the
- * phone in the library with nothing playing leaves the library alone, and stopping the music turns a sideways
- * phone back. The manifest names no orientation; this asks for one at run time, as the iPhone's app delegate
- * answers `supportedInterfaceOrientationsFor`.
+ * The app follows the person's own rotation setting ([ActivityInfo.SCREEN_ORIENTATION_USER]): with auto-rotate on it
+ * follows the phone, and with it off it stays the way the person locked it. Upside-down is left out. On its side the
+ * pages are laid out with the tabs in a rail down the left (`SideChrome`), and the player, when it is up, is the stage
+ * or the player laid out on its side. The manifest names no orientation; this asks for one at run time.
  *
- * While something is loaded the activity follows the person's own rotation setting
- * ([ActivityInfo.SCREEN_ORIENTATION_USER]): with auto-rotate on it follows the phone, and with it off it stays the
- * way the person locked it, as an iPhone with its rotation lock on does. Upside-down is left out, as on iPhone.
+ * The one exception is the stage's portrait key ([requestPortrait]), which holds the app upright until the phone is.
  */
 object StageOrientation {
     /**
@@ -49,16 +46,14 @@ object StageOrientation {
      */
     private var portraitAsked = false
 
-    private var loaded = false
     private var watching: OrientationEventListener? = null
 
     /**
-     * Says whether there is a record on the deck. Portrait is asked for on the way down, not only allowed, so a
-     * phone lying sideways when the music stops is turned back to a screen drawn for it.
+     * Says whether there is a record on the deck. When the music stops, an asked-for portrait is let go, so the app
+     * follows the phone again.
      */
-    fun allow(activity: Activity, landscape: Boolean) {
-        loaded = landscape
-        if (!landscape) {
+    fun allow(activity: Activity, loaded: Boolean) {
+        if (!loaded) {
             portraitAsked = false
             stopWatching()
         }
@@ -67,7 +62,7 @@ object StageOrientation {
 
     /**
      * Back to portrait, from the stage's key. Tilting the phone upright does this too; this is the way out for
-     * somebody who wants the library back without turning the phone.
+     * somebody who wants the upright app back without turning the phone.
      */
     fun requestPortrait(activity: Activity) {
         portraitAsked = true
@@ -76,12 +71,12 @@ object StageOrientation {
     }
 
     private fun apply(activity: Activity) {
-        val wanted = if (loaded && !portraitAsked) ActivityInfo.SCREEN_ORIENTATION_USER else ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+        val wanted = if (portraitAsked) ActivityInfo.SCREEN_ORIENTATION_PORTRAIT else ActivityInfo.SCREEN_ORIENTATION_USER
         if (activity.requestedOrientation != wanted) activity.requestedOrientation = wanted
     }
 
     /**
-     * Lets go of an asked-for portrait once the phone is held upright, so the next turn opens the stage again. With
+     * Lets go of an asked-for portrait once the phone is held upright, so the next turn turns the app again. With
      * auto-rotate off there is nothing to watch: the asked-for portrait then lasts until the music stops, because
      * letting go would turn the app straight back to the rotation the person locked.
      */
@@ -113,8 +108,7 @@ object StageOrientation {
 
 /**
  * Applies [StageOrientation.allow] whenever [loaded] changes, and on the first composition. **The first call
- * matters most**: an app opened on a phone that is already lying sideways with nothing playing has to be asked
- * for portrait, and the iPhone's `allow` is unguarded on its first call for the same reason.
+ * matters most**: it is what lets the app turn at all.
  */
 @Composable
 fun StageOrientationFollows(loaded: Boolean) {

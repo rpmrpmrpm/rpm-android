@@ -492,7 +492,8 @@ private fun StationWall(
     onTune: (RadioStation) -> Unit,
 ) {
     BoxWithConstraints(Modifier.fillMaxSize()) {
-        val (columns, art) = WallLayout.wall(maxWidth.value.toDouble(), WALL_STRIDE, EDGE, WALL_GUTTER, WALL_COLUMNS)
+        val (stride, most) = com.rpm.player.phone.library.sideWall(WALL_STRIDE, WALL_COLUMNS)
+        val (columns, art) = WallLayout.wall(maxWidth.value.toDouble(), stride, EDGE, WALL_GUTTER, most)
         val caption = remember(art) { AlbumCaption.of(art) }
         val grid = rememberLazyGridState()
         ScrollsToTop(grid)

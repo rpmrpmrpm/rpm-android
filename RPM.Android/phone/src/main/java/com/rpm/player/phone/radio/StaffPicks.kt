@@ -87,7 +87,8 @@ private fun SuggestedGroup(
     onOpenGroup: (StationGroup) -> Unit,
 ) {
     BoxWithConstraints(Modifier.fillMaxWidth()) {
-        val width = maxWidth - 40.dp
+        // No wider than [GROUP_CARD_MOST]: on a phone on its side a card the screen's width would be taller than it.
+        val width = minOf(maxWidth - 40.dp, GROUP_CARD_MOST)
         val height = width / BANNER_SHAPE
         GroupBanner(group, backdrop, images, Modifier.padding(horizontal = 20.dp).size(width, height)) { onOpenGroup(group) }
         // The row is drawn after the card, so it lies on top of it. Its logos get an opaque ground for that reason.
@@ -164,6 +165,9 @@ private fun Modifier.glassRim(corner: Dp): Modifier = drawWithContent {
 
 /** The banner card's width to its height: the shape of the pictures sites give for a link (1200 by 630). */
 internal const val BANNER_SHAPE = 1.9f
+
+/** The widest a group's banner card is drawn on the radio home. Upright the card is the screen's width less the margins. */
+private val GROUP_CARD_MOST = 480.dp
 
 /** The groups the admin marked as suggestions, in the admin's order. A group without a banner picture is left out: its
  * card would be empty. The admin says so beside the group. */

@@ -68,6 +68,24 @@ internal const val EDGE = 20.0
  */
 internal const val WALL_COLUMNS = 4
 
+/**
+ * A wall's cover size and most columns for the way the phone is held. Upright, [targetStride] and [most] as given. On
+ * its side the screen is short, so a cover is kept to about half the screen's height ([SIDE_SHARE]) and more columns
+ * go across, up to [SIDE_COLUMNS]. Otherwise one row of covers would fill the screen.
+ */
+@androidx.compose.runtime.Composable
+internal fun sideWall(targetStride: Double, most: Int): Pair<Double, Int> {
+    if (!com.rpm.player.phone.shell.rememberSideLayout()) return targetStride to most
+    val tall = androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp.toDouble()
+    return min(targetStride, tall * SIDE_SHARE) to max(most, SIDE_COLUMNS)
+}
+
+/** How much of the screen's height a cover may take on a phone on its side. */
+private const val SIDE_SHARE = 0.4
+
+/** The most columns a wall shows on a phone on its side. */
+private const val SIDE_COLUMNS = 8
+
 /** How many rows of covers past the edge of the view are loaded ahead. See [PreloadAhead]. */
 private const val PRELOAD_ROWS = 4
 
@@ -95,7 +113,8 @@ fun AlbumWall(
     topRoom: Dp = 0.dp,
 ) {
     BoxWithConstraints(modifier.fillMaxSize()) {
-        val (columns, art) = WallLayout.wall(maxWidth.value.toDouble(), targetStride, EDGE, WALL_GUTTER, WALL_COLUMNS)
+        val (stride, most) = sideWall(targetStride, WALL_COLUMNS)
+        val (columns, art) = WallLayout.wall(maxWidth.value.toDouble(), stride, EDGE, WALL_GUTTER, most)
         val caption = AlbumCaption.of(art)
         val grid = rememberLazyGridState()
         ScrollsToTop(grid)

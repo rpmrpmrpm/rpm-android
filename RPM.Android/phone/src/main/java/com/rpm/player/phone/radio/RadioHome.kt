@@ -358,7 +358,7 @@ private fun QuickStations(picks: List<StationPick>, images: ImageLoader, logoSta
             return@Column
         }
         BoxWithConstraints(Modifier.fillMaxWidth()) {
-            val width = maxWidth - 40.dp - if (panels.size > 1) PEEK else 0.dp
+            val width = minOf(maxWidth - 40.dp - if (panels.size > 1) PEEK else 0.dp, com.rpm.player.phone.home.PANEL_MOST)
             val trailing = maxOf(20.dp, maxWidth - 20.dp - width)
             HorizontalPager(
                 rememberPagerState { panels.size },

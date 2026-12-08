@@ -51,6 +51,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -891,23 +892,15 @@ private fun Shell(services: Services, settings: PhoneSettings, ready: LibrarySta
         tab = if (wasTheRadio) Tab.Radio else Tab.Library
     }
 
-    // The stage: the phone turned while something is loaded. The app turns only while there is something to turn to,
-    // and the player is put away when the stage opens, so turning back shows the tab it was opened from.
+    // The app turns with the phone. Turned with the player down, the pages are laid out on their side, with the tabs in
+    // a rail ([SideChrome]). Turned with the player up, the player is the stage, or with the modern style of the
+    // setting the player itself on its side. Turning back shows the upright player.
     StageOrientationFollows(loaded = now != null)
-    val sideways = rememberTurned() && now != null && controller != null
-    // The modern style of the setting shows the player itself on its side, in place of the stage. It is raised when the
-    // phone turns and stays up when it turns back, so turning back shows the upright player.
+    val pagesSideways = rememberSideLayout()
+    val sideways = rememberTurned() && playerUp && now != null && controller != null
     val modern = settings.landscapePlayer == LandscapeStyle.Modern
     val onStage = sideways && !modern
     val playerSideways = sideways && modern
-    LaunchedEffect(onStage) { if (onStage) playerUp = false }
-    LaunchedEffect(playerSideways) {
-        if (playerSideways) {
-            wiring.leaving = false
-            playerUp = true
-        }
-    }
-    val activity = LocalContext.current.findActivity()
 
     // When the connection goes, the person's own records are shown, with the ones not on the phone greyed: a borrowed
     // collection cannot be read without a network. An open page of the own shelf stays open; its record may be on the
@@ -954,11 +947,16 @@ private fun Shell(services: Services, settings: PhoneSettings, ready: LibrarySta
     val songDownloads = remember(downloads, collection.shelf) { downloads.songs(collection.shelf) }
     CompositionLocalProvider(LocalPlayable provides downloads.playable, LocalOverChrome provides overChrome, LocalSongCovers provides services.songCovers, LocalCoachTargets provides coachTargets, LocalProfileMusic provides profileMusic, LocalPlaybackMoving provides moving, LocalPlayingNow provides playingNow, LocalSongDownloads provides songDownloads) {
     Box(Modifier.fillMaxSize()) {
+        // On its side, the page's ground runs on under the rail of tabs. It reads the page's drawing, so it stays out of
+        // the box that records it.
+        if (pagesSideways) SideGround(backdrop)
         Box(Modifier.fillMaxSize().backdropSource(backdrop)) {
           CompositionLocalProvider(LocalSongMenu provides songMenu, LocalTopTaps provides topTaps.getValue(tab), LocalHoldMenus provides holdMenus, LocalHolds provides holds, LocalStationHolds provides stationHolds) {
             // The tabs' pages slide: to a tab further right, the page goes out to the left and the new one comes in
             // from the right, and the other way to a tab further left. The tab bar ([Chrome]) is outside and stays.
-            AnimatedContent(targetState = tab, transitionSpec = { tabSlide() }, label = "tabs") { shown ->
+            // On its side, the pages are laid out beside the rail of tabs.
+            val pageRoom = if (pagesSideways) Modifier.padding(sideRoom()) else Modifier
+            AnimatedContent(targetState = tab, modifier = pageRoom, transitionSpec = { tabSlide() }, label = "tabs") { shown ->
               CompositionLocalProvider(LocalTopTaps provides topTaps.getValue(shown)) {
                 when (shown) {
                     Tab.Library -> AnimatedContent(
@@ -1131,26 +1129,32 @@ private fun Shell(services: Services, settings: PhoneSettings, ready: LibrarySta
             }
           }
         }
-        Chrome(
-            backdrop,
-            showing = tab,
-            // A tap on the tab that is showing takes its page back to the top.
-            onShow = { if (it == tab) topTaps.getValue(it).tap() else tab = it },
-            miniPlayer = if (now != null && controller != null) {
-                {
-                    CompositionLocalProvider(LocalSongCovers provides services.songCovers) {
-                        Box(Modifier.coachTarget(CoachTargets.MINI_PLAYER)) {
-                            MiniPlayer(now, controller, images, backdrop, onOpen = { wiring.leaving = false; playerUp = true })
-                        }
+        // A tap on the tab that is showing takes its page back to the top.
+        val showTab = { shown: Tab -> if (shown == tab) topTaps.getValue(shown).tap() else tab = shown }
+        val miniPlayer: (@Composable () -> Unit)? = if (now != null && controller != null) {
+            {
+                CompositionLocalProvider(LocalSongCovers provides services.songCovers) {
+                    Box(Modifier.coachTarget(CoachTargets.MINI_PLAYER)) {
+                        MiniPlayer(now, controller, images, backdrop, onOpen = { wiring.leaving = false; playerUp = true })
                     }
                 }
-            } else {
-                null
-            },
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .onSizeChanged { chrome = with(density) { it.height.toDp() } },
-        )
+            }
+        } else {
+            null
+        }
+        if (pagesSideways) {
+            SideChrome(backdrop, showing = tab, onShow = showTab, miniPlayer = miniPlayer, onBottomRoom = { chrome = it })
+        } else {
+            Chrome(
+                backdrop,
+                showing = tab,
+                onShow = showTab,
+                miniPlayer = miniPlayer,
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .onSizeChanged { chrome = with(density) { it.height.toDp() } },
+            )
+        }
         // The wait cover stays over the first frames, then until home has drawn what it opens on, so the app shows a
         // finished page and not one filling in. Taps are held back while it is up.
         WaitCover(covering, words = collection.shelf == Shelf.Own)
@@ -1171,9 +1175,9 @@ private fun Shell(services: Services, settings: PhoneSettings, ready: LibrarySta
             )
         }
         // Over everything, the tabs and the mini player included. It stays on the last thing played while it goes down
-        // after the listening ended.
+        // after the listening ended. While the stage shows in its place, it is not drawn at all.
         val sheetNow = now ?: wiring.lastNow
-        if (playerUp && sheetNow != null && controller != null) {
+        if (playerUp && sheetNow != null && controller != null && !onStage) {
             // While the player shows with karaoke on, the next song's words are measured ahead, so its karaoke is ready
             // from its first line.
             val karaokeWanted = com.rpm.player.phone.player.karaokeOn(services, settings)
@@ -1212,7 +1216,6 @@ private fun Shell(services: Services, settings: PhoneSettings, ready: LibrarySta
                     bars = settings.playerBars,
                     playingKilobits = served[sheetNow.mediaId],
                     sideways = playerSideways,
-                    onPortrait = { activity?.let(StageOrientation::requestPortrait) },
                     tap = services.audioTap,
                     visual = settings.landscapeVisual,
                     onVisual = settings::changeLandscapeVisual,
@@ -1231,31 +1234,33 @@ private fun Shell(services: Services, settings: PhoneSettings, ready: LibrarySta
         ) {
             me?.let { own ->
                 CompositionLocalProvider(LocalSampleFaces provides sampleFaces, LocalMentionOpener provides openMention, LocalHoldMenus provides holdMenus, LocalStationHolds provides stationHolds) {
-                    ProfileScreen(
-                        own,
-                        notices,
-                        images,
-                        session?.userId,
-                        bottomRoom = 0.dp,
-                        playing = playingSong,
-                        albumOf = ::albumOf,
-                        onBack = { showingMe = false },
-                        onOpenPerson = ::openPerson,
-                        onOpenAlbum = { album -> showingMe = false; openAlbum(album) },
-                        ownWearsMark = ownQuota?.wearsMark == true,
-                        ownBadges = ownBadges,
-                        artistPhoto = { artist, album -> services.artwork.of(artist, album)?.backgrounds?.firstOrNull() },
-                        coverOf = { collection.cover(it) },
-                        albumCover = { artist, title -> services.albumCovers.of(artist, title) },
-                        onOpenPost = { post -> openPerson(post.ownerId, post) },
-                        onRecommend = { recommender.picking = true },
-                        publishFavorites = { profile ->
-                            val user = session?.userId
-                            if (user != null && collection.shelf == Shelf.Own && !starterShelf) {
-                                publisher.publishNow(user, profile.favoritesSince, withContext(Dispatchers.Default) { heartedNow() })
-                            }
-                        },
-                    )
+                    ClearOfSides {
+                        ProfileScreen(
+                            own,
+                            notices,
+                            images,
+                            session?.userId,
+                            bottomRoom = 0.dp,
+                            playing = playingSong,
+                            albumOf = ::albumOf,
+                            onBack = { showingMe = false },
+                            onOpenPerson = ::openPerson,
+                            onOpenAlbum = { album -> showingMe = false; openAlbum(album) },
+                            ownWearsMark = ownQuota?.wearsMark == true,
+                            ownBadges = ownBadges,
+                            artistPhoto = { artist, album -> services.artwork.of(artist, album)?.backgrounds?.firstOrNull() },
+                            coverOf = { collection.cover(it) },
+                            albumCover = { artist, title -> services.albumCovers.of(artist, title) },
+                            onOpenPost = { post -> openPerson(post.ownerId, post) },
+                            onRecommend = { recommender.picking = true },
+                            publishFavorites = { profile ->
+                                val user = session?.userId
+                                if (user != null && collection.shelf == Shelf.Own && !starterShelf) {
+                                    publisher.publishNow(user, profile.favoritesSince, withContext(Dispatchers.Default) { heartedNow() })
+                                }
+                            },
+                        )
+                    }
                 }
             }
         }
@@ -1268,22 +1273,24 @@ private fun Shell(services: Services, settings: PhoneSettings, ready: LibrarySta
             people.lastOrNull()?.let { page ->
                 key(page.userId) {
                     CompositionLocalProvider(LocalSampleFaces provides sampleFaces, LocalMentionOpener provides openMention, LocalHoldMenus provides holdMenus, LocalStationHolds provides stationHolds) {
-                        ProfileScreen(
-                            page,
-                            notices = null,
-                            images,
-                            session?.userId,
-                            bottomRoom = 0.dp,
-                            playing = null,
-                            albumOf = ::albumOf,
-                            onBack = { people = people.dropLast(1) },
-                            onOpenPerson = { openPerson(it) },
-                            onOpenAlbum = { album -> people = emptyList(); showingMe = false; openAlbum(album) },
-                            artistPhoto = { artist, album -> services.artwork.of(artist, album)?.backgrounds?.firstOrNull() },
-                            coverOf = { collection.cover(it) },
-                            albumCover = { artist, title -> services.albumCovers.of(artist, title) },
-                            onOpenPost = { post -> openPerson(post.ownerId, post) },
-                        )
+                        ClearOfSides {
+                            ProfileScreen(
+                                page,
+                                notices = null,
+                                images,
+                                session?.userId,
+                                bottomRoom = 0.dp,
+                                playing = null,
+                                albumOf = ::albumOf,
+                                onBack = { people = people.dropLast(1) },
+                                onOpenPerson = { openPerson(it) },
+                                onOpenAlbum = { album -> people = emptyList(); showingMe = false; openAlbum(album) },
+                                artistPhoto = { artist, album -> services.artwork.of(artist, album)?.backgrounds?.firstOrNull() },
+                                coverOf = { collection.cover(it) },
+                                albumCover = { artist, title -> services.albumCovers.of(artist, title) },
+                                onOpenPost = { post -> openPerson(post.ownerId, post) },
+                            )
+                        }
                     }
                 }
             }
@@ -1296,21 +1303,23 @@ private fun Shell(services: Services, settings: PhoneSettings, ready: LibrarySta
             exit = slideOutVertically(tween(260)) { it },
         ) {
             me?.let { own ->
-                ProfileSetup(
-                    own,
-                    images,
-                    ownBadges = ownBadges,
-                    playing = playingSong,
-                    artistPhoto = { artist, album -> services.artwork.of(artist, album)?.backgrounds?.firstOrNull() },
-                    keep = services.scope,
-                    onDone = { finished ->
-                        settingUp = false
-                        if (finished) {
-                            feedNotes.say(com.rpm.player.core.R.string.ProfileSetup_Done)
-                            feedScope.launch { feed.read() }
-                        }
-                    },
-                )
+                ClearOfSides {
+                    ProfileSetup(
+                        own,
+                        images,
+                        ownBadges = ownBadges,
+                        playing = playingSong,
+                        artistPhoto = { artist, album -> services.artwork.of(artist, album)?.backgrounds?.firstOrNull() },
+                        keep = services.scope,
+                        onDone = { finished ->
+                            settingUp = false
+                            if (finished) {
+                                feedNotes.say(com.rpm.player.core.R.string.ProfileSetup_Done)
+                                feedScope.launch { feed.read() }
+                            }
+                        },
+                    )
+                }
             }
         }
         // **Over the pages that rise over the app** (the reader's own page, other people's), so the menus and sheets a
@@ -1322,21 +1331,23 @@ private fun Shell(services: Services, settings: PhoneSettings, ready: LibrarySta
             enter = slideInVertically(tween(320)) { it },
             exit = slideOutVertically(tween(260)) { it },
         ) {
-            DownloadsPage(
-                downloads.rows,
-                // A song downloaded on its own shows the cover of the record it is from.
-                coverOf = { album ->
-                    val record = collection.album(album.key)
-                        ?: album.tracks.singleOrNull()?.takeIf { DownloadBook.isSongKey(album.key) }?.let { collection.albumOf[it.rpmId] }
-                    record?.let(collection::cover)
-                },
-                images = images,
-                onRemove = downloads.engine::remove,
-                onClose = { showingDownloads = false },
-                explicitOf = { album -> (collection.album(album.key) ?: album).isExplicit },
-                lists = rememberDownloadedLists(collection),
-                total = downloads.total,
-            )
+            ClearOfSides {
+                DownloadsPage(
+                    downloads.rows,
+                    // A song downloaded on its own shows the cover of the record it is from.
+                    coverOf = { album ->
+                        val record = collection.album(album.key)
+                            ?: album.tracks.singleOrNull()?.takeIf { DownloadBook.isSongKey(album.key) }?.let { collection.albumOf[it.rpmId] }
+                        record?.let(collection::cover)
+                    },
+                    images = images,
+                    onRemove = downloads.engine::remove,
+                    onClose = { showingDownloads = false },
+                    explicitOf = { album -> (collection.album(album.key) ?: album).isExplicit },
+                    lists = rememberDownloadedLists(collection),
+                    total = downloads.total,
+                )
+            }
         }
         HoldMenuLayer(holdMenus, backdrop)
         if (recommender.picking && me != null) {
@@ -1388,7 +1399,7 @@ private fun Shell(services: Services, settings: PhoneSettings, ready: LibrarySta
         // The first-run hints, over everything but the phone on its side: the player's while it is up, the app's
         // otherwise. Not while the welcome, the wait cover or the collections picker is up, and never over another
         // account's collection.
-        if (settings.welcomed && !covering && !picking && !sideways && collection.shelf == Shelf.Own) {
+        if (settings.welcomed && !covering && !picking && !sideways && !pagesSideways && collection.shelf == Shelf.Own) {
             val tour = if (playerUp) CoachMark.PLAYER_TOUR.takeIf { playerSettled } else CoachMark.APP_TOUR
             val due = tour?.firstNotNullOfOrNull { mark -> if (settings.hasSeen(mark.key)) null else coachTargets.of(mark.target)?.let { mark to it } }
             when {
@@ -1464,7 +1475,7 @@ private fun Shell(services: Services, settings: PhoneSettings, ready: LibrarySta
             SupporterSheet(app.supporters, nudgedAccount, onClose = { supportingFromNudge = false })
         }
         // Over everything, the player included: the stage is the whole screen while the phone is turned.
-        Stage(onStage, now, controller, services, wiring.speakers)
+        Stage(onStage, now, controller, services, wiring.speakers, onClose = { playerUp = false })
         Reports(services, feedbackShot, onFeedbackClosed = { feedbackShot = null })
     }
     }
@@ -1551,14 +1562,14 @@ private fun SongOverlays(
  * fade out, so a stage that closes because the music stopped does not go blank before it has faded.
  */
 @Composable
-private fun Stage(shown: Boolean, now: NowPlaying?, controller: Player?, services: Services, speakers: Speakers?) {
+private fun Stage(shown: Boolean, now: NowPlaying?, controller: Player?, services: Services, speakers: Speakers?, onClose: () -> Unit) {
     val activity = LocalContext.current.findActivity()
     var held by remember { mutableStateOf(now) }
     if (now != null) held = now
     AnimatedVisibility(shown, enter = fadeIn(tween(250)), exit = fadeOut(tween(250))) {
         val playing = held
         if (playing != null && controller != null) {
-            StageView(playing, controller, services.images, services.audioTap, speakers, onPortrait = { activity?.let(StageOrientation::requestPortrait) })
+            StageView(playing, controller, services.images, services.audioTap, speakers, onPortrait = { activity?.let(StageOrientation::requestPortrait) }, onClose = onClose)
         }
     }
 }

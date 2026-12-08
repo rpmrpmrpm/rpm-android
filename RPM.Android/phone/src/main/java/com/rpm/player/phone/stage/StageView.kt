@@ -108,8 +108,8 @@ import kotlinx.coroutines.launch
 import com.rpm.player.phone.ui.CoverCorner
 
 /**
- * The stage: the landscape now-playing screen, shown over the whole app while the phone is turned and something is
- * loaded. The iPhone's `StageView` (RPMUI/StageView.swift), in all its figures: the record is 1.08 times the frame
+ * The stage: the landscape now-playing screen, shown over the whole app while the phone is turned and the player is
+ * up. The iPhone's `StageView` (RPMUI/StageView.swift), in all its figures: the record is 1.08 times the frame
  * height and its centre is on the right edge, so it runs off the top, the bottom and the right like a record on a
  * turntable; the column is 24 from the left and 20 up from the foot; the title is 34 points; the chrome hides after
  * six seconds.
@@ -122,9 +122,10 @@ import com.rpm.player.phone.ui.CoverCorner
  *
  * @param speakers the speaker picker's model; null hides the speaker key, as on the iPhone when casting is not offered.
  * @param onPortrait the portrait key: back to the upright app without turning the phone.
+ * @param onClose Back: the stage goes, and the pages show on their side.
  */
 @Composable
-fun StageView(now: NowPlaying, player: Player, images: ImageLoader, tap: AudioTap, speakers: Speakers?, onPortrait: () -> Unit) {
+fun StageView(now: NowPlaying, player: Player, images: ImageLoader, tap: AudioTap, speakers: Speakers?, onPortrait: () -> Unit, onClose: () -> Unit) {
     val context = LocalContext.current
     val settings = remember { StageSettings.of(context) }
     val look = settings.look.takeIf { it.isDrawn } ?: StageLook.Artwork
@@ -145,8 +146,8 @@ fun StageView(now: NowPlaying, player: Player, images: ImageLoader, tap: AudioTa
     DisposableEffect(Unit) { onDispose { deck.clear() } }
 
     HideSystemBars()
-    // Back takes the phone back to portrait, as the portrait key does. A stage is not a page that Back pops.
-    BackHandler(onBack = onPortrait)
+    // Back puts the player away, as it does for the upright player. The pages under it are laid out on their side.
+    BackHandler(onBack = onClose)
 
     // The countdown restarts on every call: each tap gives the chrome another six seconds. Pinned, there is none.
     // These read the settings themselves and not the values above: a countdown started before the pin was pressed

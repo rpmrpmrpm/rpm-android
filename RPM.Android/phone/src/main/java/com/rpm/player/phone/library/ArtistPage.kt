@@ -157,6 +157,9 @@ private val WRITING_FOOT = 14.dp
 private const val BANNER_MARGIN = 22.0
 private const val WRITING = 96.0
 
+/** The band's height on a phone on its side: as tall as home's banner there. */
+private val BAND_SIDEWAYS = 232.dp
+
 /**
  * The darkening over the photograph in night mode ([LocalNightMode]). Home's banner uses the same value
  * (`HomeFeatureCard.held` on iPhone).
@@ -252,18 +255,23 @@ fun ArtistPage(
     val feather = with(density) { Shadow(Color.Black.copy(alpha = FEATHER_ALPHA), Offset.Zero, blurRadius = FEATHER.toPx()) }
     CompositionLocalProvider(LocalTextFeather provides feather) {
         BoxWithConstraints(Modifier.fillMaxSize()) {
-            val plate = maxWidth
-            // The frame of the band, as the iPhone cuts it: a square as wide as the page, with the status bar above it,
-            // space for the keys at its right, and space for the name along its foot.
-            val scene = remember(plate, statusBar) {
-                val edge = plate.value.toDouble()
-                ArtScene.forClearLeft(edge, edge, clearTop = statusBar.value / edge, clearRight = (edge - BANNER_MARGIN) / edge, clearBottom = (edge - WRITING) / edge)
+            // The band's width and height: a square as wide as the page, as the iPhone cuts it. On a phone on its side the
+            // square would be taller than the screen, so there it is as tall as home's banner, and the name and the keys
+            // are on the screen.
+            val wide = maxWidth
+            val plate = if (com.rpm.player.phone.shell.rememberSideLayout()) minOf(wide, BAND_SIDEWAYS) else wide
+            // The frame of the band: the status bar above it, space for the keys at its right, and space for the name
+            // along its foot.
+            val scene = remember(wide, plate, statusBar) {
+                val across = wide.value.toDouble()
+                val tall = plate.value.toDouble()
+                ArtScene.forClearLeft(across, tall, clearTop = statusBar.value / tall, clearRight = (across - BANNER_MARGIN) / across, clearBottom = (tall - WRITING) / tall)
             }
             // The artist's logo cut for the band, or their name where there is no logo. Nothing is drawn until the
             // lookup has answered. So the name is not drawn and then replaced a moment later.
             val logos = (LocalContext.current.applicationContext as PhoneApplication).logos
             val cap = with(density) { LOGO_CAP.dp.toPx() }.toInt() + 1
-            val room = with(density) { (plate * LOGO_SHARE).toPx() }.toInt()
+            val room = with(density) { (wide * LOGO_SHARE).toPx() }.toInt()
             val title by produceState(
                 logos.held(artist.name, cap, room)?.let { Title.Logo(artist.name, it) }
                     ?: Title.Name(artist.name).takeIf { artwork.peek(artist.name)?.let { it.logo.isNullOrBlank() } == true },
@@ -286,7 +294,7 @@ fun ArtistPage(
             val first = shelves.records.firstOrNull() ?: shelves.together.firstOrNull()
             val colours = rememberRoomColours(first?.let { collection.cover(it) }, images)
             val roomed = if (looked && photo == null) colours ?: RoomPalette.FALLBACK else null
-            val sleeve = (plate.value * 0.38f).coerceIn(120f, 200f).toDouble()
+            val sleeve = (wide.value * 0.38f).coerceIn(120f, 200f).toDouble()
             Box(Modifier.fillMaxSize().backdropSource(page)) {
                 // The photograph's colour leads the ground ([GroundLead], `ArtistPage.lead` on iPhone). Read off the main
                 // thread from a 48 pixel copy, and handed over with the photograph, so the two come in as one fade. A band
@@ -309,9 +317,9 @@ fun ArtistPage(
                         var tall by remember { mutableIntStateOf(0) }
                         Box(Modifier.onSizeChanged { tall = it.height }) {
                             val depth = with(density) { (tall.toDp() - plate).coerceIn(0.dp, plate) }
-                            BandGround(photo, roomed, artist.name, plate, depth, pull, Modifier.matchParentSize())
+                            BandGround(photo, roomed, artist.name, wide, plate, depth, pull, Modifier.matchParentSize())
                             Column {
-                                Band(title?.takeIf { it.artist == artist.name }, plate, photo, LocalNightMode.current)
+                                Band(title?.takeIf { it.artist == artist.name }, wide, plate, photo, LocalNightMode.current)
                                 ArrivingAbout(article) { CentredAboutText(it, Modifier.padding(horizontal = 20.dp).padding(top = 10.dp)) }
                                 // The space is kept when an artist has no songs and so no keys, as on iPhone.
                                 Box(Modifier.defaultMinSize(minHeight = KEYS_ROW)) {
@@ -437,7 +445,7 @@ private val KEYS_ROW = 14.dp + 50.dp + 10.dp
 private data class Baking(val photo: Bitmap, val night: Boolean)
 
 /** A band's bake, and the band it was made for. */
-private class Baked(val plate: Dp, val depth: Dp, val image: ImageBitmap)
+private class Baked(val wide: Dp, val plate: Dp, val depth: Dp, val image: ImageBitmap)
 
 /**
  * The last bands baked, so an artist's page shown again (after another tab, or back from a record) has its band from
@@ -455,7 +463,7 @@ private const val REBAKE_FADE_MS = 250
 internal const val BLUR_FROM = 0.6f
 
 /**
- * The photograph behind the band, as wide as the page and as tall, blurred toward its foot and mirrored [depth] under it,
+ * The photograph behind the band, [wide] across and [plate] tall, blurred toward its foot and mirrored [depth] under it,
  * fading into the page (`ArtistPage.photograph` on iPhone). In night mode ([LocalNightMode]) it is also dimmed and
  * darker towards the foot where the name stands. Otherwise the name is read by its shadow. The mirror is the
  * photograph at the blur of its foot all the way down ([RunOff.Reflection.Blurred], `ArtistPage.reflection` on iPhone),
@@ -476,31 +484,32 @@ internal const val BLUR_FROM = 0.6f
  * before or after its blur.
  */
 @Composable
-private fun BandGround(photo: Bitmap?, room: RoomPalette?, seed: String, plate: Dp, depth: Dp, pull: TopPull, modifier: Modifier) {
+private fun BandGround(photo: Bitmap?, room: RoomPalette?, seed: String, wide: Dp, plate: Dp, depth: Dp, pull: TopPull, modifier: Modifier) {
     var held by remember { mutableStateOf<PaintedRoom?>(null) }
     val density = LocalDensity.current
     val platePx = with(density) { plate.toPx() }
     val night = LocalNightMode.current
     val picture = remember(photo) { photo?.asImageBitmap() }
-    // A bake kept from the last time this photograph was shown, for a band of this width: the page shown again starts
+    // A bake kept from the last time this photograph was shown, for a band of this size: the page shown again starts
     // with it, at full strength, and does not fade in again.
-    val kept = remember(photo, night) { photo?.let { BAKES.get(Baking(it, night)) }?.takeIf { it.plate == plate } }
+    val kept = remember(photo, night) { photo?.let { BAKES.get(Baking(it, night)) }?.takeIf { it.wide == wide && it.plate == plate } }
     // The bake on screen, and the one before it while the new one fades in over it.
     var over by remember(photo) { mutableStateOf(kept?.image) }
     var under by remember(photo) { mutableStateOf<ImageBitmap?>(null) }
     val covered = remember(photo) { Animatable(1f) }
     // How far the photograph and its bake have faded in: nothing until the first bake is done.
     val shown = remember(photo) { Animatable(if (kept != null) 1f else 0f) }
-    LaunchedEffect(photo, plate, depth, night) {
+    LaunchedEffect(photo, wide, plate, depth, night) {
         val source = photo ?: return@LaunchedEffect
         // Not before the band has been measured: the band is always deeper than the plate (the keys' row is kept even
         // with no keys), so no depth means no layout yet, and a bake then would have no mirror and be replaced at once.
         if (depth <= 0.dp) return@LaunchedEffect
         val held = BAKES.get(Baking(source, night))
-        if (held != null && held.plate == plate && held.depth == depth && over === held.image) return@LaunchedEffect
-        val baked = held?.takeIf { it.plate == plate && it.depth == depth }?.image ?: withContext(Dispatchers.Default) {
-            RunOff.bake(source, plate.value, plate.value, depth.value, BLUR_FROM, RunOff.Reflection.Blurred, darkened = night)
-        }.also { BAKES.put(Baking(source, night), Baked(plate, depth, it)) }
+        val same = held != null && held.wide == wide && held.plate == plate && held.depth == depth
+        if (same && over === held?.image) return@LaunchedEffect
+        val baked = held?.takeIf { same }?.image ?: withContext(Dispatchers.Default) {
+            RunOff.bake(source, wide.value, plate.value, depth.value, BLUR_FROM, RunOff.Reflection.Blurred, darkened = night)
+        }.also { BAKES.put(Baking(source, night), Baked(wide, plate, depth, it)) }
         coroutineScope {
             // Also after a bake that replaced one still fading in, so the photograph always ends fully shown.
             launch { shown.animateTo(1f, tween(PHOTO_FADE_MS, easing = LinearOutSlowInEasing)) }
@@ -521,7 +530,7 @@ private fun BandGround(photo: Bitmap?, room: RoomPalette?, seed: String, plate: 
     // dropped for it. The room fades in with its first bake, as the photograph does.
     var roomBaked by remember(room != null) { mutableStateOf<ImageBitmap?>(null) }
     val roomShown = remember(room != null) { Animatable(0f) }
-    LaunchedEffect(held, plate, depth, night) {
+    LaunchedEffect(held, wide, plate, depth, night) {
         val painted = held ?: return@LaunchedEffect
         if (depth <= 0.dp) return@LaunchedEffect
         val effect = this
@@ -530,8 +539,8 @@ private fun BandGround(photo: Bitmap?, room: RoomPalette?, seed: String, plate: 
             val small = painted.picture?.asAndroidBitmap()?.copy(Bitmap.Config.ARGB_8888, false) ?: return@collectLatest
             val baked = withContext(Dispatchers.Default) {
                 RunOff.bake(
-                    small, plate.value, plate.value, depth.value, BLUR_FROM, RunOff.Reflection.Blurred,
-                    darkened = night, scale = small.width / plate.value,
+                    small, wide.value, plate.value, depth.value, BLUR_FROM, RunOff.Reflection.Blurred,
+                    darkened = night, scale = small.width / wide.value,
                 )
             }
             roomBaked = baked
@@ -616,7 +625,7 @@ private fun BandGround(photo: Bitmap?, room: RoomPalette?, seed: String, plate: 
  * ([logoIsLost]). In night mode the photograph is darkened, and the logo is always drawn as it is.
  */
 @Composable
-private fun Band(title: Title?, plate: Dp, photo: Bitmap?, night: Boolean) {
+private fun Band(title: Title?, wide: Dp, plate: Dp, photo: Bitmap?, night: Boolean) {
     val density = LocalDensity.current
     Box(Modifier.fillMaxWidth().height(plate)) {
         val shadow = with(density) { Shadow(Color.Black.copy(alpha = 0.6f), Offset(0f, 1.dp.toPx()), blurRadius = 6.dp.toPx()) }
@@ -624,11 +633,12 @@ private fun Band(title: Title?, plate: Dp, photo: Bitmap?, night: Boolean) {
             is Title.Logo -> {
                 // Drawn at its own pixel size. The logo store has already reduced it to the pixels it is drawn at.
                 val mark = remember(title.picture) { title.picture.asImageBitmap() }
+                val widePx = with(density) { wide.toPx() }
                 val platePx = with(density) { plate.toPx() }
                 val footPx = with(density) { WRITING_FOOT.toPx() }
-                val inverted by produceState(false, title.picture, photo, night, platePx) {
+                val inverted by produceState(false, title.picture, photo, night, widePx, platePx) {
                     value = !night && photo != null &&
-                        withContext(Dispatchers.Default) { logoIsLost(title.picture, photo, platePx, footPx) }
+                        withContext(Dispatchers.Default) { logoIsLost(title.picture, photo, widePx, platePx, footPx) }
                 }
                 Image(
                     mark,
@@ -655,10 +665,11 @@ private fun Band(title: Title?, plate: Dp, photo: Bitmap?, night: Boolean) {
 
 /**
  * Whether a white [logo] would be lost on the [photo] under it: the logo is mostly white, and the part of the photograph
- * it stands on is bright. The logo is drawn centred at the foot of a [platePx] square band, [footPx] above its foot, at
- * its own pixel size; the photograph fills the band as `ContentScale.Crop` fills it. Both are sampled, not read whole.
+ * it stands on is bright. The logo is drawn centred at the foot of a band [widePx] across and [platePx] tall, [footPx]
+ * above its foot, at its own pixel size; the photograph fills the band as `ContentScale.Crop` fills it. Both are sampled,
+ * not read whole.
  */
-private fun logoIsLost(logo: Bitmap, photo: Bitmap, platePx: Float, footPx: Float): Boolean {
+private fun logoIsLost(logo: Bitmap, photo: Bitmap, widePx: Float, platePx: Float, footPx: Float): Boolean {
     // The logo: how light and how grey its drawn pixels are.
     var drawn = 0
     var light = 0.0
@@ -678,11 +689,11 @@ private fun logoIsLost(logo: Bitmap, photo: Bitmap, platePx: Float, footPx: Floa
     if (drawn == 0 || light / drawn < LOGO_WHITE || colour / drawn > LOGO_GREY) return false
 
     // The photograph under it, mapped from the band to the photograph's pixels as Crop maps them.
-    val fit = maxOf(platePx / photo.width, platePx / photo.height)
-    val left = (photo.width * fit - platePx) / 2
+    val fit = maxOf(widePx / photo.width, platePx / photo.height)
+    val left = (photo.width * fit - widePx) / 2
     val top = (photo.height * fit - platePx) / 2
-    val x0 = ((platePx - logo.width) / 2 + left) / fit
-    val x1 = ((platePx + logo.width) / 2 + left) / fit
+    val x0 = ((widePx - logo.width) / 2 + left) / fit
+    val x1 = ((widePx + logo.width) / 2 + left) / fit
     val y1 = (platePx - footPx + top) / fit
     val y0 = y1 - logo.height / fit
     var seen = 0

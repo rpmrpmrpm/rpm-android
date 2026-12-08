@@ -284,7 +284,8 @@ private fun Boxes(
     top: Dp,
 ) {
     BoxWithConstraints(modifier.fillMaxSize()) {
-        val (columns, width) = WallLayout.wall(maxWidth.value.toDouble(), stride, EDGE, BOX_GUTTER, BOX_COLUMNS)
+        val (sideStride, most) = sideWall(stride, BOX_COLUMNS)
+        val (columns, width) = WallLayout.wall(maxWidth.value.toDouble(), sideStride, EDGE, BOX_GUTTER, most)
         val grid = rememberLazyGridState()
         // The photos of the next rows are loaded before they scroll in, at the size the boxes ask for. Only photos whose
         // address is already known ([Artwork.peek]); the others are asked for when their box appears.
