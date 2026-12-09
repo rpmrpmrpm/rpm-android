@@ -12,6 +12,7 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import com.rpm.player.phone.design.holdPress
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -169,6 +170,15 @@ fun ArtistsPage(
             ArtistSort.by(ready.walls.artists, order, collection.albums.associateBy { it.key })
         }
     }
+    // The artists pinned to the top of the view, in the order they were pinned ([PinnedArtists]). Not over a search's
+    // answers.
+    val pinned = remember(settings.pinnedArtists, ready.walls) {
+        val byName = ready.walls.artists.associateBy { it.name }
+        settings.pinnedArtists.mapNotNull { byName[it] }
+    }
+    val shelf: (@Composable () -> Unit)? = if (pinned.isEmpty() || asked.isNotBlank()) null else {
+        { PinnedArtists(pinned, collection, images, artwork, onOpen) }
+    }
     val shown = remember(wall, asked) {
         val wanted = ArtistWall.searchKey(asked)
         if (wanted.isEmpty()) wall else wall?.filter { ArtistWall.searchKey(it.name).contains(wanted) }
@@ -219,6 +229,7 @@ fun ArtistsPage(
                                     onEnd = { pinching?.let(settings::changeArtistBox); pinching = null },
                                 ),
                                 top = top,
+                                header = shelf,
                             )
                         }
                     }
@@ -282,6 +293,7 @@ private fun Boxes(
     stride: Double,
     modifier: Modifier,
     top: Dp,
+    header: (@Composable () -> Unit)?,
 ) {
     BoxWithConstraints(modifier.fillMaxSize()) {
         val (sideStride, most) = sideWall(stride, BOX_COLUMNS)
@@ -301,6 +313,7 @@ private fun Boxes(
         }
         PreloadAhead(grid, artists.size, columns * 4, images, preload)
         ScrollsToTop(grid)
+        ShelfInView(header != null, { grid.firstVisibleItemIndex to grid.firstVisibleItemScrollOffset }) { grid.scrollToItem(0) }
         LazyVerticalGrid(
             columns = GridCells.Fixed(columns),
             state = grid,
@@ -309,6 +322,7 @@ private fun Boxes(
             horizontalArrangement = Arrangement.spacedBy(BOX_GUTTER.dp),
             verticalArrangement = Arrangement.spacedBy(BOX_GUTTER.dp),
         ) {
+            if (header != null) wallHeader(header)
             items(artists, key = { it.name }, contentType = { "artist" }) { artist ->
                 ArtistBox(artist, width.dp, collection, images, artwork) { onOpen(artist) }
             }
@@ -319,7 +333,7 @@ private fun Boxes(
 /**
  * One artist: the backdrop photograph filling a wide box. If there is none, the artist's first record is shown,
  * blurred. A veil darkens down the box, and the name is drawn across the middle. This matches the iPhone's
- * `ArtistBox`.
+ * `ArtistBox`. A long press offers to pin the artist to the top of the artists view ([PinnedArtists]).
  */
 @Composable
 internal fun ArtistBox(artist: ArtistWallItem, width: Dp, collection: Collection, images: ImageLoader, artwork: Artwork, onClick: () -> Unit) {
@@ -328,13 +342,14 @@ internal fun ArtistBox(artist: ArtistWallItem, width: Dp, collection: Collection
     val density = LocalDensity.current
     val photo = artistBackdrop(artist, collection, artwork)
     val sleeve = remember(artist, collection) { artist.own.firstNotNullOfOrNull { collection.album(it) }?.let { collection.cover(it) } }
+    val holds = com.rpm.player.phone.home.LocalHolds.current
     Box(
         Modifier
             .width(width)
             .height(width * BOX_SHAPE)
             .clip(shape)
             .background(Color.Black.copy(alpha = 0x22 / 255f))
-            .clickable(remember { MutableInteractionSource() }, indication = null, role = Role.Button, onClick = onClick),
+            .holdPress(remember { MutableInteractionSource() }, onClick, holds?.let { { it.artist(artist.name) } }),
         contentAlignment = Alignment.Center,
     ) {
         when {

@@ -57,6 +57,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.ui.layout.Layout
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
@@ -165,25 +166,11 @@ private val SQUARE_UNDER_SLEEVE = 236.dp
 /** On a square screen, the sleeve's or the list picture's smallest edge, however little height the page has. */
 internal val SQUARE_SLEEVE_LEAST = 120.dp
 
-/** Beside its words, the height the list's column needs under the row of the picture and the words: the gap, the keys
- *  and a margin under them. */
-internal val BESIDE_UNDER_ROW = 84.dp
-
-/** Beside its words, the most of the column's width the list's picture takes. The words have the rest. */
-private const val BESIDE_SHARE = 0.42f
-
-/** Beside its words, the share of the page's width that the list's column takes: more than on a square screen
- *  ([SQUARE_LEFT]), as the page is wide and the words need a line long enough for the facts. */
-internal const val BESIDE_LEFT = 0.5f
-
-/** On a phone on its side, the sleeve's or the list picture's smallest edge. */
+/** On a phone on its side, the sleeve's smallest edge. */
 private val BESIDE_LEAST = 88.dp
 
-/** The space between the list's picture and the words beside it. */
-internal val BESIDE_GAP = 16.dp
-
-/** On a phone on its side, the share of the page's width that the record's column takes: the sleeve, the keys beside
- *  it and the text about the record under them. The songs have the rest. */
+/** On a phone on its side, the share of the page's width that the left column takes: the sleeve, the keys beside it
+ *  and the text under them. The songs or the stations have the rest. */
 private const val RECORD_BESIDE_LEFT = 0.49f
 
 /** On a phone on its side, how far the sleeve stands in from the column's margin: past the back key (40 dp) and a gap. */
@@ -198,10 +185,30 @@ private val BESIDE_END = 8.dp
 /** The top of the back key in its row under the status bar: the key is 40 dp ([GlassKey]), centred in [BACK_ROW]. */
 private val BACK_KEY_INSET = (BACK_ROW - 40.dp) / 2
 
-/** The edge of a list's picture beside its words: the [height] left for it, within its share of a column [column] wide
- *  (with its margins). */
-internal fun besideEdge(height: Dp, column: Dp): Dp =
-    height.coerceAtMost((column - 40.dp) * BESIDE_SHARE).coerceAtLeast(BESIDE_LEAST)
+/** On a phone on its side, the width of the left column of a page [wide] wide ([BesideColumn]). */
+internal fun besideColumn(wide: Dp): Dp = wide * RECORD_BESIDE_LEFT
+
+/** On a phone on its side, the sleeve's edge in a left column [left] wide: the width that the back key and the keys
+ *  leave it. Never so small that the sleeve stops being the picture. */
+internal fun besideSleeve(left: Dp): Dp =
+    (left - 20.dp - BESIDE_SLEEVE_START - BESIDE_END - BESIDE_KEYS_ROOM).coerceAtLeast(BESIDE_LEAST)
+
+/**
+ * Where a header stands on a phone on its side ([BesideColumn]).
+ *
+ * @param sleeveTop where the sleeve starts: level with the top of the back key.
+ * @param band the height from [sleeveTop] to the foot of the screen, which the keys stand in the middle of.
+ * @param clear the height from [sleeveTop] to the top of the mini player, which the keys stay above.
+ */
+internal class SideBand(val sleeveTop: Dp, val band: Dp, val clear: Dp) {
+    companion object {
+        /** The band of a page [high] tall, whose back key's row ends at [top], with [bottomRoom] under the chrome. */
+        fun of(top: Dp, high: Dp, bottomRoom: Dp): SideBand {
+            val sleeveTop = top - BACK_ROW + BACK_KEY_INSET
+            return SideBand(sleeveTop, high - sleeveTop, high - sleeveTop - bottomRoom)
+        }
+    }
+}
 
 /**
  * One record. It matches the iPhone's `AlbumPage` (RPMUI/AlbumPage.swift). The page uses its own background:
@@ -359,16 +366,12 @@ fun AlbumPage(
         val beside = square && rememberSideLayout()
         // The cover's colour leads the ground, with the cover faint over it, as on the artist page ([rememberLead]).
         val led = rememberLead(cover, images)
-        // Beside the back key, the sleeve starts level with the key's top.
-        val sleeveTop = top - BACK_ROW + BACK_KEY_INSET
         val header: @Composable (Dp) -> Unit = { edge ->
             val rating = wall?.takeIf { it.ratingCount > 0 }?.let { it.average to it.ratingCount }
             if (beside) {
                 BesideHeader(
                     album, cover, collection.disc(album), images, edge,
-                    sleeveTop = sleeveTop,
-                    band = high - sleeveTop,
-                    clear = high - sleeveTop - bottomRoom,
+                    side = SideBand.of(top, high, bottomRoom),
                     onPlayAll = onPlayAll,
                     onShuffle = onShuffle,
                     artists = artists,
@@ -399,13 +402,13 @@ fun AlbumPage(
                 // them on the right. Each side scrolls on its own, and both start level under the back key.
                 val side = rememberScrollState()
                 ScrollsToTop(side)
-                val left = wide * (if (beside) RECORD_BESIDE_LEFT else SQUARE_LEFT)
+                val left = if (beside) besideColumn(wide) else wide * SQUARE_LEFT
                 // The sleeve takes what is left of the page's height, so the keys are on screen before the column is
                 // scrolled. Never wider than the column, and never so small that the sleeve stops being the picture.
                 // On a phone on its side the keys are beside the sleeve, and it takes the width the back key and the
                 // keys leave it.
                 val edge = if (beside) {
-                    (left - 20.dp - BESIDE_SLEEVE_START - BESIDE_END - BESIDE_KEYS_ROOM).coerceAtLeast(BESIDE_LEAST)
+                    besideSleeve(left)
                 } else {
                     overKeys.coerceIn(SQUARE_SLEEVE_LEAST, left - 40.dp)
                 }
@@ -536,15 +539,40 @@ private fun Header(
 }
 
 /**
- * The header on a phone on its side, where the page is too short for the sleeve over its words and the keys. The sleeve
- * starts at the top, beside the back key and level with it, with the words centred under it. The keys stand one above
- * the other at the end of the column, in the middle of the page's height ([SleeveBesideKeys]). The text about the record
- * follows under them all, as wide as the column.
- *
- * @param sleeveTop where the sleeve starts: level with the top of the back key.
- * @param band the height from [sleeveTop] to the foot of the screen, which the keys stand in the middle of.
- * @param clear the height from [sleeveTop] to the top of the mini player, which the keys stay above.
+ * A header on a phone on its side, where the page is too short for the sleeve over its words and the keys. The record's
+ * page, a list's page and a station group's page all use it. The sleeve starts at the top, beside the back key and level
+ * with it, with the words centred under it ([sleeve], a column [edge] wide). The keys ([keys]) stand one above the other
+ * at the end of the column, in the middle of the page's height ([SleeveBesideKeys]). What follows them ([under]), such as
+ * the text about the record, comes under them all, as wide as the column.
  */
+@Composable
+internal fun BesideColumn(
+    side: SideBand,
+    edge: Dp,
+    sleeve: @Composable ColumnScope.() -> Unit,
+    keys: @Composable ColumnScope.() -> Unit,
+    under: @Composable ColumnScope.() -> Unit,
+) {
+    Column(
+        // The space under the text sets what follows apart from the header, as in [Header].
+        Modifier.fillMaxWidth().padding(start = 20.dp, end = BESIDE_END, top = side.sleeveTop, bottom = 30.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        SleeveBesideKeys(side.band, side.clear, Modifier.padding(start = BESIDE_SLEEVE_START)) {
+            Column(
+                Modifier.width(edge),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                content = sleeve,
+            )
+            Column(verticalArrangement = Arrangement.spacedBy(KEYS_APART), horizontalAlignment = Alignment.CenterHorizontally, content = keys)
+        }
+        under()
+    }
+}
+
+/** The record's header on a phone on its side ([BesideColumn]): the sleeve, its words and facts, the keys, and the text
+ *  about the record. */
 @Composable
 private fun BesideHeader(
     album: CloudAlbum,
@@ -552,9 +580,7 @@ private fun BesideHeader(
     disc: DiscArt?,
     images: ImageLoader,
     edge: Dp,
-    sleeveTop: Dp,
-    band: Dp,
-    clear: Dp,
+    side: SideBand,
     onPlayAll: () -> Unit,
     onShuffle: () -> Unit,
     artists: List<ArtistWallItem>,
@@ -564,21 +590,16 @@ private fun BesideHeader(
     download: DownloadKey?,
     anyPlayable: Boolean,
 ) {
-    Column(
-        // The space under the text sets the track list apart from the header, as in [Header].
-        Modifier.fillMaxWidth().padding(start = 20.dp, end = BESIDE_END, top = sleeveTop, bottom = 30.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
+    BesideColumn(
+        side,
+        edge,
+        sleeve = {
+            CaseAndDisc(album, cover, disc, images, edge)
+            RecordWords(album, artists, onArtist)
+            RecordFacts(album, rating)
+        },
+        keys = { PlayKeys(onShuffle, onPlayAll, download, anyPlayable) },
     ) {
-        SleeveBesideKeys(band, clear, Modifier.padding(start = BESIDE_SLEEVE_START)) {
-            Column(Modifier.width(edge), verticalArrangement = Arrangement.spacedBy(10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                CaseAndDisc(album, cover, disc, images, edge)
-                RecordWords(album, artists, onArtist)
-                RecordFacts(album, rating)
-            }
-            Column(verticalArrangement = Arrangement.spacedBy(KEYS_APART), horizontalAlignment = Alignment.CenterHorizontally) {
-                PlayKeys(onShuffle, onPlayAll, download, anyPlayable)
-            }
-        }
         ArrivingAbout(article) {
             CentredAboutText(it, Modifier.padding(top = 12.dp, bottom = 12.dp), lead = stringResource(R.string.TrackInfo_AboutAlbum), capitalKeys = true)
         }
@@ -612,17 +633,30 @@ private fun SleeveBesideKeys(band: Dp, clear: Dp, modifier: Modifier = Modifier,
 /**
  * Shuffle, Play and the download, as the artist page's keys: Play a round glass key in the middle, the two beside it
  * their marks alone. Without a download key its place is kept, so Play stays in the middle. The caller sets them in a
- * row or in a column.
+ * row or in a column. [play] is what Play is called for a screen reader.
  */
 @Composable
-private fun PlayKeys(onShuffle: () -> Unit, onPlayAll: () -> Unit, download: DownloadKey?, anyPlayable: Boolean) {
+internal fun PlayKeys(
+    onShuffle: () -> Unit,
+    onPlayAll: () -> Unit,
+    download: DownloadKey?,
+    anyPlayable: Boolean,
+    play: String = stringResource(R.string.AlbumGrid_PlayAll),
+) {
     SideKey(Glyph.shuffle, stringResource(R.string.AlbumMenu_Shuffle), onShuffle, enabled = anyPlayable)
-    val play = stringResource(R.string.AlbumGrid_PlayAll)
+    PlayKey(onPlayAll, play, anyPlayable)
+    if (download != null) DownloadButton(download, bare = true) else Spacer(Modifier.size(SIDE_KEY_WIDTH, KEY_HEIGHT))
+}
+
+/** Play: a round glass key with the play mark, dimmed while there is nothing to play. [label] is read to a screen
+ *  reader. */
+@Composable
+internal fun PlayKey(onClick: () -> Unit, label: String, enabled: Boolean) {
     GlassButton(
-        onClick = onPlayAll,
-        modifier = Modifier.size(KEY_HEIGHT).alpha(if (anyPlayable) 1f else 0.4f).semantics { contentDescription = play },
+        onClick = onClick,
+        modifier = Modifier.size(KEY_HEIGHT).alpha(if (enabled) 1f else 0.4f).semantics { contentDescription = label },
         weight = Weight.Primary,
-        enabled = anyPlayable,
+        enabled = enabled,
         stretches = false,
         height = KEY_HEIGHT,
         radius = KEY_HEIGHT / 2,
@@ -631,7 +665,6 @@ private fun PlayKeys(onShuffle: () -> Unit, onPlayAll: () -> Unit, download: Dow
         // The triangle's weight is left of its middle, so it is moved right a little to look centred.
         BasicText(Glyph.play, Modifier.offset(x = 2.dp), style = icon(18f).copy(color = style.color))
     }
-    if (download != null) DownloadButton(download, bare = true) else Spacer(Modifier.size(SIDE_KEY_WIDTH, KEY_HEIGHT))
 }
 
 /** A note shown only while it is true: the list is then in the order the server sent, and is not the running order. */

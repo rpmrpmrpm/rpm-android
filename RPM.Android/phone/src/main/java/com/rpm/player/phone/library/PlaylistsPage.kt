@@ -427,13 +427,14 @@ private fun Heads(
                 PlaylistSleeve(collection.cover(row.list), row.mark, edge = 44.dp, mark = 16f, images, framed, markPicture = row.markPicture)
             }
         }
-        Box(Modifier.padding(horizontal = 20.dp, vertical = 8.dp).fillMaxWidth().height(1.dp).background(Ink.white(0x1A)))
+        ShelfRule()
     }
 }
 
-/** One row of [Heads]: a [Line] with its own picture and a quiet mark at its end that says why it stands up here. */
+/** One row of a shelf over a view ([Heads], [PinnedAlbums]): a [Line] with its own picture and a quiet mark at its end
+ *  that says why it stands up here. */
 @Composable
-private fun HeadLine(title: String, detail: String, end: String, onClick: () -> Unit, menu: (() -> List<MenuItem>)?, picture: @Composable () -> Unit) {
+internal fun HeadLine(title: String, detail: String, end: String, onClick: () -> Unit, menu: (() -> List<MenuItem>)?, picture: @Composable () -> Unit) {
     val presses = remember { MutableInteractionSource() }
     val pressed by presses.collectIsPressedAsState()
     Row(

@@ -13,6 +13,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import com.rpm.player.phone.design.holdPress
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -145,6 +146,7 @@ internal fun AlbumListHost(
     onOpen: (CloudAlbum) -> Unit,
     onPlay: (CloudTrack, CloudAlbum) -> Unit,
     waiting: @Composable () -> Unit,
+    header: (@Composable () -> Unit)? = null,
 ) {
     val listing by produceState<AlbumListing?>(null, collection, order) {
         value = withContext(Dispatchers.Default) { AlbumListing.of(albums, order) }
@@ -153,7 +155,7 @@ internal fun AlbumListHost(
     if (built == null) {
         Box(Modifier.fillMaxSize().padding(top = topRoom)) { waiting() }
     } else {
-        AlbumList(built, collection, images, playing, hold, topRoom, bottomRoom, onOpen, onPlay)
+        AlbumList(built, collection, images, playing, hold, topRoom, bottomRoom, onOpen, onPlay, header)
     }
 }
 
@@ -167,6 +169,8 @@ internal fun AlbumListHost(
  *
  * **A record is one header item and one item per song**, not one tall item, so a record of a hundred songs is laid out
  * a screen at a time like everything else. The rail jumps by the lazy list's index, worked out once per listing.
+ *
+ * [header] is a row over the records, the pinned records ([PinnedAlbums]); the rail's jumps count it.
  */
 @Composable
 private fun AlbumList(
@@ -179,14 +183,16 @@ private fun AlbumList(
     bottomRoom: Dp,
     onOpen: (CloudAlbum) -> Unit,
     onPlay: (CloudTrack, CloudAlbum) -> Unit,
+    header: (@Composable () -> Unit)?,
 ) {
     val list = rememberLazyListState()
     ScrollsToTop(list)
+    ShelfInView(header != null, { list.firstVisibleItemIndex to list.firstVisibleItemScrollOffset }) { list.scrollToItem(0) }
     val jumps = rememberCoroutineScope()
     // Where each row starts in the lazy list: a record takes one item for itself and one for each of its songs.
-    val indexOf = remember(listing) {
+    val indexOf = remember(listing, header != null) {
         val at = HashMap<String, Int>(listing.rows.size)
-        var index = 0
+        var index = if (header != null) 1 else 0
         for (row in listing.rows) {
             at[row.id] = index
             index += when (row) {
@@ -204,6 +210,7 @@ private fun AlbumList(
             modifier = Modifier.fillMaxSize().dissolvesAtTop(topRoom) { list.scrolled() },
             contentPadding = PaddingValues(top = topRoom + 4.dp, bottom = FOOT + bottomRoom),
         ) {
+            if (header != null) item(key = "header", contentType = "header") { header() }
             for (row in listing.rows) {
                 when (row) {
                     is AlbumListing.Row.Record -> {
@@ -241,14 +248,16 @@ private fun AlbumList(
 
 // ── a record and its songs ──
 
-/** The record's line: its sleeve, its name, and its artist and year, as on the desktop's album list. */
+/** The record's line: its sleeve, its name, and its artist and year, as on the desktop's album list. A long press
+ *  offers the record's menu, as its cover does on the grid. */
 @Composable
 private fun RecordLine(album: CloudAlbum, collection: Collection, images: ImageLoader, onClick: () -> Unit) {
+    val holds = com.rpm.player.phone.home.LocalHolds.current
     Row(
         Modifier
             .fillMaxWidth()
             .padding(start = MARGIN, end = RAIL_ROOM, top = 22.dp, bottom = 6.dp)
-            .clickable(remember { MutableInteractionSource() }, indication = null, role = Role.Button, onClick = onClick),
+            .holdPress(remember { MutableInteractionSource() }, onClick, holds?.let { { it.album(album) } }),
         horizontalArrangement = Arrangement.spacedBy(14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

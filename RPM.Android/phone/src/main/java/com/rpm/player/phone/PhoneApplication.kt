@@ -643,8 +643,32 @@ class PhoneSettings(context: Context) {
         private set
 
     fun pinList(id: String, on: Boolean) {
-        pinnedLists = if (on) pinnedLists.filterNot { it == id } + id else pinnedLists.filterNot { it == id }
-        prefs.edit().putString(KEY_PINNED, pinnedLists.joinToString("\n")).apply()
+        pinnedLists = pinned(pinnedLists, id, on, KEY_PINNED)
+    }
+
+    /** The keys of the records the person pinned to the top of the records view, in the order they were pinned
+     * (`albums.pinned`). */
+    var pinnedAlbums by mutableStateOf(readRefs(KEY_PINNED_ALBUMS))
+        private set
+
+    fun pinAlbum(key: String, on: Boolean) {
+        pinnedAlbums = pinned(pinnedAlbums, key, on, KEY_PINNED_ALBUMS)
+    }
+
+    /** The names of the artists the person pinned to the top of the artists view, in the order they were pinned
+     * (`artists.pinned`). An artist is known by the name the artists view gives them. */
+    var pinnedArtists by mutableStateOf(readRefs(KEY_PINNED_ARTISTS))
+        private set
+
+    fun pinArtist(name: String, on: Boolean) {
+        pinnedArtists = pinned(pinnedArtists, name, on, KEY_PINNED_ARTISTS)
+    }
+
+    /** [now] with [id] put last ([on]) or taken out, saved under [key]. */
+    private fun pinned(now: List<String>, id: String, on: Boolean, key: String): List<String> {
+        val next = if (on) now.filterNot { it == id } + id else now.filterNot { it == id }
+        prefs.edit().putString(key, next.joinToString("\n")).apply()
+        return next
     }
 
     /** The first-run hints already shown and answered (`coach.seen`), by their keys ([com.rpm.player.phone.coach.CoachMark]). */
@@ -748,6 +772,8 @@ class PhoneSettings(context: Context) {
         /** The most the person can add to Quick selection; home shows sixteen lines in all. */
         const val QUICK_ADDED = 16
         const val KEY_PINNED = "playlists.pinned"
+        const val KEY_PINNED_ALBUMS = "albums.pinned"
+        const val KEY_PINNED_ARTISTS = "artists.pinned"
         const val KEY_RADIO_PINNED = "radio.pinned"
         /** The most stations the person can pin: the radio home's Quick selection shows sixteen lines in all. */
         const val PINNED_STATIONS = 16

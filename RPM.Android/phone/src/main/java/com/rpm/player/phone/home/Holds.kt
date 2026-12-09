@@ -70,10 +70,11 @@ class Holds(
     private val recommender: Recommender? = null,
     private val playNext: (CloudAlbum) -> Unit,
 ) {
-    /** A record: play next, Quick selection, and Recommend. A starter record is not kept on Quick selection: it goes
-     * away once the person has music of their own ([StarterTracks]). */
+    /** A record: play next, pinned to the top of the records view, Quick selection, and Recommend. A starter record is
+     * not pinned or kept on Quick selection: it goes away once the person has music of their own ([StarterTracks]). */
     fun album(album: CloudAlbum): List<MenuItem> = listOfNotNull(
         MenuItem(resources.getString(R.string.AlbumMenu_PlayNext), Glyph.next) { playNext(album) },
+        if (StarterTracks.isStarter(album)) null else pin(album.key in settings.pinnedAlbums) { settings.pinAlbum(album.key, it) },
         if (StarterTracks.isStarter(album)) null else quick(QuickRef.of(album)),
         if (StarterTracks.isStarter(album)) null else recommender?.menuItem(resources) { Recommender.of(album) },
     )
@@ -81,15 +82,21 @@ class Holds(
     /** A playlist: pinned to the top of the playlists view, and Quick selection. */
     fun list(list: TrackList): List<MenuItem> = listOf(pin(list.id), quick(QuickRef.of(list)))
 
+    /** An artist, by the name the artists view gives them: pinned to the top of the artists view. */
+    fun artist(name: String): List<MenuItem> = listOf(pin(name in settings.pinnedArtists) { settings.pinArtist(name, it) })
+
     /** Adds to Quick selection, or takes out what the person put there. */
     fun quick(ref: String): MenuItem =
         if (ref in settings.quickAdded) MenuItem(resources.getString(R.string.Home_RemoveFromQuick), Glyph.close) { settings.removeFromQuick(ref) }
         else MenuItem(resources.getString(R.string.Home_AddToQuick), Glyph.quick) { settings.addToQuick(ref) }
 
     /** Pins a list to the top of the playlists view, or lets it go back to its own place. */
-    fun pin(id: String): MenuItem =
-        if (id in settings.pinnedLists) MenuItem(resources.getString(R.string.Playlists_Unpin), Glyph.pin) { settings.pinList(id, false) }
-        else MenuItem(resources.getString(R.string.Playlists_Pin), Glyph.pin) { settings.pinList(id, true) }
+    fun pin(id: String): MenuItem = pin(id in settings.pinnedLists) { settings.pinList(id, it) }
+
+    /** Pins something to the top of its view, or, where it is [pinned] already, lets it go: [set] is told which. */
+    private fun pin(pinned: Boolean, set: (Boolean) -> Unit): MenuItem =
+        if (pinned) MenuItem(resources.getString(R.string.Playlists_Unpin), Glyph.pin) { set(false) }
+        else MenuItem(resources.getString(R.string.Playlists_Pin), Glyph.pin) { set(true) }
 }
 
 /** The app's [Holds], or null where things have no long-press menu. Set at the root. */

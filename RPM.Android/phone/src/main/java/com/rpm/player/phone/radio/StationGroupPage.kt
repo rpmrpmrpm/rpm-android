@@ -7,6 +7,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -14,6 +15,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -22,11 +24,15 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.border
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -37,6 +43,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalUriHandler
@@ -48,6 +57,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.ImageLoader
+import coil3.compose.AsyncImage
 import com.rpm.player.core.R
 import com.rpm.player.core.library.BannerCard
 import com.rpm.player.core.library.Collection
@@ -57,6 +67,12 @@ import com.rpm.player.core.radio.RadioStation
 import com.rpm.player.core.radio.StationGroup
 import com.rpm.player.core.radio.StationLink
 import com.rpm.player.phone.design.BackKey
+import com.rpm.player.phone.design.Glyph
+import com.rpm.player.phone.design.displayBold
+import com.rpm.player.phone.design.icon
+import com.rpm.player.phone.design.isSquare
+import com.rpm.player.phone.design.pt
+import com.rpm.player.phone.design.rememberPicture
 import com.rpm.player.phone.design.Ink
 import com.rpm.player.phone.design.ScrollsToTop
 import com.rpm.player.phone.design.backdropSource
@@ -72,7 +88,13 @@ import com.rpm.player.phone.home.BannerWords
 import com.rpm.player.phone.home.HomeActions
 import com.rpm.player.phone.home.ROW_ART
 import com.rpm.player.phone.library.BACK_ROW
+import com.rpm.player.phone.library.BesideColumn
 import com.rpm.player.phone.library.CentredAboutText
+import com.rpm.player.phone.library.SideBand
+import com.rpm.player.phone.library.besideColumn
+import com.rpm.player.phone.library.besideSleeve
+import com.rpm.player.phone.shell.rememberSideLayout
+import com.rpm.player.phone.ui.coverSquare
 import com.rpm.player.phone.ui.ArtGround
 import com.rpm.player.phone.ui.RecordSpinner
 
@@ -91,6 +113,11 @@ import com.rpm.player.phone.ui.RecordSpinner
  * - **The other suggested groups**, as banner cards in a row, as a record's page shows Similar albums.
  *
  * The page is dressed in the banner's picture, as the radio home is ([BannerDress]).
+ *
+ * **On a phone on its side the page is laid out as a record's page is there** ([BesideColumn]): the group's logo as the
+ * sleeve beside the back key, the name, the description and how many stations it has under it, and the bio under them.
+ * It has no keys: a tap on a station tunes it in. The stations, the links and the other groups are on the right. There
+ * is no banner card: the banner picture, or the logo where there is none, is the page's ground.
  *
  * @param others the suggested groups to offer at the foot of the page ([othersThan]).
  * @param tuned the uuid of the station playing, which the playing mark follows.
@@ -140,8 +167,71 @@ fun StationGroupPage(
     val aboutLead = stringResource(R.string.Radio_GroupAbout)
     val othersHeading = stringResource(R.string.Radio_GroupOthers)
 
+    // The stations, the links and the other groups: under the banner and the bio on a tall page, on the right of the
+    // page on its side.
+    val rows: LazyListScope.() -> Unit = {
+        items(stations, key = { "station:" + it.uuid }) { station ->
+            StationRow(
+                station,
+                images,
+                rules.logoStamp,
+                playing = tuned != null && station.answersTo(tuned),
+                isSaved = station.uuid.lowercase() in savedIds,
+                mayChange = saved.mine,
+                onTune = onTune,
+                onSave = onSave,
+            )
+        }
+        if (group.links.isNotEmpty()) {
+            item(key = "elsewhere") { Elsewhere(group.links, Modifier.padding(top = 28.dp)) }
+        }
+        if (others.isNotEmpty()) {
+            item(key = "others") { GroupsRow(othersHeading, others, images, onOpenGroup, Modifier.padding(top = 28.dp)) }
+        }
+        item(key = "foot") { Spacer(Modifier.height(40.dp + bottomRoom)) }
+    }
+
     Box(Modifier.fillMaxSize()) {
-        Box(Modifier.fillMaxSize().backdropSource(page)) {
+        BoxWithConstraints(Modifier.fillMaxSize().backdropSource(page)) {
+            if (isSquare(maxWidth, maxHeight) && rememberSideLayout()) {
+                ArtGround(group.banner ?: group.logo, images)
+                val lead = group.logoStationOf(stations)
+                val side = rememberScrollState()
+                ScrollsToTop(side)
+                val left = besideColumn(maxWidth)
+                val edge = besideSleeve(left)
+                val band = SideBand.of(top, maxHeight, bottomRoom)
+                Row(Modifier.fillMaxSize()) {
+                    Column(
+                        Modifier
+                            .width(left)
+                            .fillMaxHeight()
+                            .dissolvesAtTop(top) { side.value.toFloat() }
+                            .verticalScroll(side),
+                    ) {
+                        BesideColumn(
+                            band,
+                            edge,
+                            sleeve = {
+                                GroupSleeve(group, lead, rules.logoStamp, images, edge)
+                                GroupWords(group.name, words.kicker, count)
+                            },
+                            keys = {},
+                        ) {
+                            group.bio?.let { bio ->
+                                CentredAboutText(bio, group.id, Modifier.padding(top = 12.dp, bottom = 12.dp), lead = aboutLead, capitalKeys = true)
+                            }
+                            if (answer == null) RecordSpinner(34.dp)
+                        }
+                        Spacer(Modifier.height(bottomRoom))
+                    }
+                    LazyColumn(state = list, modifier = Modifier.weight(1f).fillMaxHeight().dissolvesAtTop(top) { list.scrolled() }) {
+                        item(key = "top") { Spacer(Modifier.height(top)) }
+                        rows()
+                    }
+                }
+                return@BoxWithConstraints
+            }
             ArtGround(dress?.wearing, images, colours = dress?.colours.orEmpty())
             LazyColumn(state = list, modifier = Modifier.fillMaxSize().dissolvesAtTop(top) { list.scrolled() }, overscrollEffect = pull) {
                 item(key = "banner") {
@@ -176,31 +266,66 @@ fun StationGroupPage(
                         CentredAboutText(bio, group.id, Modifier.padding(horizontal = 20.dp).padding(top = 18.dp, bottom = 18.dp), lead = aboutLead, capitalKeys = true)
                     }
                 }
-                items(stations, key = { "station:" + it.uuid }) { station ->
-                    StationRow(
-                        station,
-                        images,
-                        rules.logoStamp,
-                        playing = tuned != null && station.answersTo(tuned),
-                        isSaved = station.uuid.lowercase() in savedIds,
-                        mayChange = saved.mine,
-                        onTune = onTune,
-                        onSave = onSave,
-                    )
-                }
-                if (group.links.isNotEmpty()) {
-                    item(key = "elsewhere") { Elsewhere(group.links, Modifier.padding(top = 28.dp)) }
-                }
-                if (others.isNotEmpty()) {
-                    item(key = "others") { GroupsRow(othersHeading, others, images, onOpenGroup, Modifier.padding(top = 28.dp)) }
-                }
-                item(key = "foot") { Spacer(Modifier.height(40.dp + bottomRoom)) }
+                rows()
             }
         }
         // The back key floats over the page in the row kept free under the status bar, as on a record's page.
         Box(Modifier.padding(top = statusBar).height(BACK_ROW).padding(start = 20.dp), contentAlignment = Alignment.Center) {
             BackKey(page, onBack)
         }
+    }
+}
+
+/**
+ * The group's logo as a record's sleeve, [edge] on a side, on a phone on its side: the group's own logo picture, or else
+ * the logo of [lead], the station the banner card would show, on its made ground ([StationFace]).
+ */
+@Composable
+private fun GroupSleeve(group: StationGroup, lead: RadioStation?, logoStamp: String, images: ImageLoader, edge: Dp) {
+    val shape = coverSquare(edge)
+    Box(
+        Modifier
+            .size(edge)
+            .shadow(10.dp, shape, ambientColor = Color.Black.copy(alpha = 0.5f), spotColor = Color.Black.copy(alpha = 0.5f))
+            .clip(shape)
+            .background(Color.Black.copy(alpha = 0x22 / 255f))
+            .border(1.dp, Ink.cardBorder, shape),
+        contentAlignment = Alignment.Center,
+    ) {
+        val mark = @Composable { BasicText(Glyph.radio, style = icon(52f).copy(color = Ink.white(0x3A))) }
+        val logo = group.logo
+        when {
+            logo != null -> {
+                mark()
+                AsyncImage(
+                    model = rememberPicture(logo, edge),
+                    contentDescription = null,
+                    imageLoader = images,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
+            // The logo kept in from the edge by the share the banner's sleeve keeps it (14 dp of 124 dp).
+            lead != null -> StationFace(lead, logoStamp, images, edge, inset = edge * (14f / 124f), Modifier.fillMaxSize()) { mark() }
+            else -> mark()
+        }
+    }
+}
+
+/** The group's name, centred under its logo, with the line about the group ([kicker]) and how many stations it has. */
+@Composable
+private fun GroupWords(name: String, kicker: String, count: String) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        BasicText(name, maxLines = 2, overflow = TextOverflow.Ellipsis, style = displayBold(24f).copy(color = Color.White, textAlign = TextAlign.Center))
+        BasicText(kicker, maxLines = 3, overflow = TextOverflow.Ellipsis, style = display(12f).copy(color = Ink.white(0xCC), letterSpacing = pt(1.5f), textAlign = TextAlign.Center))
+        BasicText(
+            count,
+            Modifier
+                .clip(RoundedCornerShape(percent = 50))
+                .background(Ink.white(0x1F))
+                .padding(horizontal = 10.dp, vertical = 3.dp),
+            style = display(12f).copy(color = Ink.white(0xE6)),
+        )
     }
 }
 

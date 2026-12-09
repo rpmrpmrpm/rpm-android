@@ -239,26 +239,12 @@ fun PlaylistPage(
         val header: @Composable (Dp) -> Unit = { edge ->
                     val empty = order.isEmpty()
                     val sleeve = picture ?: order.firstOrNull()?.let(coverOf)
-                    ListHead(name, sleeve, holding(order.size, seconds(order), missing), listAbout(order, blurb), if (blurb == null) 2 else 3, images, edge, top, framed, drifts = true, keysFirst = square, article = article, beside = beside) {
+                    val side = if (beside) SideBand.of(top, high, bottomRoom) else null
+                    ListHead(name, sleeve, holding(order.size, seconds(order), missing), listAbout(order, blurb), if (blurb == null) 2 else 3, images, edge, top, framed, drifts = true, keysFirst = square, article = article, beside = side) {
                         // Shuffle, then Play in the middle in a glass circle, then the download key, as on the album page.
                         // A list with no download key keeps its place empty, so Play stays in the middle of the page.
                         // Adding and rearranging are in the menu.
-                        SideKey(Glyph.shuffle, stringResource(R.string.AlbumMenu_Shuffle), onShuffle, enabled = !empty)
-                        val play = stringResource(R.string.Rpm_Playlist_PlayList)
-                        GlassButton(
-                            onClick = onPlayAll,
-                            modifier = Modifier.size(KEY_HEIGHT).alpha(if (empty) 0.4f else 1f).semantics { contentDescription = play },
-                            weight = Weight.Primary,
-                            enabled = !empty,
-                            stretches = false,
-                            height = KEY_HEIGHT,
-                            radius = KEY_HEIGHT / 2,
-                            inset = 0.dp,
-                        ) { style ->
-                            // The triangle's weight is left of its middle, so it is moved right a little to look centred.
-                            BasicText(Glyph.play, Modifier.offset(x = 2.dp), style = icon(18f).copy(color = style.color))
-                        }
-                        if (download != null) DownloadButton(download, bare = true) else Spacer(Modifier.size(SIDE_KEY_WIDTH, KEY_HEIGHT))
+                        PlayKeys(onShuffle, onPlayAll, download, anyPlayable = !empty, play = stringResource(R.string.Rpm_Playlist_PlayList))
                     }
         }
         // The songs, or the line for an empty list, and room for the tab bar: the same rows on a tall page and on a
@@ -306,9 +292,9 @@ fun PlaylistPage(
                 // right, each side scrolling on its own. Rearranging works on the right-hand list as on a tall page.
                 val side = rememberScrollState()
                 ScrollsToTop(side)
-                val left = wide * (if (beside) BESIDE_LEFT else SQUARE_LEFT)
+                val left = if (beside) besideColumn(wide) else wide * SQUARE_LEFT
                 val edge = if (beside) {
-                    besideEdge(high - top - bottomRoom - BESIDE_UNDER_ROW, left)
+                    besideSleeve(left)
                 } else {
                     overKeys.coerceIn(SQUARE_SLEEVE_LEAST, left - 40.dp)
                 }
@@ -406,8 +392,10 @@ internal fun RoomGround(palette: RoomPalette, seed: String) {
  * the name, how much is in the list as a chip, a line about the list, and the round keys, centred.
  *
  * @param about the line under the chip, or null for none. [aboutLines] is the most lines it may take.
- * @param beside the picture beside the name and the chip, for a page too short to have it over them, as the album page
- * does there.
+ * @param beside where the header stands on a phone on its side, where the page is too short for the picture over the
+ * name and the keys; null on any other page. It is then laid out as the record page's is there ([BesideColumn]): the
+ * picture beside the back key with the name and the chip under it, the keys one above the other at the end of the
+ * column, and the line about the list under them all.
  */
 @Composable
 internal fun ListHead(
@@ -423,64 +411,67 @@ internal fun ListHead(
     drifts: Boolean = false,
     keysFirst: Boolean = false,
     article: String? = null,
-    beside: Boolean = false,
-    keys: @Composable RowScope.() -> Unit,
+    beside: SideBand? = null,
+    keys: @Composable () -> Unit,
 ) {
+    val chip: @Composable () -> Unit = {
+        BasicText(
+            holding,
+            Modifier
+                .clip(RoundedCornerShape(percent = 50))
+                .background(Ink.white(0x1F))
+                .padding(horizontal = 10.dp, vertical = 3.dp),
+            // Centred under the picture, so a chip that wraps in a narrow column (a square screen's) keeps its lines
+            // in the middle.
+            style = display(12f).copy(color = Ink.white(0xE6), textAlign = TextAlign.Center),
+        )
+    }
+    // What the list is and who is on it. The desktop shows the same line under a list's name. Above the keys, or
+    // under them where [keysFirst] asks, as on a square screen.
+    val line: @Composable () -> Unit = {
+        if (article != null) {
+            AboutText(EncyclopediaArticle("", name, article, ""), Modifier.padding(top = 4.dp), whole = true)
+        } else about?.let { about ->
+            BasicText(
+                about,
+                Modifier.fillMaxWidth().padding(top = 4.dp),
+                maxLines = aboutLines,
+                overflow = TextOverflow.Ellipsis,
+                // Centred, as the album page centres the text about a record.
+                style = display(14f).copy(color = Ink.white(0xB3), lineHeight = pt(14f * 1.2f + 7f), textAlign = TextAlign.Center),
+            )
+        }
+    }
+    if (beside != null) {
+        BesideColumn(
+            beside,
+            edge,
+            sleeve = {
+                PlaylistSleeve(picture, Glyph.record, edge, mark = 52f, images, framed, drifts = drifts)
+                BasicText(name, maxLines = 3, overflow = TextOverflow.Ellipsis, style = displayBold(24f).copy(color = Color.White, textAlign = TextAlign.Center))
+                chip()
+            },
+            keys = { keys() },
+        ) {
+            Box(Modifier.padding(top = 12.dp)) { line() }
+        }
+        return
+    }
     Column(
         Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 14.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Spacer(Modifier.height(top))
-        val chip: @Composable (TextAlign) -> Unit = { align ->
-            BasicText(
-                holding,
-                Modifier
-                    .clip(RoundedCornerShape(percent = 50))
-                    .background(Ink.white(0x1F))
-                    .padding(horizontal = 10.dp, vertical = 3.dp),
-                // Centred under the picture, so a chip that wraps in a narrow column (a square screen's) keeps its lines
-                // in the middle.
-                style = display(12f).copy(color = Ink.white(0xE6), textAlign = align),
-            )
-        }
-        if (beside) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(BESIDE_GAP), verticalAlignment = Alignment.CenterVertically) {
-                PlaylistSleeve(picture, Glyph.record, edge, mark = 40f, images, framed, drifts = drifts)
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    // Smaller beside the picture, where the line is short.
-                    BasicText(name, maxLines = 3, overflow = TextOverflow.Ellipsis, style = displayBold(20f).copy(color = Color.White))
-                    chip(TextAlign.Start)
-                }
-            }
-        } else {
-            PlaylistSleeve(picture, Glyph.record, edge, mark = 52f, images, framed, drifts = drifts)
-            BasicText(name, Modifier.padding(top = 10.dp), maxLines = 3, style = displayBold(24f).copy(color = Color.White, textAlign = TextAlign.Center))
-            chip(TextAlign.Center)
-        }
-        // What the list is and who is on it. The desktop shows the same line under a list's name. Above the keys, or
-        // under them where [keysFirst] asks, as on a square screen.
-        val line: @Composable () -> Unit = {
-            if (article != null) {
-                AboutText(EncyclopediaArticle("", name, article, ""), Modifier.padding(top = 4.dp), whole = true)
-            } else about?.let { about ->
-                BasicText(
-                    about,
-                    Modifier.fillMaxWidth().padding(top = 4.dp),
-                    maxLines = aboutLines,
-                    overflow = TextOverflow.Ellipsis,
-                    // Centred, as the album page centres the text about a record.
-                    style = display(14f).copy(color = Ink.white(0xB3), lineHeight = pt(14f * 1.2f + 7f), textAlign = TextAlign.Center),
-                )
-            }
-        }
+        PlaylistSleeve(picture, Glyph.record, edge, mark = 52f, images, framed, drifts = drifts)
+        BasicText(name, Modifier.padding(top = 10.dp), maxLines = 3, style = displayBold(24f).copy(color = Color.White, textAlign = TextAlign.Center))
+        chip()
         if (!keysFirst) line()
         Row(
             Modifier.fillMaxWidth().padding(top = 6.dp),
             horizontalArrangement = Arrangement.spacedBy(KEYS_APART, Alignment.CenterHorizontally),
             verticalAlignment = Alignment.CenterVertically,
-            content = keys,
-        )
+        ) { keys() }
         if (keysFirst) line()
     }
 }

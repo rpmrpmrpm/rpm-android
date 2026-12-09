@@ -100,6 +100,7 @@ val FOOT = 16.dp
  * @param bottomRoom how much of the bottom of the page the chrome covers. The last row can then scroll clear of it.
  * @param topRoom how much of the top the page's header covers: the first row starts under it, and the covers fade
  * out over it as they scroll up behind it ([com.rpm.player.phone.design.UnderHeader]).
+ * @param header rows over the covers, across the whole width: the pinned records ([PinnedAlbums]). Null for none.
  */
 @Composable
 fun AlbumWall(
@@ -111,6 +112,7 @@ fun AlbumWall(
     onOpen: (CloudAlbum) -> Unit,
     modifier: Modifier = Modifier,
     topRoom: Dp = 0.dp,
+    header: (@Composable () -> Unit)? = null,
 ) {
     BoxWithConstraints(modifier.fillMaxSize()) {
         val (stride, most) = sideWall(targetStride, WALL_COLUMNS)
@@ -118,6 +120,7 @@ fun AlbumWall(
         val caption = AlbumCaption.of(art)
         val grid = rememberLazyGridState()
         ScrollsToTop(grid)
+        ShelfInView(header != null, { grid.firstVisibleItemIndex to grid.firstVisibleItemScrollOffset }) { grid.scrollToItem(0) }
         // The covers of the next rows are loaded before they scroll in, at the size the tiles ask for.
         val context = LocalContext.current
         val edgePx = with(LocalDensity.current) { caption.art.dp.roundToPx() }.coerceAtLeast(1)
@@ -132,6 +135,7 @@ fun AlbumWall(
             contentPadding = PaddingValues(start = EDGE.dp, end = EDGE.dp, top = topRoom + 4.dp, bottom = FOOT + bottomRoom),
             horizontalArrangement = Arrangement.spacedBy(WALL_GUTTER.dp),
         ) {
+            if (header != null) wallHeader(header)
             items(albums, key = { it.key }, contentType = { "album" }) { album ->
                 Box(contentAlignment = Alignment.TopCenter) {
                     AlbumTile(album, coverOf(album), caption, images) { onOpen(album) }

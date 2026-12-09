@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyGridScope
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
@@ -121,18 +122,7 @@ fun PlaylistWall(
         ) {
             // The rows over the covers ([PlaylistsPage]'s shelf of the history and the pinned lists), across the whole
             // width: drawn as rows in this layout too, so they run out to the edges past the wall's margin.
-            if (header != null) {
-                item(key = "header", span = { GridItemSpan(maxLineSpan) }, contentType = "header") {
-                    val bleed = EDGE.dp
-                    Box(
-                        Modifier.layout { measurable, constraints ->
-                            val extra = (bleed * 2).roundToPx()
-                            val placeable = measurable.measure(constraints.copy(minWidth = constraints.maxWidth + extra, maxWidth = constraints.maxWidth + extra))
-                            layout(constraints.maxWidth, placeable.height) { placeable.place(-extra / 2, 0) }
-                        },
-                    ) { header() }
-                }
-            }
+            if (header != null) wallHeader(header)
             items(rows, key = { it.id }, contentType = { "list" }) { row ->
                 Box(contentAlignment = Alignment.TopCenter) {
                     PlaylistTile(row, titleOf(row), lineOf(row), pictureOf(row), framedOf(row), caption, images, menuOf(row)) { onPress(row) }
@@ -251,5 +241,22 @@ private fun Modifier.pinches(onPinch: (Double?) -> Unit): Modifier = pointerInpu
             }
         }
         if (start > 0f) onPinch(null)
+    }
+}
+
+/**
+ * The rows over a wall's tiles (a view's shelf of pinned things), across the whole width: drawn as rows in a grid too,
+ * so they run out to the edges past the wall's margin ([EDGE]).
+ */
+internal fun LazyGridScope.wallHeader(header: @Composable () -> Unit) {
+    item(key = "header", span = { GridItemSpan(maxLineSpan) }, contentType = "header") {
+        val bleed = EDGE.dp
+        Box(
+            Modifier.layout { measurable, constraints ->
+                val extra = (bleed * 2).roundToPx()
+                val placeable = measurable.measure(constraints.copy(minWidth = constraints.maxWidth + extra, maxWidth = constraints.maxWidth + extra))
+                layout(constraints.maxWidth, placeable.height) { placeable.place(-extra / 2, 0) }
+            },
+        ) { header() }
     }
 }

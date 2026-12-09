@@ -215,6 +215,12 @@ private fun AlbumsPage(
     }
     BackHandler(enabled = searching) { closeSearch() }
 
+    // The records pinned to the top of both layouts, in the order they were pinned ([PinnedAlbums]).
+    val pinned = remember(settings.pinnedAlbums, ready.collection) { settings.pinnedAlbums.mapNotNull { ready.collection.album(it) } }
+    val shelf: (@Composable () -> Unit)? = if (pinned.isEmpty()) null else {
+        { PinnedAlbums(pinned, ready.collection, images, onOpen) }
+    }
+
     // Sort off the main thread. Sorting the whole collection takes too long for one frame.
     val ordered by produceState<List<CloudAlbum>?>(null, ready.collection, order) {
         value = withContext(Dispatchers.Default) { AlbumSort.by(ready.albums, order, AlbumSort::factsOf) }
@@ -316,6 +322,7 @@ private fun AlbumsPage(
                                 onOpen = onOpen,
                                 onPlay = { track, album -> onPlaySong(SongSearch.SongHit(track, album)) },
                                 waiting = { Reading() },
+                                header = shelf,
                             )
                         }
                         else -> ordered?.let { wall ->
@@ -333,6 +340,7 @@ private fun AlbumsPage(
                                         onEnd = { pinching?.let(settings::changeWallStride); pinching = null },
                                     ),
                                     topRoom = top,
+                                    header = shelf,
                                 )
                             }
                         }
