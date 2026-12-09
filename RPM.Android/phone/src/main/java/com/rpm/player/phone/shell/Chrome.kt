@@ -11,6 +11,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -122,8 +123,17 @@ private const val SIDE_LAYOUT_RATIO = 1.2f
 fun sideRoom(): PaddingValues {
     val direction = LocalLayoutDirection.current
     val safe = WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal).asPaddingValues()
-    return PaddingValues(start = safe.calculateStartPadding(direction) + EDGE + RAIL_WIDTH, end = safe.calculateEndPadding(direction))
+    return PaddingValues(start = railStart(safe.calculateStartPadding(direction)) + RAIL_WIDTH, end = safe.calculateEndPadding(direction))
 }
+
+/**
+ * Where the rail of tabs starts, given the room [safe] kept free at the start of the screen: close beside a camera
+ * cut-out, which is a margin of its own, and [EDGE] in from a plain edge of the screen.
+ */
+private fun railStart(safe: Dp): Dp = if (safe > 0.dp) safe + RAIL_PAST_CUTOUT else EDGE
+
+/** The space between a camera cut-out and the rail of tabs. */
+private val RAIL_PAST_CUTOUT = 2.dp
 
 /**
  * A page that covers the whole screen (a profile, the downloads), kept clear of a camera cut-out and of the system's keys
@@ -166,8 +176,8 @@ fun SideChrome(backdrop: Backdrop, showing: Tab, onShow: (Tab) -> Unit, miniPlay
     val room = sideRoom()
 
     Box(modifier.fillMaxSize()) {
-        // Centred in the height under the status bar.
-        TabRail(backdrop, showing, onShow, Modifier.align(Alignment.CenterStart).padding(start = safeStart + EDGE, top = statusBar))
+        // From the top of the pages' back key and titles down to the foot of the mini player, or where its foot would be.
+        TabRail(backdrop, showing, onShow, Modifier.padding(start = railStart(safeStart), top = statusBar + RAIL_TOP, bottom = below).fillMaxHeight())
         if (miniPlayer != null) {
             Box(
                 Modifier
@@ -191,20 +201,29 @@ private val MINI_MOST = 560.dp
 private val RAIL_WIDTH = 80.dp
 
 /**
- * The tabs one above the other in a glass rail, for a phone on its side. As in [TabBar], the selected tab sits on a
- * white pill that slides to the new tab with a spring.
+ * How far under the status bar the rail starts: level with the top of a page's back key, which is 40 dp and centred in
+ * the row of `BACK_ROW` (44 dp) kept free under the status bar.
+ */
+private val RAIL_TOP = 2.dp
+
+/**
+ * The tabs one above the other in a glass rail, for a phone on its side. The rail is as tall as its caller makes it, and
+ * the tabs share its height: each tab is in the middle of its share, at the size it has in the upright capsule. As in
+ * [TabBar], the selected tab sits on a white pill, as tall as the tab's share, that slides to the new tab with a spring.
  */
 @Composable
 private fun TabRail(backdrop: Backdrop, showing: Tab, onShow: (Tab) -> Unit, modifier: Modifier) {
     val rounding = RoundedCornerShape(TAB_HEIGHT / 2 + 4.dp)
-    val pill = RoundedCornerShape(percent = 50)
+    // The rail's corners less its padding, so the pill's corners follow the rail's at its two ends.
+    val pill = RoundedCornerShape(TAB_HEIGHT / 2)
     val at by animateFloatAsState(showing.ordinal.toFloat(), spring(dampingRatio = 0.8f, stiffness = PILL_STIFFNESS), label = "rail pill")
 
-    Box(modifier.width(RAIL_WIDTH).chromeGlass(backdrop, rounding).padding(4.dp)) {
-        Box(Modifier.offset(y = TAB_HEIGHT * at).fillMaxWidth().height(TAB_HEIGHT).clip(pill).background(Ink.white(0x24)))
+    BoxWithConstraints(modifier.width(RAIL_WIDTH).chromeGlass(backdrop, rounding).padding(4.dp)) {
+        val each = maxHeight / Tab.entries.size
+        Box(Modifier.offset(y = each * at).fillMaxWidth().height(each).clip(pill).background(Ink.white(0x24)))
         Column {
             for (tab in Tab.entries) {
-                TabFace(tab, lit = tab == showing, Modifier.fillMaxWidth()) { onShow(tab) }
+                TabFace(tab, lit = tab == showing, Modifier.fillMaxWidth().height(each)) { onShow(tab) }
             }
         }
     }

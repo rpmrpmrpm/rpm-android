@@ -13,7 +13,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.BlurEffect
 import androidx.compose.ui.graphics.Brush
@@ -41,8 +40,8 @@ import kotlin.math.ceil
  * The page's own ground, carried on under the rail of tabs and into the room kept free at the other side of a phone on its
  * side ([sideRoom]), so the page does not end at a hard edge with black beside it. The few pixels along the page's edge
  * are mirrored and stretched across the strip and blurred, as the chrome's frost blurs the page under it, so the strip
- * meets the page without a seam. Android 9 to 11 cannot blur a drawing: there only the page's last pixel is stretched,
- * under a darker veil.
+ * meets the page without a seam. Android 9 to 11 cannot blur a drawing: there only the page's last pixel is stretched.
+ * Nothing darkens the strip: it is the page's own colour, carried on.
  *
  * **It reads [backdrop], so it must be drawn outside the box that records it** (`backdropSource`), under it: a drawing
  * that blurs a picture of itself keeps drawing forever. The pages leave the strips empty, so it shows through there, and
@@ -60,8 +59,10 @@ fun SideGround(backdrop: Backdrop, modifier: Modifier = Modifier) {
             .fillMaxSize()
             .onGloballyPositioned { here = it.positionInRoot() }
             .drawBehind {
-                val start = room.calculateStartPadding(direction).toPx()
-                val end = room.calculateEndPadding(direction).toPx()
+                // In whole pixels, as the pages' padding is: the strip must end where the page starts, or the stretch
+                // turns the sliver between them into a dark line.
+                val start = room.calculateStartPadding(direction).roundToPx().toFloat()
+                val end = room.calculateEndPadding(direction).roundToPx().toFloat()
                 val leftWide = if (direction == LayoutDirection.Ltr) start else end
                 val rightWide = if (direction == LayoutDirection.Ltr) end else start
                 // The page's drawing, placed where it is on the screen.
@@ -77,9 +78,8 @@ private class Layers(val blurred: GraphicsLayer, val faded: GraphicsLayer)
 
 /**
  * One strip, from [from] to [to] across the screen, with the page's [edge] at one of its sides: the page's pixels next to
- * that edge, mirrored and stretched to fill the strip, blurred where the phone can blur, and veiled. Next to the page the
- * strip is sharp and clear, as the page is, and the blur and the veil come in over [FADE], so no line shows where the page
- * ends.
+ * that edge, mirrored and stretched to fill the strip, and blurred where the phone can blur. Next to the page the strip is
+ * sharp, as the page is, and the blur comes in over [FADE], so no line shows where the page ends.
  */
 private fun DrawScope.strip(backdrop: Backdrop, layers: Layers, page: Offset, from: Float, to: Float, edge: Float) {
     val blurs = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
@@ -100,18 +100,8 @@ private fun DrawScope.strip(backdrop: Backdrop, layers: Layers, page: Offset, fr
             }
         }
     }
-    val veil: (Float) -> Unit = { alpha ->
-        drawRect(
-            Brush.horizontalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = alpha)), startX = edge, endX = far),
-            topLeft = Offset(from, 0f),
-            size = Size(wide, high),
-        )
-    }
     mirrored()
-    if (!blurs) {
-        veil(FLAT_VEIL)
-        return
-    }
+    if (!blurs) return
     // Blurred at a quarter of its size, as the frost is: a blur this wide keeps no detail the smaller copy loses.
     val radius = radiusFor(BLUR.toPx() * SCALE)
     layers.blurred.renderEffect = BlurEffect(radius, radius, TileMode.Clamp)
@@ -131,13 +121,12 @@ private fun DrawScope.strip(backdrop: Backdrop, layers: Layers, page: Offset, fr
         )
     }
     translate(from, 0f) { drawLayer(layers.faded) }
-    veil(VEIL)
 }
 
 /** How much of the page next to its edge is carried into a strip, where the phone can blur it. */
 private val SAMPLE = 16.dp
 
-/** How far from the page's edge the blur and the veil take to come in. */
+/** How far from the page's edge the blur takes to come in. */
 private val FADE = 28.dp
 
 /** The blur of the strips, as a standard deviation: a little less than the chrome's, so the colours stay where they are. */
@@ -145,9 +134,3 @@ private val BLUR = 20.dp
 
 /** The scale the strips are blurred at, as the frost's. */
 private const val SCALE = 0.25f
-
-/** The veil over a blurred strip: enough to set it back from the page beside it. */
-private const val VEIL = 0.22f
-
-/** The veil over a strip that cannot be blurred, darker because it is sharp. */
-private const val FLAT_VEIL = 0.45f
