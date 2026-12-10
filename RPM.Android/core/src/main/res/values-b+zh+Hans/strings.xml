@@ -9043,4 +9043,124 @@
 
     <!-- Long-press menu on a saved radio station (phone): the opposite of Radio_Save. -->
     <string name="Radio_Unsave">从已保存的电台中移除</string>
+
+    <!-- Cloud settings, Linked storage card: heading. -->
+    <string name="Linked_Heading">关联的存储</string>
+
+    <!-- Cloud settings, Linked storage card: text under the heading. -->
+    <string name="Linked_Intro">播放你存放在其他存储中的音乐。rpm 会把这些文件添加到你的资料库。文件保留在原处。</string>
+
+    <!-- Cloud settings, Linked storage card: status of a provider that is not linked. -->
+    <string name="Linked_NotLinked">未关联</string>
+
+    <!-- Cloud settings, Linked storage card: status of a linked provider. {0} is the account name at the provider. -->
+    <string name="Linked_LinkedAs">已关联：%1$s</string>
+
+    <!-- Cloud settings, Linked storage card: how many tracks come from this provider. {0} is the number. -->
+    <string name="Linked_TrackCount">%1$s 首曲目</string>
+
+    <!-- Cloud settings, Linked storage card: Linked_TrackCount for exactly one track. -->
+    <string name="Linked_TrackCountOne">1 首曲目</string>
+
+    <!-- Cloud settings, Linked storage card: {0} is Linked_TrackCount, while rpm reads the folders. -->
+    <string name="Linked_Scanning">%1$s（正在扫描）</string>
+
+    <!-- Cloud settings, Linked storage card: status of a provider that cannot be linked yet (Google Drive). -->
+    <string name="Linked_ComingLater">即将推出</string>
+
+    <!-- Cloud settings, Linked storage card: button that links a provider account. -->
+    <string name="Linked_Link">关联</string>
+
+    <!-- Cloud settings, Linked storage card: button that opens the folder picker. -->
+    <string name="Linked_Folders">文件夹</string>
+
+    <!-- Cloud settings, Linked storage card: button that unlinks a provider account, and the confirm button of Linked_UnlinkTitle. -->
+    <string name="Linked_Unlink">取消关联</string>
+
+    <!-- Cloud settings, Linked storage card: the provider refused rpm's sign-in. {0} is the provider name. -->
+    <string name="Linked_SignInAgain">请重新登录 %1$s。你的曲目会保留在资料库中。</string>
+
+    <!-- Cloud settings, Linked storage card: button next to Linked_SignInAgain. -->
+    <string name="Linked_SignIn">登录</string>
+
+    <!-- Cloud settings, Linked storage card: the last scan found a chosen folder gone or empty and stopped. -->
+    <string name="Linked_FolderUnreadable">无法读取所选的一个文件夹。没有移除任何内容。</string>
+
+    <!-- Cloud settings, Linked storage card: shown when no one is signed in. -->
+    <string name="Linked_SignedOut">登录 rpm 以关联存储。</string>
+
+    <!-- Cloud settings, Linked storage card: the list could not be read. -->
+    <string name="Linked_LoadFailed">无法加载关联的存储。</string>
+
+    <!-- Cloud settings, Linked storage card and folder picker: button after a failed load. -->
+    <string name="Linked_Retry">重试</string>
+
+    <!-- Cloud settings, Linked storage card: the provider refused or the link failed. {0} is the provider name. -->
+    <string name="Linked_LinkFailed">%1$s 未关联。</string>
+
+    <!-- Cloud settings, Linked storage card: desktop on Windows and Linux. {0} is the provider name. -->
+    <string name="Linked_LinkTimedOut">%1$s 未关联，因为浏览器未在 3 分钟内返回。</string>
+
+    <!-- Cloud settings, Linked storage card: the code from the provider expired before rpm used it. -->
+    <string name="Linked_LinkExpired">关联耗时过长。请重试。</string>
+
+    <!-- Cloud settings, Linked storage card: another account of the same provider is linked. {0} is that account's name. -->
+    <string name="Linked_ReplaceTitle">要替换 %1$s 吗？</string>
+
+    <!-- Cloud settings, Linked storage card: body of Linked_ReplaceTitle. {0} is the provider name. -->
+    <string name="Linked_ReplaceBody">其曲目会从你的资料库中移除。文件仍保留在 %1$s 中。</string>
+
+    <!-- Cloud settings, Linked storage card: confirm button of Linked_ReplaceTitle. -->
+    <string name="Linked_Replace">替换</string>
+
+    <!-- Cloud settings, Linked storage card: confirm before unlinking. {0} is the provider name. -->
+    <string name="Linked_UnlinkTitle">要取消关联 %1$s 吗？</string>
+
+    <!-- Cloud settings, Linked storage card: body of Linked_UnlinkTitle. {0} is the number of tracks, {1} the provider name. -->
+    <string name="Linked_UnlinkBody">要从资料库中移除 %1$s 首曲目吗？文件仍保留在 %2$s 中。</string>
+
+    <!-- Folder picker of a linked storage account: title. {0} is the provider name. -->
+    <string name="Linked_FoldersTitle">%1$s 中的文件夹</string>
+
+    <!-- Folder picker of a linked storage account: text under the title. -->
+    <string name="Linked_FoldersIntro">rpm 会添加你勾选的文件夹中的音乐。</string>
+
+    <!-- Folder picker of a linked storage account: heading of the folders that hold music. -->
+    <string name="Linked_Suggested">推荐</string>
+
+    <!-- Folder picker of a linked storage account: heading of the folder tree. -->
+    <string name="Linked_AllFolders">所有文件夹</string>
+
+    <!-- Folder picker of a linked storage account: shown while the suggestions load (up to 10 seconds). -->
+    <string name="Linked_Looking">正在查找包含音乐的文件夹</string>
+
+    <!-- Folder picker of a linked storage account: the suggestions came back empty. -->
+    <string name="Linked_NoSuggestions">未找到包含音乐的文件夹。请在下方选择。</string>
+
+    <!-- Folder picker of a linked storage account: a folder list could not be read. -->
+    <string name="Linked_FoldersFailed">无法加载文件夹。</string>
+
+    <!-- Folder picker of a linked storage account: saves the ticked folders. -->
+    <string name="Linked_Save">保存</string>
+
+    <!-- Folder picker of a linked storage account: asked before unticked folders are saved. {0} is the number of tracks, {1} the folder name or names. -->
+    <string name="Linked_RemoveFolderBody">要从资料库中移除 %2$s 中的 %1$s 首曲目吗？</string>
+
+    <!-- Folder picker of a linked storage account: asked before saving with no folder ticked. {0} is the number of tracks, {1} the provider name. -->
+    <string name="Linked_RemoveAllBody">要从资料库中移除来自 %2$s 的全部 %1$s 首曲目吗？</string>
+
+    <!-- Folder picker of a linked storage account: confirm button of Linked_RemoveFolderBody and Linked_RemoveAllBody. -->
+    <string name="Linked_Remove">移除</string>
+
+    <!-- Browser page after linking storage from the desktop on Windows and Linux: title. -->
+    <string name="Linked_BrowserDoneTitle">返回 rpm</string>
+
+    <!-- Browser page after linking storage from the desktop on Windows and Linux: text. -->
+    <string name="Linked_BrowserDoneBody">你可以关闭此标签页并返回 rpm。</string>
+
+    <!-- Playback message for a linked track: the provider refused rpm's sign-in. {0} is the provider name. -->
+    <string name="Linked_PlayNeedsSignin">请在设置中重新登录 %1$s 以播放此曲目。</string>
+
+    <!-- Playback message for a linked track: the file was deleted or moved out of the chosen folders. {0} is the provider name. -->
+    <string name="Linked_PlayMissing">此文件已不在 %1$s 中。</string>
 </resources>

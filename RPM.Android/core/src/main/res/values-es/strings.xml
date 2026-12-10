@@ -9043,4 +9043,124 @@
 
     <!-- Long-press menu on a saved radio station (phone): the opposite of Radio_Save. -->
     <string name="Radio_Unsave">Quitar de las emisoras guardadas</string>
+
+    <!-- Cloud settings, Linked storage card: heading. -->
+    <string name="Linked_Heading">Almacenamiento vinculado</string>
+
+    <!-- Cloud settings, Linked storage card: text under the heading. -->
+    <string name="Linked_Intro">Reproduce la música que guardas en otro almacenamiento. rpm añade los archivos a tu biblioteca. Se quedan donde están.</string>
+
+    <!-- Cloud settings, Linked storage card: status of a provider that is not linked. -->
+    <string name="Linked_NotLinked">No vinculado</string>
+
+    <!-- Cloud settings, Linked storage card: status of a linked provider. {0} is the account name at the provider. -->
+    <string name="Linked_LinkedAs">Vinculado como %1$s</string>
+
+    <!-- Cloud settings, Linked storage card: how many tracks come from this provider. {0} is the number. -->
+    <string name="Linked_TrackCount">%1$s canciones</string>
+
+    <!-- Cloud settings, Linked storage card: Linked_TrackCount for exactly one track. -->
+    <string name="Linked_TrackCountOne">1 canción</string>
+
+    <!-- Cloud settings, Linked storage card: {0} is Linked_TrackCount, while rpm reads the folders. -->
+    <string name="Linked_Scanning">%1$s (analizando)</string>
+
+    <!-- Cloud settings, Linked storage card: status of a provider that cannot be linked yet (Google Drive). -->
+    <string name="Linked_ComingLater">Disponible más adelante</string>
+
+    <!-- Cloud settings, Linked storage card: button that links a provider account. -->
+    <string name="Linked_Link">Vincular</string>
+
+    <!-- Cloud settings, Linked storage card: button that opens the folder picker. -->
+    <string name="Linked_Folders">Carpetas</string>
+
+    <!-- Cloud settings, Linked storage card: button that unlinks a provider account, and the confirm button of Linked_UnlinkTitle. -->
+    <string name="Linked_Unlink">Desvincular</string>
+
+    <!-- Cloud settings, Linked storage card: the provider refused rpm's sign-in. {0} is the provider name. -->
+    <string name="Linked_SignInAgain">Vuelve a iniciar sesión en %1$s. Tus canciones se quedan en tu biblioteca.</string>
+
+    <!-- Cloud settings, Linked storage card: button next to Linked_SignInAgain. -->
+    <string name="Linked_SignIn">Iniciar sesión</string>
+
+    <!-- Cloud settings, Linked storage card: the last scan found a chosen folder gone or empty and stopped. -->
+    <string name="Linked_FolderUnreadable">No se pudo leer una carpeta elegida. No se ha quitado nada.</string>
+
+    <!-- Cloud settings, Linked storage card: shown when no one is signed in. -->
+    <string name="Linked_SignedOut">Inicia sesión en rpm para vincular un almacenamiento.</string>
+
+    <!-- Cloud settings, Linked storage card: the list could not be read. -->
+    <string name="Linked_LoadFailed">No se pudo cargar el almacenamiento vinculado.</string>
+
+    <!-- Cloud settings, Linked storage card and folder picker: button after a failed load. -->
+    <string name="Linked_Retry">Reintentar</string>
+
+    <!-- Cloud settings, Linked storage card: the provider refused or the link failed. {0} is the provider name. -->
+    <string name="Linked_LinkFailed">%1$s no se ha vinculado.</string>
+
+    <!-- Cloud settings, Linked storage card: desktop on Windows and Linux. {0} is the provider name. -->
+    <string name="Linked_LinkTimedOut">%1$s no se ha vinculado porque el navegador no volvió en 3 minutos.</string>
+
+    <!-- Cloud settings, Linked storage card: the code from the provider expired before rpm used it. -->
+    <string name="Linked_LinkExpired">La vinculación tardó demasiado. Vuelve a intentarlo.</string>
+
+    <!-- Cloud settings, Linked storage card: another account of the same provider is linked. {0} is that account's name. -->
+    <string name="Linked_ReplaceTitle">¿Reemplazar %1$s?</string>
+
+    <!-- Cloud settings, Linked storage card: body of Linked_ReplaceTitle. {0} is the provider name. -->
+    <string name="Linked_ReplaceBody">Sus canciones se quitan de tu biblioteca. Los archivos se quedan en %1$s.</string>
+
+    <!-- Cloud settings, Linked storage card: confirm button of Linked_ReplaceTitle. -->
+    <string name="Linked_Replace">Reemplazar</string>
+
+    <!-- Cloud settings, Linked storage card: confirm before unlinking. {0} is the provider name. -->
+    <string name="Linked_UnlinkTitle">¿Desvincular %1$s?</string>
+
+    <!-- Cloud settings, Linked storage card: body of Linked_UnlinkTitle. {0} is the number of tracks, {1} the provider name. -->
+    <string name="Linked_UnlinkBody">¿Quitar %1$s canciones de tu biblioteca? Los archivos se quedan en %2$s.</string>
+
+    <!-- Folder picker of a linked storage account: title. {0} is the provider name. -->
+    <string name="Linked_FoldersTitle">Carpetas en %1$s</string>
+
+    <!-- Folder picker of a linked storage account: text under the title. -->
+    <string name="Linked_FoldersIntro">rpm añade la música de las carpetas que marques.</string>
+
+    <!-- Folder picker of a linked storage account: heading of the folders that hold music. -->
+    <string name="Linked_Suggested">Sugerencias</string>
+
+    <!-- Folder picker of a linked storage account: heading of the folder tree. -->
+    <string name="Linked_AllFolders">Todas las carpetas</string>
+
+    <!-- Folder picker of a linked storage account: shown while the suggestions load (up to 10 seconds). -->
+    <string name="Linked_Looking">Buscando carpetas con música</string>
+
+    <!-- Folder picker of a linked storage account: the suggestions came back empty. -->
+    <string name="Linked_NoSuggestions">No se encontraron carpetas con música. Elígelas abajo.</string>
+
+    <!-- Folder picker of a linked storage account: a folder list could not be read. -->
+    <string name="Linked_FoldersFailed">No se pudieron cargar las carpetas.</string>
+
+    <!-- Folder picker of a linked storage account: saves the ticked folders. -->
+    <string name="Linked_Save">Guardar</string>
+
+    <!-- Folder picker of a linked storage account: asked before unticked folders are saved. {0} is the number of tracks, {1} the folder name or names. -->
+    <string name="Linked_RemoveFolderBody">¿Quitar de tu biblioteca %1$s canciones de %2$s?</string>
+
+    <!-- Folder picker of a linked storage account: asked before saving with no folder ticked. {0} is the number of tracks, {1} the provider name. -->
+    <string name="Linked_RemoveAllBody">¿Quitar de tu biblioteca las %1$s canciones de %2$s?</string>
+
+    <!-- Folder picker of a linked storage account: confirm button of Linked_RemoveFolderBody and Linked_RemoveAllBody. -->
+    <string name="Linked_Remove">Quitar</string>
+
+    <!-- Browser page after linking storage from the desktop on Windows and Linux: title. -->
+    <string name="Linked_BrowserDoneTitle">Volver a rpm</string>
+
+    <!-- Browser page after linking storage from the desktop on Windows and Linux: text. -->
+    <string name="Linked_BrowserDoneBody">Puedes cerrar esta pestaña y volver a rpm.</string>
+
+    <!-- Playback message for a linked track: the provider refused rpm's sign-in. {0} is the provider name. -->
+    <string name="Linked_PlayNeedsSignin">Vuelve a iniciar sesión en %1$s en Ajustes para reproducir esta canción.</string>
+
+    <!-- Playback message for a linked track: the file was deleted or moved out of the chosen folders. {0} is the provider name. -->
+    <string name="Linked_PlayMissing">Este archivo ya no está en %1$s.</string>
 </resources>
