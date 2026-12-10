@@ -9116,6 +9116,9 @@
     <!-- Cloud settings, Linked storage card: confirm before unlinking. {0} is the provider name. -->
     <string name="Linked_UnlinkTitle">Dissocier %1$s ?</string>
 
+    <!-- Cloud settings, Linked storage card: unlinking failed. {0} is the provider name. -->
+    <string name="Linked_UnlinkFailed">%1$s n\'a pas été dissocié. Réessayez.</string>
+
     <!-- Cloud settings, Linked storage card: body of Linked_UnlinkTitle. {0} is the number of tracks, {1} the provider name. -->
     <string name="Linked_UnlinkBody">Retirer %1$s titres de votre bibliothèque ? Les fichiers restent dans %2$s.</string>
 
@@ -9142,6 +9145,9 @@
 
     <!-- Folder picker of a linked storage account: saves the ticked folders. -->
     <string name="Linked_Save">Enregistrer</string>
+
+    <!-- Folder picker of a linked storage account: saving the ticked folders failed. -->
+    <string name="Linked_SaveFailed">Les dossiers n\'ont pas été enregistrés. Réessayez.</string>
 
     <!-- Folder picker of a linked storage account: asked before unticked folders are saved. {0} is the number of tracks, {1} the folder name or names. -->
     <string name="Linked_RemoveFolderBody">Retirer %1$s titres de %2$s de votre bibliothèque ?</string>
