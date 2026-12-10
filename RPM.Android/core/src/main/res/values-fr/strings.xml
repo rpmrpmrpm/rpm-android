@@ -9101,6 +9101,9 @@
     <!-- Cloud settings, Linked storage card: desktop on Windows and Linux. {0} is the provider name. -->
     <string name="Linked_LinkTimedOut">%1$s n\'a pas été lié, car le navigateur n\'est pas revenu dans les 3 minutes.</string>
 
+    <!-- Cloud settings, Linked storage card: under the provider while its sign-in page is open, beside a Cancel button. {0} is the provider name. -->
+    <string name="Linked_Waiting">En attente de %1$s…</string>
+
     <!-- Cloud settings, Linked storage card: the code from the provider expired before rpm used it. -->
     <string name="Linked_LinkExpired">La liaison a pris trop de temps. Réessayez.</string>
 
@@ -9148,6 +9151,9 @@
 
     <!-- Folder picker of a linked storage account: saving the ticked folders failed. -->
     <string name="Linked_SaveFailed">Les dossiers n\'ont pas été enregistrés. Réessayez.</string>
+
+    <!-- Folder picker of a linked storage account: shown when a folder past the limit is ticked. {0} is the number of folders (50). -->
+    <string name="Linked_FolderLimit">Vous pouvez choisir jusqu\'à %1$s dossiers.</string>
 
     <!-- Folder picker of a linked storage account: asked before unticked folders are saved. {0} is the number of tracks, {1} the folder name or names. -->
     <string name="Linked_RemoveFolderBody">Retirer %1$s titres de %2$s de votre bibliothèque ?</string>
