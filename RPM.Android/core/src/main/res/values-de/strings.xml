@@ -9132,10 +9132,34 @@
     <string name="Linked_FoldersIntro">rpm fügt die Musik aus den Ordnern hinzu, die du ankreuzt.</string>
 
     <!-- Folder picker of a linked storage account: heading of the folders that hold music. -->
-    <string name="Linked_Suggested">Vorschläge</string>
+    <string name="Linked_Suggested">Ordner mit Musik</string>
 
     <!-- Folder picker of a linked storage account: heading of the folder tree. -->
     <string name="Linked_AllFolders">Alle Ordner</string>
+
+    <!-- Folder picker of a linked storage account: how many folders are ticked, in the total at the bottom, or how many folders a folder holds. {0} is the number. -->
+    <string name="Linked_FolderCount">%1$s Ordner</string>
+
+    <!-- Folder picker of a linked storage account: Linked_FolderCount for exactly one folder. -->
+    <string name="Linked_FolderCountOne">1 Ordner</string>
+
+    <!-- Folder picker of a linked storage account: the total at the bottom when the count of a large folder stopped early. {0} is the number counted so far. -->
+    <string name="Linked_TrackCountAtLeast">Mindestens %1$s Titel</string>
+
+    <!-- Folder picker of a linked storage account: the total at the bottom while the tracks of the ticked folders are counted. -->
+    <string name="Linked_Counting">Titel werden gezählt</string>
+
+    <!-- Folder picker of a linked storage account: the total at the bottom when a ticked folder could not be counted. -->
+    <string name="Linked_CountFailed">Die Titel konnten nicht gezählt werden.</string>
+
+    <!-- Folder picker of a linked storage account: the total at the bottom when no folder is ticked. -->
+    <string name="Linked_ReadsAll">Kein Ordner angekreuzt. rpm liest alle Ordner.</string>
+
+    <!-- Folder picker of a linked storage account: the right pane when the chosen folder holds no audio files and no folders. -->
+    <string name="Linked_FolderEmpty">Keine Musik in diesem Ordner.</string>
+
+    <!-- Folder picker of a linked storage account: the right pane when the chosen folder could not be read. Shown with Linked_Retry. -->
+    <string name="Linked_FolderFailed">Dieser Ordner konnte nicht gelesen werden.</string>
 
     <!-- Folder picker of a linked storage account: shown while the suggestions load (up to 10 seconds). -->
     <string name="Linked_Looking">Ordner mit Musik werden gesucht</string>
