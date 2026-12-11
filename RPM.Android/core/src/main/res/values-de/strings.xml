@@ -4247,8 +4247,11 @@
     <!-- Supporter slider (web Settings, desktop supporter window and Cloud settings): a move up whose payment was declined. -->
     <string name="Supporter_ChangeDeclined">Die Zahlung ist nicht durchgegangen, daher hat sich nichts geändert.</string>
 
-    <!-- Supporter slider (web Settings, desktop supporter window and Cloud settings): a change that failed for another reason. -->
-    <string name="Supporter_ChangeFailed">Die Änderung konnte gerade nicht vorgenommen werden. Es hat sich nichts geändert.</string>
+    <!-- Supporter slider (web Settings, desktop supporter window and Cloud settings): a change that failed for another reason. Whether Stripe made it is not known, so it does not say that nothing changed. -->
+    <string name="Supporter_ChangeFailed">Die Änderung konnte gerade nicht abgeschlossen werden. Versuch es gleich noch einmal.</string>
+
+    <!-- Supporter slider (web Settings, desktop supporter window and Cloud settings): a change to the stop the subscription already renews at, for example after a move down. {0} is the stop's name. -->
+    <string name="Supporter_ChangeAlready">Dein Abo ist bereits auf %1$s eingestellt.</string>
 
     <!-- Supporter slider (web Settings, desktop supporter window and Cloud settings): label at the position the account pays for now. -->
     <string name="Supporter_YourStop">Dein Tarif</string>
@@ -4267,6 +4270,9 @@
 
     <!-- Supporter window: one of the benefits listed on the offer card. -->
     <string name="Supporter_PerkStorage">Unbegrenzter Cloud-Speicher</string>
+
+    <!-- Desktop setup, last step: the storage benefit on the supporter card, next to the lowest amount (Supporter_PriceFrom). -->
+    <string name="Supporter_PerkStorageRange">100 GB bis unbegrenzter Cloud-Speicher</string>
 
     <!-- Supporter window: one of the benefits listed on the offer card. -->
     <string name="Supporter_PerkRecognition">Erweiterte Audio-Erkennung</string>

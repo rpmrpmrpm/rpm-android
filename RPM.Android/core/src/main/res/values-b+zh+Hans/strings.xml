@@ -4247,8 +4247,11 @@
     <!-- Supporter slider (web Settings, desktop supporter window and Cloud settings): a move up whose payment was declined. -->
     <string name="Supporter_ChangeDeclined">付款未成功，因此没有任何更改。</string>
 
-    <!-- Supporter slider (web Settings, desktop supporter window and Cloud settings): a change that failed for another reason. -->
-    <string name="Supporter_ChangeFailed">暂时无法完成更改。没有任何更改。</string>
+    <!-- Supporter slider (web Settings, desktop supporter window and Cloud settings): a change that failed for another reason. Whether Stripe made it is not known, so it does not say that nothing changed. -->
+    <string name="Supporter_ChangeFailed">暂时无法完成更改。请稍后再试。</string>
+
+    <!-- Supporter slider (web Settings, desktop supporter window and Cloud settings): a change to the stop the subscription already renews at, for example after a move down. {0} is the stop's name. -->
+    <string name="Supporter_ChangeAlready">你的订阅已设置为 %1$s。</string>
 
     <!-- Supporter slider (web Settings, desktop supporter window and Cloud settings): label at the position the account pays for now. -->
     <string name="Supporter_YourStop">你的方案</string>
@@ -4267,6 +4270,9 @@
 
     <!-- Supporter window: one of the benefits listed on the offer card. -->
     <string name="Supporter_PerkStorage">无限云存储</string>
+
+    <!-- Desktop setup, last step: the storage benefit on the supporter card, next to the lowest amount (Supporter_PriceFrom). -->
+    <string name="Supporter_PerkStorageRange">100 GB 至无限云存储</string>
 
     <!-- Supporter window: one of the benefits listed on the offer card. -->
     <string name="Supporter_PerkRecognition">高级音频识别</string>
