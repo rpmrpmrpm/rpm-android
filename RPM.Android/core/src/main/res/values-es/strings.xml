@@ -9086,9 +9086,6 @@
     <!-- Cloud settings, Linked storage card: the last scan found a chosen folder gone or empty and stopped. -->
     <string name="Linked_FolderUnreadable">No se pudo leer una carpeta elegida. No se ha quitado nada.</string>
 
-    <!-- Cloud settings, Linked storage card: shown when no one is signed in. -->
-    <string name="Linked_SignedOut">Inicia sesión en rpm para vincular un almacenamiento.</string>
-
     <!-- Cloud settings, Linked storage card: the list could not be read. -->
     <string name="Linked_LoadFailed">No se pudo cargar el almacenamiento vinculado.</string>
 

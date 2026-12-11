@@ -9086,9 +9086,6 @@
     <!-- Cloud settings, Linked storage card: the last scan found a chosen folder gone or empty and stopped. -->
     <string name="Linked_FolderUnreadable">Ein ausgewählter Ordner konnte nicht gelesen werden. Es wurde nichts entfernt.</string>
 
-    <!-- Cloud settings, Linked storage card: shown when no one is signed in. -->
-    <string name="Linked_SignedOut">Melde dich bei rpm an, um Speicher zu verknüpfen.</string>
-
     <!-- Cloud settings, Linked storage card: the list could not be read. -->
     <string name="Linked_LoadFailed">Der verknüpfte Speicher konnte nicht geladen werden.</string>
 
