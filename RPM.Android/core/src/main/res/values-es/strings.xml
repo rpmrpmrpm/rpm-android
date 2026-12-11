@@ -9095,6 +9095,9 @@
     <!-- Cloud settings, Linked storage card: the provider refused or the link failed. {0} is the provider name. -->
     <string name="Linked_LinkFailed">%1$s no se ha vinculado.</string>
 
+    <!-- Cloud settings, Linked storage card: the account signed in to has no drive, for example a Microsoft work or school account without OneDrive. Nothing was linked. {0} is the provider name. -->
+    <string name="Linked_NoDrive">Esta cuenta no tiene %1$s. Vuelve a vincular y elige otra cuenta.</string>
+
     <!-- Cloud settings, Linked storage card: desktop on Windows and Linux. {0} is the provider name. -->
     <string name="Linked_LinkTimedOut">%1$s no se ha vinculado porque el navegador no volvió en 3 minutos.</string>
 
