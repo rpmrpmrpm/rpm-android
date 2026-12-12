@@ -246,7 +246,7 @@
     <string name="Catalog_FanartSaveFailed">La modification n\'a pas pu être enregistrée. Vérifiez votre connexion et réessayez.</string>
     <string name="Cloud_Cancel">Annuler</string>
     <string name="Cloud_Failed">%1$s en échec</string>
-    <string name="Cloud_Heading">Stockage cloud</string>
+    <string name="Cloud_Heading">Stockage cloud rpm</string>
     <string name="Cloud_Intro">Gardez votre musique en sécurité dans le cloud rpm, en plus de cet ordinateur. Vos fichiers restent où ils sont, sauf si vous en décidez autrement.</string>
     <string name="Cloud_ModeAll">Synchroniser toute la musique</string>
     <string name="Cloud_ModeAllHint">Toute votre collection, et tout ce que vous ajoutez.</string>
@@ -256,15 +256,15 @@
     <string name="Cloud_ModeSelectedHint">Uniquement les morceaux que vous choisissez.</string>
 
     <!-- Cloud settings, heading of the card that says what is not on this computer. -->
-    <string name="Cloud_OnlyInCloud">Musique uniquement dans le cloud</string>
+    <string name="Cloud_OnlyInCloud">Musique uniquement dans le cloud rpm</string>
 
     <!-- Cloud settings, under Cloud_OnlyInCloud. -->
-    <string name="Cloud_OnlyInCloudHint">rpm ne supprime jamais vos fichiers. Si vous effacez de la musique pour libérer de la place, la copie dans le cloud reste, et vous pouvez la retélécharger à tout moment depuis le menu du clic droit.</string>
+    <string name="Cloud_OnlyInCloudHint">rpm ne supprime jamais vos fichiers. Si vous effacez de la musique pour libérer de la place, la copie dans le cloud rpm reste, et vous pouvez la retélécharger à tout moment depuis le menu du clic droit.</string>
     <string name="Cloud_Pending">%1$s restants</string>
     <string name="Cloud_Retry">Réessayer les envois échoués</string>
     <string name="Cloud_SignIn">Se connecter</string>
-    <string name="Cloud_SignInNeeded">Connectez-vous à votre compte rpm pour utiliser le stockage cloud.</string>
-    <string name="Cloud_UpToDate">Tout est dans le cloud.</string>
+    <string name="Cloud_SignInNeeded">Connectez-vous à votre compte rpm pour utiliser le stockage cloud rpm.</string>
+    <string name="Cloud_UpToDate">Tout est dans le cloud rpm.</string>
     <string name="Cloud_Uploading">Envoi de %1$s</string>
     <string name="Cloud_Usage">%1$s sur %2$s utilisés</string>
     <string name="Common_Cancel">Annuler</string>
@@ -873,7 +873,7 @@
     <string name="Settings_Catalog">Catalogues</string>
     <string name="Settings_Change">Modifier…</string>
     <string name="Settings_ChooseImage">Choisir une image</string>
-    <string name="Settings_Cloud">Cloud</string>
+    <string name="Settings_Cloud">Cloud rpm</string>
     <string name="Settings_Library">Collection</string>
 
     <!-- Settings > Collection: caption under the page heading. -->
@@ -1050,7 +1050,7 @@
     <string name="Lookup_Artist">Artiste</string>
 
     <!-- Album context-menu item: upload the whole album to the cloud. -->
-    <string name="AlbumMenu_AddToCloud">Ajouter au cloud</string>
+    <string name="AlbumMenu_AddToCloud">Ajouter au cloud rpm</string>
 
     <!-- Label of the Delete submenu on the album, track and library context menus. It opens the three entries below. -->
     <string name="Delete_Menu">Supprimer</string>
@@ -1062,55 +1062,55 @@
     <string name="Delete_Local">Supprimer les fichiers locaux</string>
 
     <!-- Delete submenu entry, dialog title and confirm button: delete the cloud copy and leave the files on this computer alone. -->
-    <string name="Delete_Cloud">Supprimer du cloud</string>
+    <string name="Delete_Cloud">Supprimer du cloud rpm</string>
 
     <!-- Delete submenu entry, dialog title and confirm button: move the local files to the Trash and delete the cloud copy. -->
     <string name="Delete_Everywhere">Supprimer partout</string>
 
     <!-- Delete-album confirmation for "Delete local files" when the album is also in the cloud. {0} is the album name. -->
-    <string name="AlbumDelete_Local">Déplacer les fichiers locaux de « %1$s » vers la corbeille ? La copie dans le cloud est conservée, donc l’album reste dans votre collection et se lit depuis le cloud.</string>
+    <string name="AlbumDelete_Local">Déplacer les fichiers locaux de « %1$s » vers la corbeille ? La copie dans le cloud rpm est conservée, donc l’album reste dans votre collection et se lit depuis le cloud rpm.</string>
 
     <!-- Delete-album confirmation for "Delete local files" when the album has no cloud copy, so it leaves the library. {0} is the album name. -->
-    <string name="AlbumDelete_LocalLast">Déplacer « %1$s » vers la corbeille ? L’album n’est pas dans le cloud, il est donc retiré de votre collection. Vous pouvez le restaurer depuis la corbeille.</string>
+    <string name="AlbumDelete_LocalLast">Déplacer « %1$s » vers la corbeille ? L’album n’est pas dans le cloud rpm, il est donc retiré de votre collection. Vous pouvez le restaurer depuis la corbeille.</string>
 
     <!-- Delete-album confirmation for "Delete from cloud" when the files are also on this computer. {0} is the album name. -->
-    <string name="AlbumDelete_Cloud">Supprimer la copie de « %1$s » dans le cloud ? Les fichiers sur cet ordinateur sont conservés. L’album est retiré du cloud sur tous les appareils connectés à ce compte.</string>
+    <string name="AlbumDelete_Cloud">Supprimer la copie de « %1$s » dans le cloud rpm ? Les fichiers sur cet ordinateur sont conservés. L’album est retiré du cloud rpm sur tous les appareils connectés à ce compte.</string>
 
     <!-- Delete-album confirmation for "Delete from cloud" when the cloud copy is the only one, so the album leaves the library. {0} is the album name. -->
-    <string name="AlbumDelete_CloudLast">« %1$s » n’existe que dans le cloud. Supprimer la copie dans le cloud retire l’album de votre collection et de tous les appareils connectés à ce compte. Cette action est irréversible.</string>
+    <string name="AlbumDelete_CloudLast">« %1$s » n’existe que dans le cloud rpm. Supprimer la copie dans le cloud rpm retire l’album de votre collection et de tous les appareils connectés à ce compte. Cette action est irréversible.</string>
 
     <!-- Delete-album confirmation for "Delete everywhere". {0} is the album name. -->
-    <string name="AlbumDelete_Everywhere">Supprimer « %1$s » partout ? Les fichiers locaux vont à la corbeille et la copie dans le cloud est supprimée de tous les appareils connectés à ce compte.</string>
+    <string name="AlbumDelete_Everywhere">Supprimer « %1$s » partout ? Les fichiers locaux vont à la corbeille et la copie dans le cloud rpm est supprimée de tous les appareils connectés à ce compte.</string>
 
     <!-- Delete-track confirmation for "Delete local files" when the track is also in the cloud. {0} is the track title. -->
-    <string name="TrackDelete_Local">Déplacer le fichier local de « %1$s » vers la corbeille ? La copie dans le cloud est conservée, donc le morceau reste dans votre collection et se lit depuis le cloud.</string>
+    <string name="TrackDelete_Local">Déplacer le fichier local de « %1$s » vers la corbeille ? La copie dans le cloud rpm est conservée, donc le morceau reste dans votre collection et se lit depuis le cloud rpm.</string>
 
     <!-- Delete-track confirmation for "Delete local files" when the track has no cloud copy, so it leaves the library. {0} is the track title. -->
-    <string name="TrackDelete_LocalLast">Déplacer « %1$s » vers la corbeille ? Le morceau n’est pas dans le cloud, il est donc retiré de votre collection. Vous pouvez le restaurer depuis la corbeille.</string>
+    <string name="TrackDelete_LocalLast">Déplacer « %1$s » vers la corbeille ? Le morceau n’est pas dans le cloud rpm, il est donc retiré de votre collection. Vous pouvez le restaurer depuis la corbeille.</string>
 
     <!-- Delete-track confirmation for "Delete from cloud" when the file is also on this computer. {0} is the track title. -->
-    <string name="TrackDelete_Cloud">Supprimer la copie de « %1$s » dans le cloud ? Le fichier sur cet ordinateur est conservé. Le morceau est retiré du cloud sur tous les appareils connectés à ce compte.</string>
+    <string name="TrackDelete_Cloud">Supprimer la copie de « %1$s » dans le cloud rpm ? Le fichier sur cet ordinateur est conservé. Le morceau est retiré du cloud rpm sur tous les appareils connectés à ce compte.</string>
 
     <!-- Delete-track confirmation for "Delete from cloud" when the cloud copy is the only one, so the track leaves the library. {0} is the track title. -->
-    <string name="TrackDelete_CloudLast">« %1$s » n’existe que dans le cloud. Supprimer la copie dans le cloud retire le morceau de votre collection et de tous les appareils connectés à ce compte. Cette action est irréversible.</string>
+    <string name="TrackDelete_CloudLast">« %1$s » n’existe que dans le cloud rpm. Supprimer la copie dans le cloud rpm retire le morceau de votre collection et de tous les appareils connectés à ce compte. Cette action est irréversible.</string>
 
     <!-- Delete-track confirmation for "Delete everywhere". {0} is the track title. -->
-    <string name="TrackDelete_Everywhere">Supprimer « %1$s » partout ? Le fichier local va à la corbeille et la copie dans le cloud est supprimée de tous les appareils connectés à ce compte.</string>
+    <string name="TrackDelete_Everywhere">Supprimer « %1$s » partout ? Le fichier local va à la corbeille et la copie dans le cloud rpm est supprimée de tous les appareils connectés à ce compte.</string>
 
     <!-- Delete-track confirmation for "Delete local files" on a selection that is entirely in the cloud. {0} is the number of tracks. -->
-    <string name="TrackDelete_ManyLocal">Déplacer les fichiers locaux de %1$s morceaux vers la corbeille ? Leurs copies dans le cloud sont conservées, donc ils restent dans votre collection et se lisent depuis le cloud.</string>
+    <string name="TrackDelete_ManyLocal">Déplacer les fichiers locaux de %1$s morceaux vers la corbeille ? Leurs copies dans le cloud rpm sont conservées, donc ils restent dans votre collection et se lisent depuis le cloud rpm.</string>
 
     <!-- Delete-track confirmation for "Delete local files" on a selection where at least one track has no cloud copy. {0} is the number of tracks. -->
-    <string name="TrackDelete_ManyLocalLast">Déplacer %1$s morceaux vers la corbeille ? Les morceaux qui ne sont pas dans le cloud sont retirés de votre collection. Vous pouvez les restaurer depuis la corbeille.</string>
+    <string name="TrackDelete_ManyLocalLast">Déplacer %1$s morceaux vers la corbeille ? Les morceaux qui ne sont pas dans le cloud rpm sont retirés de votre collection. Vous pouvez les restaurer depuis la corbeille.</string>
 
     <!-- Delete-track confirmation for "Delete from cloud" on a selection whose files are all on this computer. {0} is the number of tracks. -->
-    <string name="TrackDelete_ManyCloud">Supprimer les copies de %1$s morceaux dans le cloud ? Les fichiers sur cet ordinateur sont conservés. Ils sont retirés du cloud sur tous les appareils connectés à ce compte.</string>
+    <string name="TrackDelete_ManyCloud">Supprimer les copies de %1$s morceaux dans le cloud rpm ? Les fichiers sur cet ordinateur sont conservés. Ils sont retirés du cloud rpm sur tous les appareils connectés à ce compte.</string>
 
     <!-- Delete-track confirmation for "Delete from cloud" on a selection where at least one track is only in the cloud. {0} is the number of tracks. -->
-    <string name="TrackDelete_ManyCloudLast">Supprimer les copies de %1$s morceaux dans le cloud ? Les morceaux qui n’existent que dans le cloud sont retirés de votre collection et de tous les appareils connectés à ce compte. Cette action est irréversible.</string>
+    <string name="TrackDelete_ManyCloudLast">Supprimer les copies de %1$s morceaux dans le cloud rpm ? Les morceaux qui n’existent que dans le cloud rpm sont retirés de votre collection et de tous les appareils connectés à ce compte. Cette action est irréversible.</string>
 
     <!-- Delete-track confirmation for "Delete everywhere" on a selection. {0} is the number of tracks. -->
-    <string name="TrackDelete_ManyEverywhere">Supprimer %1$s morceaux partout ? Les fichiers locaux vont à la corbeille et les copies dans le cloud sont supprimées de tous les appareils connectés à ce compte.</string>
+    <string name="TrackDelete_ManyEverywhere">Supprimer %1$s morceaux partout ? Les fichiers locaux vont à la corbeille et les copies dans le cloud rpm sont supprimées de tous les appareils connectés à ce compte.</string>
 
     <!-- Album context-menu submenu header. -->
     <string name="AlbumMenu_AddToPlaylist">Ajouter à la playlist</string>
@@ -1323,16 +1323,16 @@
     <string name="Playlists_Remove">Retirer de la liste</string>
 
     <!-- Playlist tree context menu: upload the playlist and every track it plays to the cloud. -->
-    <string name="Playlists_AddToCloud">Ajouter au cloud</string>
+    <string name="Playlists_AddToCloud">Ajouter au cloud rpm</string>
 
     <!-- Playlist tree context menu: remove the playlist from the cloud, and the tracks that were only there for it. -->
-    <string name="Playlists_RemoveFromCloud">Retirer du cloud</string>
+    <string name="Playlists_RemoveFromCloud">Retirer du cloud rpm</string>
 
     <!-- Playlist tree context menu when several playlists are selected: upload those playlists and every track they play to the cloud. {0} is the number of selected playlists that are not in the cloud yet (2 or more). -->
-    <string name="Playlists_AddManyToCloud">Ajouter %1$s playlists au cloud</string>
+    <string name="Playlists_AddManyToCloud">Ajouter %1$s playlists au cloud rpm</string>
 
     <!-- Playlist tree context menu when several playlists are selected: remove those playlists from the cloud, and the tracks that were only there for them. {0} is the number of selected playlists that are in the cloud (2 or more). -->
-    <string name="Playlists_RemoveManyFromCloud">Retirer %1$s playlists du cloud</string>
+    <string name="Playlists_RemoveManyFromCloud">Retirer %1$s playlists du cloud rpm</string>
 
     <!-- Playlist tree context menu: play this playlist/folder/song. -->
     <string name="Playlists_Play">Lire</string>
@@ -1905,7 +1905,7 @@
     <string name="Radio_Save">Enregistrer cette station</string>
 
     <!-- Subtitle on the iPhone sign-in gate. -->
-    <string name="Rpm_SignIn_Subtitle">Votre collection musicale, diffusée depuis le cloud. Connectez-vous pour l\'écouter.</string>
+    <string name="Rpm_SignIn_Subtitle">Votre collection musicale, diffusée depuis le cloud rpm. Connectez-vous pour l\'écouter.</string>
 
     <!-- iPhone tab bar. -->
     <string name="Rpm_Tab_Radio">Radio</string>
@@ -2836,7 +2836,7 @@
 
     <!-- Profile tab (iPhone), Account card: the red key beside Sign out, one third of the row wide, that opens the delete-account confirmation. One word, because the key is too narrow for Account_Delete. Read aloud as Account_Delete. -->
     <string name="Rpm_Profile_DeleteAccount">Supprimer</string>
-    <string name="Rpm_Profile_Storage">Stockage cloud</string>
+    <string name="Rpm_Profile_Storage">Stockage cloud rpm</string>
     <string name="Rpm_Profile_StorageTracks">%1$s morceaux</string>
     <string name="Rpm_Profile_StorageUnknown">Indisponible pour le moment.</string>
 
@@ -2847,14 +2847,14 @@
     <string name="Rpm_Profile_PlanFree">Pas encore soutien</string>
 
     <!-- Settings, Profile page: what an account gets without supporting rpm. -->
-    <string name="Rpm_Profile_PlanFreeDetail">25 Go de stockage cloud, toutes les fonctions, sans limite de durée.</string>
+    <string name="Rpm_Profile_PlanFreeDetail">25 Go de stockage cloud rpm, toutes les fonctions, sans limite de durée.</string>
 
     <!-- Settings, Profile page: second paragraph under 'Not a supporter', asking the account to support rpm. -->
     <string name="Rpm_Profile_PlanFreeAppeal">Vous aimez rpm ? Pensez à le soutenir ! Les soutiens font tourner la maison et profitent de quelques extras exclusifs.</string>
     <string name="Rpm_Profile_PlanSupporter">Soutien</string>
 
     <!-- Settings, Profile page: what supporting rpm gets you. -->
-    <string name="Rpm_Profile_PlanSupporterDetail">Stockage cloud illimité, débits plus élevés, reconnaissance avancée, mode DJ et plus encore.</string>
+    <string name="Rpm_Profile_PlanSupporterDetail">Stockage cloud rpm illimité, débits plus élevés, reconnaissance avancée, mode DJ et plus encore.</string>
 
     <!-- Settings, Profile page: second paragraph under 'Supporter', thanking the account for supporting rpm. -->
     <string name="Rpm_Profile_PlanSupporterThanks">Merci de soutenir rpm ! Vous faites vivre rpm et financez tout ce qui arrive de nouveau. Nous en sommes sincèrement touchés.</string>
@@ -2863,7 +2863,7 @@
     <string name="Rpm_Profile_PlanTester">Testeur de la bêta fermée</string>
 
     <!-- Settings, Profile page: what a closed beta tester gets. -->
-    <string name="Rpm_Profile_PlanTesterDetail">Fonctions des soutiens et 100 Go de stockage cloud.</string>
+    <string name="Rpm_Profile_PlanTesterDetail">Fonctions des soutiens et 100 Go de stockage cloud rpm.</string>
 
     <!-- Settings, Profile page: second paragraph under 'Closed beta tester', thanking the account for testing. -->
     <string name="Rpm_Profile_PlanTesterThanks">Merci de tester rpm ! Vos rapports nous aident à corriger les problèmes avant la bêta publique.</string>
@@ -2912,7 +2912,7 @@
     <string name="Naming_ApplyClose">Fermer</string>
     <string name="Settings_NamingSaveHint">Enregistrez pour faire du modèle ci-dessus celui par défaut de votre collection.</string>
     <string name="Naming_ApplyTemplate">Modèle : %1$s</string>
-    <string name="CloudChip_Title">Cloud</string>
+    <string name="CloudChip_Title">Cloud rpm</string>
 
     <!-- Cloud chip flyout, line above the bar for the whole run: tracks that went through, out of the total. Upload run. -->
     <string name="CloudChip_CountUpload">Pistes envoyées : %1$s sur %2$s</string>
@@ -2927,10 +2927,10 @@
     <string name="CloudChip_CountRestoreOne">Piste téléchargée : %1$s sur %2$s</string>
 
     <!-- Cloud chip flyout, line above the bar for the whole run: tracks that went through, out of the total. Removal from the cloud. -->
-    <string name="CloudChip_CountRemove">Pistes retirées du cloud : %1$s sur %2$s</string>
+    <string name="CloudChip_CountRemove">Pistes retirées du cloud rpm : %1$s sur %2$s</string>
 
     <!-- Cloud chip flyout, line above the bar for the whole run: tracks that went through, out of the total. Removal of one track ({1} is 1). -->
-    <string name="CloudChip_CountRemoveOne">Piste retirée du cloud : %1$s sur %2$s</string>
+    <string name="CloudChip_CountRemoveOne">Piste retirée du cloud rpm : %1$s sur %2$s</string>
 
     <!-- Cloud chip flyout, line above the bar for the whole run: tracks that went through, out of the total. Run that mixes uploads and removals. -->
     <string name="CloudChip_CountDone">Pistes terminées : %1$s sur %2$s</string>
@@ -2942,7 +2942,7 @@
     <string name="CloudChip_CountPaused">%1$s (en pause)</string>
 
     <!-- Cloud chip flyout, red link under the bar, shown only when tracks failed. {0} is how many. Opens the error list in cloud settings. -->
-    <string name="CloudChip_FailedCount">Échecs : %1$s. Ouvrez les réglages du cloud pour voir pourquoi.</string>
+    <string name="CloudChip_FailedCount">Échecs : %1$s. Ouvrez les réglages du cloud rpm pour voir pourquoi.</string>
 
     <!-- Cloud chip flyout, heading above the tracks that are being uploaded or downloaded now. -->
     <string name="CloudChip_InProgress">En cours</string>
@@ -2966,7 +2966,7 @@
 
     <!-- Tooltip on the cloud chip's Resume button. -->
     <string name="CloudChip_ResumeTooltip">Reprendre l\'envoi là où il s\'est arrêté.</string>
-    <string name="Cloud_History">Activité cloud récente</string>
+    <string name="Cloud_History">Activité récente du cloud rpm</string>
     <string name="Cloud_HistoryHint">Tout ce qui a été envoyé, supprimé et téléchargé ces %1$s derniers jours.</string>
     <string name="Cloud_HistoryEmpty">Rien pour l\'instant.</string>
     <string name="Cloud_HistoryClear">Effacer l\'historique</string>
@@ -2979,11 +2979,11 @@
     <string name="Cloud_HistoryHours">il y a %1$s h</string>
     <string name="Cloud_HistoryDays">il y a %1$s j</string>
     <string name="CloudChip_SummaryPreparingUpload">Vérification de ce qui doit être envoyé.</string>
-    <string name="CloudChip_SummaryPreparingRemove">Retrait de musique du cloud.</string>
+    <string name="CloudChip_SummaryPreparingRemove">Retrait de musique du cloud rpm.</string>
     <string name="CloudChip_SummaryPreparingRestore">Téléchargement de votre musique.</string>
     <string name="Settings_Profile">Profil</string>
-    <string name="Profile_SignedOut">Vous n’êtes pas connecté. Avec un compte, vous profitez du stockage cloud, des catalogues et de votre formule.</string>
-    <string name="Profile_SignOutDetail">Se déconnecter arrête la synchronisation cloud. Pas d’inquiétude, la musique de cet ordinateur reste exactement où elle est.</string>
+    <string name="Profile_SignedOut">Vous n’êtes pas connecté. Avec un compte, vous profitez du stockage cloud rpm, des catalogues et de votre formule.</string>
+    <string name="Profile_SignOutDetail">Se déconnecter arrête la synchronisation avec le cloud rpm. Pas d’inquiétude, la musique de cet ordinateur reste exactement où elle est.</string>
 
     <!-- Button in Settings, Profile (desktop), under Sign out. Opens the confirmation; also the confirmation's red button on the desktop and the iPhone, and the spoken label of the iPhone's shorter Rpm_Profile_DeleteAccount key. -->
     <string name="Account_Delete">Supprimer le compte</string>
@@ -2992,16 +2992,16 @@
     <string name="Account_DeleteTitle">Supprimer le compte ?</string>
 
     <!-- Body of the delete-account confirmation, on both heads. -->
-    <string name="Account_DeleteBody">Cela supprime votre compte rpm, votre profil et tout le contenu de votre bibliothèque cloud : musique envoyée, pochettes et playlists. Vos critiques et commentaires restent, affichés sous le nom Utilisateur supprimé. Cette action est irréversible.</string>
+    <string name="Account_DeleteBody">Cela supprime votre compte rpm, votre profil et tout le contenu de votre bibliothèque cloud rpm : musique envoyée, pochettes et playlists. Vos critiques et commentaires restent, affichés sous le nom Utilisateur supprimé. Cette action est irréversible.</string>
 
     <!-- Second line of the delete-account confirmation on the desktop. -->
     <string name="Account_DeleteKeepsFiles">Les fichiers musicaux de cet ordinateur ne seront pas touchés.</string>
 
     <!-- Desktop delete-account confirmation, when exactly one track on this computer exists only in the cloud (offloaded). -->
-    <string name="Account_DeleteCloudOnlyOne">1 morceau n\'est que dans le cloud et sera perdu.</string>
+    <string name="Account_DeleteCloudOnlyOne">1 morceau n\'est que dans le cloud rpm et sera perdu.</string>
 
     <!-- Desktop delete-account confirmation, when more than one track on this computer exists only in the cloud. {0} is the count. -->
-    <string name="Account_DeleteCloudOnly">%1$s morceaux ne sont que dans le cloud et seront perdus.</string>
+    <string name="Account_DeleteCloudOnly">%1$s morceaux ne sont que dans le cloud rpm et seront perdus.</string>
 
     <!-- Delete-account confirmation, above the box. {0} is the account's email address. -->
     <string name="Account_DeleteTypeEmail">Saisissez %1$s pour confirmer.</string>
@@ -3019,7 +3019,7 @@
     <string name="Account_DeletedTitle">Compte supprimé</string>
 
     <!-- Body of the note shown after the account was deleted, on both heads. -->
-    <string name="Account_DeletedBody">Votre compte est supprimé et vous êtes déconnecté. Votre bibliothèque cloud est effacée dans les deux heures. Vous pouvez bien sûr continuer à utiliser rpm sans compte.</string>
+    <string name="Account_DeletedBody">Votre compte est supprimé et vous êtes déconnecté. Votre bibliothèque cloud rpm est effacée dans les deux heures. Vous pouvez bien sûr continuer à utiliser rpm sans compte.</string>
 
     <!-- Shown in place of the author's name on a review, comment or wall post whose account was deleted. -->
     <string name="Community_DeletedUser">Utilisateur supprimé</string>
@@ -3115,7 +3115,7 @@
     <string name="Feedback_AreaArtwork">Pochettes et informations</string>
 
     <!-- Feedback window, area list. -->
-    <string name="Feedback_AreaCloud">Cloud</string>
+    <string name="Feedback_AreaCloud">Cloud rpm</string>
 
     <!-- Feedback window, area list. -->
     <string name="Feedback_AreaRadio">Radio</string>
@@ -3442,14 +3442,14 @@
     <string name="Review_ColBitDepth">Profondeur</string>
     <string name="Review_ColChannels">Canaux</string>
     <string name="Review_ColSize">Taille</string>
-    <string name="Review_ColCloud">Cloud</string>
+    <string name="Review_ColCloud">Cloud rpm</string>
     <string name="Review_ColFolder">Dossier</string>
     <string name="Review_ColFile">Fichier</string>
     <string name="Review_ColRpmId">ID rpm</string>
     <string name="Cloud_StateQueued">En attente</string>
     <string name="Cloud_StateUploading">Envoi</string>
     <string name="Cloud_StateSynced">Synchronisé</string>
-    <string name="Cloud_StateCloudOnly">Cloud seul</string>
+    <string name="Cloud_StateCloudOnly">Cloud rpm uniquement</string>
     <string name="Cloud_StateError">Échec</string>
 
     <!-- Cloud column in the track table: the track is in the cloud, its short preview clip is not. -->
@@ -3852,7 +3852,7 @@
     <string name="Cloud_Errors">Erreurs</string>
 
     <!-- Cloud settings: hint under the errors card title. -->
-    <string name="Cloud_ErrorsHint">Ce que le cloud n’a pas pu faire, et pourquoi. Envoyez-nous un rapport et nous y jetterons un œil.</string>
+    <string name="Cloud_ErrorsHint">Ce que le cloud rpm n’a pas pu faire, et pourquoi. Envoyez-nous un rapport et nous y jetterons un œil.</string>
 
     <!-- Cloud settings: shown in place of the error list when there are none. -->
     <string name="Cloud_ErrorsEmpty">Aucune erreur.</string>
@@ -3884,26 +3884,26 @@
     <!-- Album context-menu item: download a cloud-only album onto this machine. -->
     <string name="AlbumMenu_KeepOnComputer">Télécharger sur cet ordinateur</string>
     <string name="Cloud_BringBackTitle">Récupérer vos fichiers ?</string>
-    <string name="Cloud_BringBackBody">%1$s pistes manquent sur cet ordinateur mais sont toujours à l’abri dans le cloud. Les télécharger demande %2$s, et ce disque a %3$s de libre. Seules les pistes supprimées sur cet ordinateur reviennent, pas celles supprimées sur vos autres machines.</string>
+    <string name="Cloud_BringBackBody">%1$s pistes manquent sur cet ordinateur mais sont toujours à l’abri dans le cloud rpm. Les télécharger demande %2$s, et ce disque a %3$s de libre. Seules les pistes supprimées sur cet ordinateur reviennent, pas celles supprimées sur vos autres machines.</string>
     <string name="Cloud_BringBackConfirm">Les télécharger</string>
-    <string name="Cloud_BringBackLeave">Les laisser dans le cloud</string>
+    <string name="Cloud_BringBackLeave">Les laisser dans le cloud rpm</string>
     <string name="Cloud_BringBackNoSpace">Il n’y a pas assez de place sur ce disque : il vous faut %1$s, et %2$s est libre.</string>
     <string name="Cloud_BringBackFailed">%1$s morceaux sur %2$s n’ont pas pu être téléchargés.</string>
-    <string name="Cloud_OffloadState">%1$s pistes vivent uniquement dans le cloud, ce qui libère %2$s sur cet ordinateur.</string>
+    <string name="Cloud_OffloadState">%1$s pistes vivent uniquement dans le cloud rpm, ce qui libère %2$s sur cet ordinateur.</string>
 
     <!-- Cloud settings, shown when nothing of this machine's own music is missing. Says only what this machine has, never what the whole library holds. -->
     <string name="Cloud_OffloadStateNone">Aucun morceau ne manque sur cet ordinateur.</string>
     <string name="Cloud_BringBackButton">Tout récupérer</string>
-    <string name="Cloud_TrackNotInCloud">Finalement pas dans le cloud : de retour dans la file d\'envoi</string>
-    <string name="Cloud_ManyTracksMissing">Le cloud affirme ne détenir aucun de ces morceaux. Rien n’a été modifié : vérifiez que vous êtes connecté au bon compte.</string>
-    <string name="CloudChip_StageVerifying">Vérification de la copie dans le cloud</string>
+    <string name="Cloud_TrackNotInCloud">Finalement pas dans le cloud rpm : de retour dans la file d\'envoi</string>
+    <string name="Cloud_ManyTracksMissing">Le cloud rpm affirme ne détenir aucun de ces morceaux. Rien n’a été modifié : vérifiez que vous êtes connecté au bon compte.</string>
+    <string name="CloudChip_StageVerifying">Vérification de la copie dans le cloud rpm</string>
     <string name="CloudChip_StageFailedOffload">Conservé sur cet ordinateur</string>
     <string name="CloudChip_SummaryPreparingOffload">Libération d\'espace sur cet ordinateur.</string>
     <string name="CloudChip_SummaryFreed">%1$s pistes terminées, %2$s libérés.</string>
 
     <!-- Log book verb: the cloud copy was kept, the file on this computer was deleted. -->
     <string name="Cloud_HistoryOffloaded">Copie locale supprimée</string>
-    <string name="Cloud_OffloadElsewhere">%1$s pistes n’ont jamais été sur cet ordinateur. Vos autres ordinateurs les ont envoyées, et elles sont diffusées directement depuis le cloud.</string>
+    <string name="Cloud_OffloadElsewhere">%1$s pistes n’ont jamais été sur cet ordinateur. Vos autres ordinateurs les ont envoyées, et elles sont diffusées directement depuis le cloud rpm.</string>
 
     <!-- Import pane: caption under the animation while a move-import is running. -->
     <string name="Queue_ImportingMove">Déplacement des fichiers sélectionnés vers votre collection</string>
@@ -4068,7 +4068,7 @@
     <string name="Viz_Spread">Étendre la composition</string>
 
     <!-- Cloud settings status line: the upload queue has stopped because the account is at its storage limit. -->
-    <string name="Cloud_StorageFull">Le stockage cloud est plein. Plus rien ne sera envoyé tant que vous n\'aurez pas libéré de l\'espace.</string>
+    <string name="Cloud_StorageFull">Le stockage cloud rpm est plein. Plus rien ne sera envoyé tant que vous n\'aurez pas libéré de l\'espace.</string>
 
     <!-- Sound settings section heading for ReplayGain-style loudness normalisation. -->
     <string name="Settings_Normalize">Égalisation du volume</string>
@@ -4188,10 +4188,10 @@
     <string name="NewYear_From">de l\'équipe rpm ♡</string>
 
     <!-- Title of the window shown when the free cloud storage has run out. -->
-    <string name="CloudFull_Title">Le stockage cloud est plein</string>
+    <string name="CloudFull_Title">Le stockage cloud rpm est plein</string>
 
     <!-- Storage-full window: the opening line, under the usage bar. -->
-    <string name="CloudFull_Body">rpm va cesser d\'envoyer de la musique supplémentaire. Envisagez de devenir soutien pour débloquer un stockage cloud illimité.</string>
+    <string name="CloudFull_Body">rpm va cesser d\'envoyer de la musique supplémentaire. Envisagez de devenir soutien pour débloquer un stockage cloud rpm illimité.</string>
 
     <!-- Supporter window: heading of the offer card. -->
     <string name="Supporter_OfferTitle">Ce que reçoivent les soutiens</string>
@@ -4218,16 +4218,16 @@
     <string name="Supporter_StopUnlimited">Illimité</string>
 
     <!-- Supporter slider (web Settings, desktop supporter window and Cloud settings): what the €0 position gives. -->
-    <string name="Supporter_StopFreeDetail">25 Go de stockage cloud, gratuits pour chaque compte.</string>
+    <string name="Supporter_StopFreeDetail">25 Go de stockage cloud rpm, gratuits pour chaque compte.</string>
 
     <!-- Supporter slider (web Settings, desktop supporter window and Cloud settings): what the €5 position gives and costs. Prices include VAT. -->
-    <string name="Supporter_StopGb100Detail">100 Go de stockage cloud et tous les avantages des soutiens. 5 € / 5 $ par mois (0,05 € par Go).</string>
+    <string name="Supporter_StopGb100Detail">100 Go de stockage cloud rpm et tous les avantages des soutiens. 5 € / 5 $ par mois (0,05 € par Go).</string>
 
     <!-- Supporter slider (web Settings, desktop supporter window and Cloud settings): what the €10 position gives and costs. Prices include VAT. -->
-    <string name="Supporter_StopGb250Detail">250 Go de stockage cloud et tous les avantages des soutiens. 10 € / 10 $ par mois (0,04 € par Go).</string>
+    <string name="Supporter_StopGb250Detail">250 Go de stockage cloud rpm et tous les avantages des soutiens. 10 € / 10 $ par mois (0,04 € par Go).</string>
 
     <!-- Supporter slider (web Settings, desktop supporter window and Cloud settings): what the €15 position gives and costs. No price per GB here, on purpose. -->
-    <string name="Supporter_StopUnlimitedDetail">Stockage cloud illimité et tous les avantages des soutiens. 15 € / 15 $ par mois.</string>
+    <string name="Supporter_StopUnlimitedDetail">Stockage cloud rpm illimité et tous les avantages des soutiens. 15 € / 15 $ par mois.</string>
 
     <!-- Supporter slider (web Settings, desktop supporter window and Cloud settings): button for a supporter on another stop. {0} is the stop's name, for example 250 GB. -->
     <string name="Supporter_ChangeTo">Passer à %1$s</string>
@@ -4239,7 +4239,7 @@
     <string name="Supporter_ChangeDownNote">Vous gardez votre stockage actuel jusqu\'à la fin du mois payé.</string>
 
     <!-- Supporter slider (web Settings, desktop supporter window and Cloud settings): after a move up. {0} is the stop's name (100 GB, 250 GB or Unlimited). -->
-    <string name="Supporter_ChangedUp">Vous avez maintenant %1$s de stockage cloud. Merci !</string>
+    <string name="Supporter_ChangedUp">Vous avez maintenant %1$s de stockage cloud rpm. Merci !</string>
 
     <!-- Supporter slider (web Settings, desktop supporter window and Cloud settings): after a move down. {0} is a date, {1} the new stop's name. -->
     <string name="Supporter_ChangedDown">Vous gardez votre stockage actuel jusqu\'au %1$s. Ensuite, vous aurez %2$s.</string>
@@ -4257,22 +4257,22 @@
     <string name="Supporter_YourStop">Votre formule</string>
 
     <!-- Cloud settings: the standing of a supporter on the 100 GB or 250 GB stop. {0} is 100 GB or 250 GB. -->
-    <string name="Cloud_SupporterYesStop">Vous êtes un soutien de rpm, avec %1$s de stockage cloud. Merci !</string>
+    <string name="Cloud_SupporterYesStop">Vous êtes un soutien de rpm, avec %1$s de stockage cloud rpm. Merci !</string>
 
     <!-- Cloud settings: the standing of a supporter on the 100 GB or 250 GB stop whose support ends. {0} is a date, {1} is 100 GB or 250 GB. -->
-    <string name="Cloud_SupporterYesStopUntil">Vous êtes un soutien de rpm jusqu’au %1$s, avec %2$s de stockage cloud. Merci !</string>
+    <string name="Cloud_SupporterYesStopUntil">Vous êtes un soutien de rpm jusqu’au %1$s, avec %2$s de stockage cloud rpm. Merci !</string>
 
     <!-- Storage-full window, for a supporter on the 100 GB or 250 GB stop. -->
-    <string name="CloudFull_BodySupporter">rpm va cesser d\'envoyer de la musique supplémentaire. Vous pouvez choisir un montant plus élevé pour plus de stockage cloud.</string>
+    <string name="CloudFull_BodySupporter">rpm va cesser d\'envoyer de la musique supplémentaire. Vous pouvez choisir un montant plus élevé pour plus de stockage cloud rpm.</string>
 
     <!-- Web Settings, supporter card: what a supporter on the 100 GB or 250 GB stop has. {0} is 100 GB or 250 GB. -->
-    <string name="Rpm_Profile_PlanSupporterDetailStop">%1$s de stockage cloud, débits plus élevés, reconnaissance avancée, mode DJ et plus encore.</string>
+    <string name="Rpm_Profile_PlanSupporterDetailStop">%1$s de stockage cloud rpm, débits plus élevés, reconnaissance avancée, mode DJ et plus encore.</string>
 
     <!-- Supporter window: one of the benefits listed on the offer card. -->
-    <string name="Supporter_PerkStorage">Stockage cloud illimité</string>
+    <string name="Supporter_PerkStorage">Stockage cloud rpm illimité</string>
 
     <!-- Desktop setup, last step: the storage benefit on the supporter card, next to the lowest amount (Supporter_PriceFrom). -->
-    <string name="Supporter_PerkStorageRange">De 100 Go à un stockage cloud illimité</string>
+    <string name="Supporter_PerkStorageRange">De 100 Go à un stockage cloud rpm illimité</string>
 
     <!-- Supporter window: one of the benefits listed on the offer card. -->
     <string name="Supporter_PerkRecognition">Reconnaissance audio avancée</string>
@@ -4380,22 +4380,22 @@
     <string name="Cloud_AlmostFullHint">Il reste moins de %1$s. Une fois l’espace plein, rpm arrête d’envoyer.</string>
 
     <!-- Cloud settings: shown while the sync mode is the one the full store dropped it to. -->
-    <string name="Cloud_SyncAllPaused">Votre espace cloud est plein, alors rpm ne synchronise plus que la musique sélectionnée.</string>
+    <string name="Cloud_SyncAllPaused">Votre espace cloud rpm est plein, alors rpm ne synchronise plus que la musique sélectionnée.</string>
 
     <!-- Cloud settings: title of the card showing whether the account supports rpm. -->
     <string name="Cloud_SupporterHeading">Statut de soutien</string>
 
     <!-- Cloud settings: the standing of an account that is not a supporter. -->
-    <string name="Cloud_SupporterFree">Compte gratuit avec 25 Go de stockage cloud.</string>
+    <string name="Cloud_SupporterFree">Compte gratuit avec 25 Go de stockage cloud rpm.</string>
 
     <!-- Cloud settings: the standing of a supporter. -->
-    <string name="Cloud_SupporterYes">Vous êtes un soutien de rpm, votre espace cloud est donc illimité. Merci !</string>
+    <string name="Cloud_SupporterYes">Vous êtes un soutien de rpm, votre espace cloud rpm est donc illimité. Merci !</string>
 
     <!-- Cloud settings: a supporter whose support has an end date. -->
-    <string name="Cloud_SupporterYesUntil">Vous êtes un soutien de rpm jusqu’au %1$s, votre espace cloud est donc illimité. Merci !</string>
+    <string name="Cloud_SupporterYesUntil">Vous êtes un soutien de rpm jusqu’au %1$s, votre espace cloud rpm est donc illimité. Merci !</string>
 
     <!-- Cloud settings: the standing of an account marked as a closed beta tester. -->
-    <string name="Cloud_SupporterTester">Vous faites partie de la bêta fermée : vous profitez des fonctions réservées aux soutiens et de 100 Go de stockage cloud. Merci pour votre aide !</string>
+    <string name="Cloud_SupporterTester">Vous faites partie de la bêta fermée : vous profitez des fonctions réservées aux soutiens et de 100 Go de stockage cloud rpm. Merci pour votre aide !</string>
 
     <!-- Cloud settings: the server did not answer, which is not the same as 'not a supporter'. -->
     <string name="Cloud_SupporterUnknown">Impossible de vérifier votre statut de soutien pour le moment.</string>
@@ -4992,7 +4992,7 @@
     <string name="Dj_UnavailableTitle">Mix DJ non disponible</string>
 
     <!-- Body of the window shown when a DJ set is asked for and no track can be analysed: no model on this machine and no cloud. -->
-    <string name="Dj_UnavailableBody">Le modèle DJ n\'est pas disponible pour le moment, ces pistes ne peuvent donc pas être mixées. Cet ordinateur ne peut pas exécuter le modèle et le cloud est injoignable. Les pistes restent dans la file d\'attente et se lisent normalement.</string>
+    <string name="Dj_UnavailableBody">Le modèle DJ n\'est pas disponible pour le moment, ces pistes ne peuvent donc pas être mixées. Cet ordinateur ne peut pas exécuter le modèle et le cloud rpm est injoignable. Les pistes restent dans la file d\'attente et se lisent normalement.</string>
 
     <!-- The close button on a message window that only has something to say. -->
     <string name="Common_Ok">OK</string>
@@ -5145,10 +5145,10 @@
     <string name="Share_NeedsUpdateHere">Mettez rpm à jour pour partager avec %1$s.</string>
 
     <!-- Library band, red: playback stopped because neither the computer sharing the track nor the cloud could be reached. -->
-    <string name="Share_PlaybackLost">Lecture impossible depuis cette collection. Aucune connexion au réseau ou au cloud.</string>
+    <string name="Share_PlaybackLost">Lecture impossible depuis cette collection. Aucune connexion au réseau ou au cloud rpm.</string>
 
     <!-- Library band: the computer whose shared library is on screen is not on this network. -->
-    <string name="Share_PeerAway">%1$s n\'est pas sur le même réseau. Seuls les albums et les playlists dans le cloud sont disponibles.</string>
+    <string name="Share_PeerAway">%1$s n\'est pas sur le même réseau. Seuls les albums et les playlists dans le cloud rpm sont disponibles.</string>
 
     <!-- Band under the library when this computer has no network at all. -->
     <string name="Net_Offline">Vous semblez hors ligne. Seule la musique stockée sur votre disque dur est disponible.</string>
@@ -5838,7 +5838,7 @@
     <string name="Rpm_Share_Unknown">Bibliothèque partagée</string>
 
     <!-- Phone: what a shared library holds on a phone, shown under its name in the picker. -->
-    <string name="Rpm_Share_CloudOnly">Titres dans le cloud uniquement</string>
+    <string name="Rpm_Share_CloudOnly">Titres dans le cloud rpm uniquement</string>
 
     <!-- Phone: library header, while a shared library is open. {0} is the person's name. -->
     <string name="Rpm_Share_SharedBy">Partagée par %1$s</string>
@@ -5850,7 +5850,7 @@
     <string name="Rpm_Share_Opened">Ouverte</string>
 
     <!-- Phone: empty state of the library tab while a shared library is open. Only the owner's cloud tracks reach a phone. -->
-    <string name="Rpm_Share_EmptyShelf">Cette bibliothèque n\'a encore aucun titre dans le cloud.</string>
+    <string name="Rpm_Share_EmptyShelf">Cette bibliothèque n\'a encore aucun titre dans le cloud rpm.</string>
 
     <!-- Phone: shown instead of the wall when the store would not hand over a shared library, which in practice means the API has not been updated yet. -->
     <string name="Rpm_Share_NotServed">Cette bibliothèque partagée ne peut pas encore être ouverte. Mettez rpm à jour sur votre ordinateur ou réessayez plus tard.</string>
@@ -5874,7 +5874,7 @@
     <string name="Rpm_Cast_NoneNearby">Aucune enceinte trouvée. Elles doivent être sur ce Wi-Fi, et rpm doit avoir l\'autorisation de les chercher.</string>
 
     <!-- Empty state of the iPhone Playlists tab. -->
-    <string name="Rpm_Playlists_EmptyHere">Aucune liste de lecture ici. Choisissez-en une pour le cloud dans rpm sur votre ordinateur.</string>
+    <string name="Rpm_Playlists_EmptyHere">Aucune liste de lecture ici. Choisissez-en une pour le cloud rpm dans rpm sur votre ordinateur.</string>
 
     <!-- Error on the iPhone when making a playlist fails and there is no reason to give. -->
     <string name="Rpm_Playlists_CreateFailed">La liste de lecture n\'a pas pu être créée.</string>
@@ -5892,7 +5892,7 @@
     <string name="Rpm_PlaylistDelete_Title">Supprimer « %1$s » ?</string>
 
     <!-- iPhone: text of the confirmation before a playlist is deleted. -->
-    <string name="Rpm_PlaylistDelete_Body">La playlist est retirée du cloud. Les morceaux restent dans votre collection, et un ordinateur qui a cette playlist garde sa copie.</string>
+    <string name="Rpm_PlaylistDelete_Body">La playlist est retirée du cloud rpm. Les morceaux restent dans votre collection, et un ordinateur qui a cette playlist garde sa copie.</string>
 
     <!-- Error on the iPhone when changing a playlist's name fails and there is no reason to give. -->
     <string name="Rpm_Playlists_RenameFailed">La playlist n\'a pas pu être renommée.</string>
@@ -6624,7 +6624,7 @@
     <string name="Credits_LibVlcSharp_Use">Lit les médias sous Linux. Les versions Mac et Windows ne l’incluent pas.</string>
 
     <!-- About screen: what FFmpeg is used for. -->
-    <string name="Credits_Ffmpeg_Use">Décode chaque fichier que vous écoutez et encode ce qui est envoyé vers le cloud.</string>
+    <string name="Credits_Ffmpeg_Use">Décode chaque fichier que vous écoutez et encode ce qui est envoyé vers le cloud rpm.</string>
 
     <!-- About screen: what LAME, the MP3 encoder built into ffmpeg, is used for. -->
     <string name="Credits_Lame_Use">Encode en MP3 pour les extractions, les appareils Cast et l\'identification des morceaux.</string>
@@ -6972,13 +6972,13 @@
     <string name="Wizard_PlanHint">Voici un aperçu de votre collection musicale à ses débuts.</string>
 
     <!-- Tooltip on the cloud mark in the import queue. -->
-    <string name="QueueDup_InCloud">Dans votre cloud, sans fichier sur cet ordinateur. L\'importer place le fichier ici.</string>
+    <string name="QueueDup_InCloud">Dans votre cloud rpm, sans fichier sur cet ordinateur. L\'importer place le fichier ici.</string>
 
     <!-- Setup wizard step 2 and the import pane: files the collection lists as cloud records. -->
-    <string name="Queue_StatusInCloud">%1$s déjà dans votre cloud</string>
+    <string name="Queue_StatusInCloud">%1$s déjà dans votre cloud rpm</string>
 
     <!-- Setup wizard step 2 and the import pane: files the collection lists as cloud records. -->
-    <string name="Queue_StatusInCloudOne">1 déjà dans votre cloud</string>
+    <string name="Queue_StatusInCloudOne">1 déjà dans votre cloud rpm</string>
 
     <!-- Setup wizard step 3, when nothing was imported: goes back to the import step. -->
     <string name="Wizard_GoImport">Importer</string>
@@ -7059,7 +7059,7 @@
     <string name="Settings_ShowHintsAgain">Réafficher les astuces de démarrage</string>
 
     <!-- First-run hint pointing at the menu, shown only while signed out. -->
-    <string name="Coach_SignIn">Emportez votre musique partout ! Connectez-vous à rpm pour utiliser le cloud : votre collection sur votre téléphone, et en streaming où que vous soyez.</string>
+    <string name="Coach_SignIn">Emportez votre musique partout ! Connectez-vous à rpm pour utiliser le cloud rpm : votre collection sur votre téléphone, et en streaming où que vous soyez.</string>
 
     <!-- Display settings, card heading over the button that replays the coachmarks. -->
     <string name="Settings_Hints">Astuces de démarrage</string>
@@ -7104,16 +7104,16 @@
     <string name="Rpm_Download_Remove">Supprimer le téléchargement</string>
 
     <!-- Title of the dialog that removes one downloaded album from the iPhone. -->
-    <string name="Rpm_Download_RemoveQuestion">Supprimer cet album de votre iPhone ? Il reste dans votre bibliothèque cloud.</string>
+    <string name="Rpm_Download_RemoveQuestion">Supprimer cet album de votre iPhone ? Il reste dans votre bibliothèque cloud rpm.</string>
 
     <!-- iPhone: title of the dialog that stops a playlist download. -->
     <string name="Rpm_Download_StopPlaylistQuestion">Arrêter le téléchargement de cette playlist ?</string>
 
     <!-- iPhone: title of the dialog that removes one downloaded playlist from the phone. Songs that a downloaded album also holds stay on the phone. -->
-    <string name="Rpm_Download_RemovePlaylistQuestion">Retirer cette playlist de votre iPhone ? Elle reste dans votre bibliothèque cloud.</string>
+    <string name="Rpm_Download_RemovePlaylistQuestion">Retirer cette playlist de votre iPhone ? Elle reste dans votre bibliothèque cloud rpm.</string>
 
     <!-- iPhone: title of the dialog on the downloads list that removes one song downloaded on its own. -->
-    <string name="Rpm_Download_RemoveSongQuestion">Supprimer ce morceau de votre iPhone ? Il reste dans votre bibliothèque cloud.</string>
+    <string name="Rpm_Download_RemoveSongQuestion">Supprimer ce morceau de votre iPhone ? Il reste dans votre bibliothèque cloud rpm.</string>
 
     <!-- iPhone downloads, when the only download is one playlist, with the space it uses, e.g. '1 playlist (240 MB)'. {0} = the size. -->
     <string name="Rpm_Downloads_SummaryOnePlaylist">1 playlist (%1$s)</string>
@@ -7131,19 +7131,19 @@
     <string name="Rpm_Downloads_SummaryMixed">%1$s téléchargements (%2$s)</string>
 
     <!-- iPhone: title of the dialog that removes several downloads from the phone when playlists or songs downloaded on their own are among them. {0} = how many. -->
-    <string name="Rpm_Downloads_RemoveMixedQuestion">Retirer %1$s téléchargements de votre iPhone ? Ils restent dans votre bibliothèque cloud.</string>
+    <string name="Rpm_Downloads_RemoveMixedQuestion">Retirer %1$s téléchargements de votre iPhone ? Ils restent dans votre bibliothèque cloud rpm.</string>
 
     <!-- Android phone: title of the dialog that removes one downloaded album from the phone. Rpm_Download_RemoveQuestion says iPhone. -->
-    <string name="Phone_Download_RemoveQuestion">Supprimer cet album de votre téléphone ? Il reste dans votre bibliothèque cloud.</string>
+    <string name="Phone_Download_RemoveQuestion">Supprimer cet album de votre téléphone ? Il reste dans votre bibliothèque cloud rpm.</string>
 
     <!-- Android phone: title of the dialog that removes one downloaded playlist from the phone. Songs that a downloaded album also holds stay on the phone. Rpm_Download_RemovePlaylistQuestion says iPhone. -->
-    <string name="Phone_Download_RemovePlaylistQuestion">Retirer cette playlist de votre téléphone ? Elle reste dans votre bibliothèque cloud.</string>
+    <string name="Phone_Download_RemovePlaylistQuestion">Retirer cette playlist de votre téléphone ? Elle reste dans votre bibliothèque cloud rpm.</string>
 
     <!-- Android phone: title of the dialog on the downloads list that removes one song downloaded on its own. Rpm_Download_RemoveSongQuestion says iPhone. -->
-    <string name="Phone_Download_RemoveSongQuestion">Supprimer ce morceau de votre téléphone ? Il reste dans votre bibliothèque cloud.</string>
+    <string name="Phone_Download_RemoveSongQuestion">Supprimer ce morceau de votre téléphone ? Il reste dans votre bibliothèque cloud rpm.</string>
 
     <!-- Android phone: title of the dialog that removes several downloads from the phone when playlists or songs downloaded on their own are among them. {0} = how many. Rpm_Downloads_RemoveMixedQuestion says iPhone. -->
-    <string name="Phone_Downloads_RemoveMixedQuestion">Retirer %1$s téléchargements de votre téléphone ? Ils restent dans votre bibliothèque cloud.</string>
+    <string name="Phone_Downloads_RemoveMixedQuestion">Retirer %1$s téléchargements de votre téléphone ? Ils restent dans votre bibliothèque cloud rpm.</string>
 
     <!-- Heading of the downloads card on the iPhone profile tab, and of the downloads list. -->
     <string name="Rpm_Downloads_Title">Téléchargements</string>
@@ -7179,10 +7179,10 @@
     <string name="Rpm_Downloads_RemoveCount">Supprimer (%1$s)</string>
 
     <!-- Title of the dialog that removes several downloaded albums from the iPhone. -->
-    <string name="Rpm_Downloads_RemoveQuestion">Supprimer %1$s albums de votre iPhone ? Ils restent dans votre bibliothèque cloud.</string>
+    <string name="Rpm_Downloads_RemoveQuestion">Supprimer %1$s albums de votre iPhone ? Ils restent dans votre bibliothèque cloud rpm.</string>
 
     <!-- Android phone: title of the dialog that removes several downloaded albums from the phone. {0} is how many. Rpm_Downloads_RemoveQuestion says iPhone. -->
-    <string name="Phone_Downloads_RemoveQuestion">Supprimer %1$s albums de votre téléphone ? Ils restent dans votre bibliothèque cloud.</string>
+    <string name="Phone_Downloads_RemoveQuestion">Supprimer %1$s albums de votre téléphone ? Ils restent dans votre bibliothèque cloud rpm.</string>
 
     <!-- Empty state of the iPhone downloads list. -->
     <string name="Rpm_Downloads_Empty">Aucun téléchargement pour l\'instant. Ouvrez un album et touchez le bouton de téléchargement pour l\'écouter sans connexion Internet.</string>
@@ -7236,13 +7236,13 @@
     <string name="Cloud_SyncStopped">Synchronisation interrompue. %1$s</string>
 
     <!-- Cloud settings status line after removing an album, playlist or folder from the cloud. {2} is the reason, one of the Fault_ sentences. -->
-    <string name="Cloud_TracksNotRemoved">%1$s morceaux sur %2$s n\'ont pas pu être retirés du cloud. %3$s</string>
+    <string name="Cloud_TracksNotRemoved">%1$s morceaux sur %2$s n\'ont pas pu être retirés du cloud rpm. %3$s</string>
 
     <!-- Cloud settings status line. {0} is the reason, one of the Fault_ sentences. -->
-    <string name="Cloud_PlaylistNotRemoved">La playlist n\'a pas pu être retirée du cloud. %1$s</string>
+    <string name="Cloud_PlaylistNotRemoved">La playlist n\'a pas pu être retirée du cloud rpm. %1$s</string>
 
     <!-- Cloud settings status line. {0} is the playlist name, {1} the reason (one of the Fault_ sentences). -->
-    <string name="Cloud_PlaylistNotStored">La playlist « %1$s » n\'a pas pu être enregistrée dans le cloud. %2$s</string>
+    <string name="Cloud_PlaylistNotStored">La playlist « %1$s » n\'a pas pu être enregistrée dans le cloud rpm. %2$s</string>
 
     <!-- Under the player while casting. {0} is the speaker's name. Playback has moved back to this computer. Android TV: at the top of the player; the music moved back to the TV. -->
     <string name="Cast_Disconnected">%1$s s\'est déconnecté.</string>
@@ -7326,7 +7326,7 @@
     <string name="Sharing_ReadFailed">%1$s est sur le réseau mais n\'a pas envoyé sa musique.</string>
 
     <!-- Library settings, sharing section. {0} is the reason, one of the Fault_ sentences. -->
-    <string name="Sharing_CloudFailed">Les copies dans le cloud n\'ont pas pu être partagées. %1$s</string>
+    <string name="Sharing_CloudFailed">Les copies dans le cloud rpm n\'ont pas pu être partagées. %1$s</string>
 
     <!-- Desktop cast menu (the player and the deck bar). The entry that plays on this computer instead of a speaker. -->
     <string name="Cast_ThisComputer">Cet ordinateur</string>
@@ -7788,7 +7788,7 @@
     <string name="Rpm_PlaylistWrite_NotYours">Cette liste de lecture appartient à quelqu\'un d\'autre.</string>
 
     <!-- iPhone: a change to a playlist failed because the playlist was deleted elsewhere. -->
-    <string name="Rpm_PlaylistWrite_Gone">Cette liste de lecture n\'est plus dans le cloud.</string>
+    <string name="Rpm_PlaylistWrite_Gone">Cette liste de lecture n\'est plus dans le cloud rpm.</string>
 
     <!-- iPhone: a change to a generated list (Most played, a mood list) was refused. -->
     <string name="Rpm_PlaylistWrite_Generated">rpm crée cette liste à partir de votre musique, elle ne peut donc pas être modifiée.</string>
@@ -7797,13 +7797,13 @@
     <string name="Rpm_PlaylistWrite_Busy">Cette liste de lecture est en cours de modification ailleurs. Réessayez dans un instant.</string>
 
     <!-- iPhone: reordering a playlist was refused because some of its tracks are not uploaded yet. -->
-    <string name="Rpm_PlaylistWrite_Unseen">Une partie de cette liste de lecture n\'est pas encore dans le cloud, son ordre ne peut donc pas être enregistré.</string>
+    <string name="Rpm_PlaylistWrite_Unseen">Une partie de cette liste de lecture n\'est pas encore dans le cloud rpm, son ordre ne peut donc pas être enregistré.</string>
 
     <!-- iPhone: any request refused because the sign-in is no longer valid. -->
     <string name="Rpm_Error_SessionExpired">Votre session a expiré. Reconnectez-vous.</string>
 
     <!-- iPhone: a request refused because the account's cloud storage is full. -->
-    <string name="Rpm_Error_StorageFull">Votre stockage cloud est plein.</string>
+    <string name="Rpm_Error_StorageFull">Votre stockage cloud rpm est plein.</string>
 
     <!-- iPhone: a shared library that the cloud would not open. -->
     <string name="Rpm_Error_ShareUnavailable">Cette bibliothèque partagée n\'est pas disponible pour le moment.</string>
@@ -8172,7 +8172,7 @@
     <string name="Beta_WelcomeTell">Quelque chose ne marche pas, manque, ou marche vraiment bien ? Dites-le-nous ! Vous parlez directement avec l\'équipe de rpm, et vos retours décident de nos prochains chantiers.</string>
 
     <!-- The beta welcome, third point: what testers get. -->
-    <string name="Beta_WelcomeGet">Pour vous remercier, vous recevez rpm pour iPhone avec 100 Go dans le cloud, et tous les avantages des supporters. rpm pour Android TV est presque prêt, et vous l\'aurez en premier !</string>
+    <string name="Beta_WelcomeGet">Pour vous remercier, vous recevez rpm pour iPhone avec 100 Go dans le cloud rpm, et tous les avantages des supporters. rpm pour Android TV est presque prêt, et vous l\'aurez en premier !</string>
 
     <!-- First-run hint beside the import pane, after Import was pressed. Asks for the pane to be closed again. -->
     <string name="Coach_ImportSources">Vous pouvez choisir d\'importer depuis un dossier, votre CD, un disque vinyle ou un DVD. Ensuite, trouvez la sortie en cherchant le numéro de catalogue, le code-barres ou le titre et l\'artiste. Facile, non ? Pour l\'instant, fermons cette section.</string>
@@ -8190,7 +8190,7 @@
     <string name="Wizard_AccountTitle">Votre compte rpm</string>
 
     <!-- Setup wizard step 2, line under the heading: the cloud needs an account, nothing else does. -->
-    <string name="Wizard_AccountBody">Emportez votre musique partout ! Avec un compte rpm, votre collection est sur votre téléphone et en streaming où que vous soyez. Le cloud ne fonctionne qu\'avec un compte, mais tout le reste fonctionne sans, alors vous pouvez toujours le faire plus tard.</string>
+    <string name="Wizard_AccountBody">Emportez votre musique partout ! Avec un compte rpm, votre collection est sur votre téléphone et en streaming où que vous soyez. Le cloud rpm ne fonctionne qu\'avec un compte, mais tout le reste fonctionne sans, alors vous pouvez toujours le faire plus tard.</string>
 
     <!-- Setup wizard step 2, once signed in. {0} is the account's name or email. -->
     <string name="Wizard_AccountSignedIn">Connecté en tant que %1$s</string>
@@ -8295,7 +8295,7 @@
     <string name="Web_LibraryEmpty">Rien pour l\'instant. Importez votre musique et elle apparaîtra ici.</string>
 
     <!-- Web app import queue, on a file in a format the store cannot hold. -->
-    <string name="Web_ImportCannotStore">Ce type de fichier ne peut pas être stocké dans le cloud.</string>
+    <string name="Web_ImportCannotStore">Ce type de fichier ne peut pas être stocké dans le cloud rpm.</string>
 
     <!-- Web app import queue, status of a track while its audio is prepared for upload. -->
     <string name="Web_ImportStagePreparing">Préparation</string>
@@ -8349,7 +8349,7 @@
     <string name="Web_DesktopAppleSilicon">Mac avec puce Apple</string>
     <string name="Web_DesktopIntel">Mac avec processeur Intel</string>
     <string name="Web_DesktopIntelOld">Mac Intel avec macOS 12 à 14</string>
-    <string name="Web_DeleteAsk">Supprimer %1$s de votre bibliothèque cloud ? Cette action est irréversible.</string>
+    <string name="Web_DeleteAsk">Supprimer %1$s de votre bibliothèque cloud rpm ? Cette action est irréversible.</string>
 
     <!-- Import pane of the web app: tooltip on the mark beside a file that looks like a whole album. The web app does not split files. -->
     <string name="Web_ImportAlbumFileTip">Ce fichier ressemble à un album entier. L\'application de bureau peut le découper en morceaux.</string>
@@ -8370,7 +8370,7 @@
     <string name="Web_EditSaving">Enregistrement…</string>
 
     <!-- Web app, track details, Artwork tab: where a picture chosen here is saved. -->
-    <string name="Web_ArtHint">L\'image est enregistrée comme pochette de l\'album dans votre cloud, et ajoutée au fichier quand le morceau est téléchargé.</string>
+    <string name="Web_ArtHint">L\'image est enregistrée comme pochette de l\'album dans votre cloud rpm, et ajoutée au fichier quand le morceau est téléchargé.</string>
 
     <!-- Web app, playlists: under the field that files a playlist in a folder. -->
     <string name="Web_PlaylistFolderHint">Nom du dossier. Utilisez / pour un dossier dans un dossier. Laissez vide pour aucun dossier.</string>
@@ -8589,7 +8589,7 @@
     <string name="Migration_ToThisComputerHint">Les fichiers sont enregistrés dans votre dossier rpm</string>
 
     <!-- Import from another app: destination choice. -->
-    <string name="Migration_ToCloud">Cloud uniquement</string>
+    <string name="Migration_ToCloud">Cloud rpm uniquement</string>
 
     <!-- Import from another app: line under 'Cloud only'. -->
     <string name="Migration_ToCloudHint">Les fichiers vont dans votre cloud rpm et ne restent pas sur cet ordinateur</string>
@@ -8601,13 +8601,13 @@
     <string name="Migration_SpaceDiskShort">Espace insuffisant sur ce disque : environ %1$s nécessaires, %2$s libres.</string>
 
     <!-- Import from another app: space line for a cloud import. {0} and {1} are sizes. -->
-    <string name="Migration_SpaceCloud">Nécessite environ %1$s. %2$s libres dans votre stockage cloud.</string>
+    <string name="Migration_SpaceCloud">Nécessite environ %1$s. %2$s libres dans votre stockage cloud rpm.</string>
 
     <!-- Import from another app: space line when the cloud storage is too small. {0} and {1} are sizes. -->
-    <string name="Migration_SpaceCloudShort">Nécessite environ %1$s, et votre stockage cloud a %2$s libres. Les albums sont importés jusqu\'à ce que l\'espace soit utilisé.</string>
+    <string name="Migration_SpaceCloudShort">Nécessite environ %1$s, et votre stockage cloud rpm a %2$s libres. Les albums sont importés jusqu\'à ce que l\'espace soit utilisé.</string>
 
     <!-- Import from another app: shown under 'Cloud only' when not signed in. -->
-    <string name="Migration_CloudSignInNeeded">Connectez-vous à votre compte rpm pour importer dans le cloud.</string>
+    <string name="Migration_CloudSignInNeeded">Connectez-vous à votre compte rpm pour importer dans le cloud rpm.</string>
 
     <!-- Import from another app: button on the summary. -->
     <string name="Migration_Start">Lancer l\'import</string>
@@ -8652,10 +8652,10 @@
     <string name="Migration_StoppedDiskFull">Arrêté : le disque est plein.</string>
 
     <!-- Import from another app: why the import stopped. -->
-    <string name="Migration_StoppedCloudFull">Arrêté : votre stockage cloud est plein.</string>
+    <string name="Migration_StoppedCloudFull">Arrêté : votre stockage cloud rpm est plein.</string>
 
     <!-- Import from another app: why a cloud-only import stopped. -->
-    <string name="Migration_StoppedCloudOff">Arrêté : vous êtes déconnecté, ou le stockage cloud est désactivé.</string>
+    <string name="Migration_StoppedCloudOff">Arrêté : vous êtes déconnecté, ou le stockage cloud rpm est désactivé.</string>
 
     <!-- Import from another app: the import stopped because of an unexpected error. Continue starts it again where it stopped. -->
     <string name="Migration_StoppedError">Arrêté à cause d\'une erreur. Continuez pour réessayer.</string>
