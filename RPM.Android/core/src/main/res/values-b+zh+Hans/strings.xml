@@ -8405,9 +8405,6 @@
     <!-- Title of the window that imports a library from another music app. -->
     <string name="Migration_Title">从其他应用导入</string>
 
-    <!-- Import from another app: heading above the list of apps. -->
-    <string name="Migration_ChooseKicker">你的音乐现在在哪里？</string>
-
     <!-- Import from another app: the MusicBee choice. A product name. -->
     <string name="Migration_SourceMusicBee">MusicBee</string>
 
@@ -8425,9 +8422,6 @@
 
     <!-- Import from another app: the iBroadcast choice. A product name. -->
     <string name="Migration_SourceIBroadcast">iBroadcast</string>
-
-    <!-- Import from another app: the line under an online service's choice (iBroadcast). -->
-    <string name="Migration_HintOnline">登录你的账户</string>
 
     <!-- Import from another app: the button that starts the iBroadcast sign-in in the browser. -->
     <string name="Migration_IBroadcastSignIn">登录 iBroadcast</string>
@@ -8458,12 +8452,6 @@
 
     <!-- Import from another app: the choice for .m3u/.pls playlist files. Also the name shown for this source in the report. -->
     <string name="Migration_SourcePlaylistFiles">播放列表文件</string>
-
-    <!-- Import from another app: line under MusicBee and iTunes. -->
-    <string name="Migration_HintFile">使用它保存的资料库文件</string>
-
-    <!-- Import from another app: line under Jellyfin, Plex and Navidrome. -->
-    <string name="Migration_HintServer">登录你的服务器</string>
 
     <!-- Import from another app: line under Playlist files. -->
     <string name="Migration_HintPlaylistFiles">任何播放器的 .m3u、.m3u8 和 .pls</string>
@@ -8555,15 +8543,6 @@
     <!-- Import from another app, web app only: why the music folder is needed. -->
     <string name="Migration_MusicFolderHint">浏览器无法打开资料库文件中的路径。请选择存放音乐的文件夹，rpm 会在其中找到每首曲目。</string>
 
-    <!-- Import from another app: shown while the source library is read. {0} is a number. -->
-    <string name="Migration_Reading">正在读取资料库（已找到 %1$s 首曲目）</string>
-
-    <!-- Import from another app: heading of the summary. -->
-    <string name="Migration_SummaryKicker">找到的内容</string>
-
-    <!-- Import from another app: summary line. {0} is a number, {1} a size such as 212 GB. -->
-    <string name="Migration_SummaryTracks">%1$s 首曲目（%2$s）</string>
-
     <!-- Import from another app: summary line. {0} is a number. -->
     <string name="Migration_SummaryPlaylists">%1$s 个播放列表</string>
 
@@ -8648,15 +8627,6 @@
     <!-- Import from another app: progress stage while the media server or the cloud gives no answer. The import tries again by itself. -->
     <string name="Migration_StageWaiting">正在等待连接</string>
 
-    <!-- Import from another app: progress line. {0} and {1} are numbers, {2} and {3} sizes such as 14.2 GB. -->
-    <string name="Migration_ProgressTracks">%2$s 首中的第 %1$s 首，%4$s 中的 %3$s</string>
-
-    <!-- Import from another app: progress counts. Numbers. -->
-    <string name="Migration_ProgressCounts">已导入：%1$s。已在 rpm 中：%2$s。未导入：%3$s。</string>
-
-    <!-- Import from another app: the album being imported. {0} is an album name. -->
-    <string name="Migration_ProgressAlbum">当前：%1$s</string>
-
     <!-- Import from another app: estimate. {0} is a duration such as 2 h 10 min. -->
     <string name="Migration_ProgressTimeLeft">约剩 %1$s</string>
 
@@ -8699,12 +8669,6 @@
     <!-- Import from another app: button. -->
     <string name="Migration_Close">关闭</string>
 
-    <!-- Import from another app: heading of the report. {0} is the source. -->
-    <string name="Migration_ReportTitle">从 %1$s 导入已完成</string>
-
-    <!-- Import from another app: report line. Numbers. -->
-    <string name="Migration_ReportCounts">%1$s 首曲目。已导入 %2$s 首，%3$s 首已在 rpm 中，%4$s 首未导入。</string>
-
     <!-- Import from another app: heading of the list of tracks that were not imported. -->
     <string name="Migration_ReportNotImported">未导入</string>
 
@@ -8713,9 +8677,6 @@
 
     <!-- Import from another app: explanation under the lower quality list. -->
     <string name="Migration_ReportLowerQualityHint">rpm 中已有这些歌曲的有损格式版本。这里列出无损文件，你可以自行导入。</string>
-
-    <!-- Import from another app: report line. {0} is a number. -->
-    <string name="Migration_ReportPlaylists">已添加 %1$s 个播放列表</string>
 
     <!-- Import from another app: report line for one playlist. {0} is its name, {1} a number. -->
     <string name="Migration_ReportPlaylistUnmatched">%1$s：%2$s 个条目未找到</string>
@@ -8762,14 +8723,167 @@
     <!-- Import from another app: why an item of the source was not imported. -->
     <string name="Migration_SkipNotMusic">不是音乐（播客、有声书或视频）</string>
 
-    <!-- Import from another app: summary line for one track. {0} is a size. -->
-    <string name="Migration_SummaryTracksOne">1 首曲目（%1$s）</string>
-
     <!-- Import from another app: summary line for one playlist. -->
     <string name="Migration_SummaryPlaylistsOne">1 个播放列表</string>
 
-    <!-- Import from another app: report line for one playlist. -->
-    <string name="Migration_ReportPlaylistsOne">已添加 1 个播放列表</string>
+    <!-- Import from another app: line under the title on the list of apps. -->
+    <string name="Migration_NothingChanged">另一个应用中的内容不会被更改或删除</string>
+
+    <!-- Import from another app: heading over MusicBee, iTunes and playlist files on the list of apps. -->
+    <string name="Migration_GroupFile">这台电脑上的资料库文件</string>
+
+    <!-- Import from another app: heading over Jellyfin, Plex and Navidrome on the list of apps. -->
+    <string name="Migration_GroupServer">你的媒体服务器</string>
+
+    <!-- Import from another app: heading over iBroadcast on the list of apps. -->
+    <string name="Migration_GroupOnline">在线</string>
+
+    <!-- Import from another app: what is imported from MusicBee and iTunes, under their names on the list of apps. -->
+    <string name="Migration_CarriesLibraryFile">评分、收藏、播放次数、文件夹中的播放列表</string>
+
+    <!-- Import from another app: what is imported from Jellyfin, under its name on the list of apps. -->
+    <string name="Migration_CarriesJellyfin">收藏、播放次数、播放列表</string>
+
+    <!-- Import from another app: what is imported from Plex, under its name on the list of apps. -->
+    <string name="Migration_CarriesPlex">评分、播放次数、播放列表</string>
+
+    <!-- Import from another app: what is imported from Navidrome, under its name on the list of apps. -->
+    <string name="Migration_CarriesNavidrome">评分、收藏、播放次数、播放列表</string>
+
+    <!-- Import from another app: what is imported from iBroadcast, under its name on the list of apps. -->
+    <string name="Migration_CarriesIBroadcast">收藏、播放次数、播放列表、标签</string>
+
+    <!-- Import from another app: top right of the window, above the name of the library file. -->
+    <string name="Migration_WhoLibraryFile">资料库文件</string>
+
+    <!-- Import from another app: top right of the window, under the server's name. {0} is Jellyfin, Plex or Navidrome. -->
+    <string name="Migration_WhoServer">%1$s 服务器</string>
+
+    <!-- Import from another app: top right of the window when importing from iBroadcast. -->
+    <string name="Migration_WhoYourLibrary">你的资料库</string>
+
+    <!-- Import from another app: top right of the window when importing playlist files. {0} is a number above 1. -->
+    <string name="Migration_WhoPlaylistFiles">%1$s 个播放列表文件</string>
+
+    <!-- Import from another app: top right of the window when importing one playlist file. -->
+    <string name="Migration_WhoPlaylistFilesOne">1 个播放列表文件</string>
+
+    <!-- Import from another app: label under the number of tracks found while the library is read. -->
+    <string name="Migration_TracksFound">已找到的曲目</string>
+
+    <!-- Import from another app: label under the number of tracks on the summary. -->
+    <string name="Migration_StatTracks">曲目</string>
+
+    <!-- Import from another app: label under the number of albums on the summary. -->
+    <string name="Migration_StatAlbums">专辑</string>
+
+    <!-- Import from another app: label under the number of artists on the summary. -->
+    <string name="Migration_StatArtists">艺人</string>
+
+    <!-- Import from another app: label under the playing time in hours on the summary. -->
+    <string name="Migration_StatHours">小时</string>
+
+    <!-- Import from another app: label under the playing time in minutes on the summary, for less than an hour of music. -->
+    <string name="Migration_StatMinutes">分钟</string>
+
+    <!-- Import from another app: heading of the card that lists the ratings, plays and other details imported with the tracks. -->
+    <string name="Migration_AlsoImported">一并导入</string>
+
+    <!-- Import from another app: label under the number of rated tracks. -->
+    <string name="Migration_StatRatings">评分</string>
+
+    <!-- Import from another app: label under the number of favourite tracks. -->
+    <string name="Migration_StatFavourites">收藏</string>
+
+    <!-- Import from another app: label under the total number of plays. -->
+    <string name="Migration_StatPlays">播放次数</string>
+
+    <!-- Import from another app: label under the number of tracks with a date last played. -->
+    <string name="Migration_StatLastPlayed">最近播放日期</string>
+
+    <!-- Import from another app: label under the number of playlists, and heading of the playlists card. -->
+    <string name="Migration_StatPlaylists">播放列表</string>
+
+    <!-- Import from another app: label under the number of tracks with a date added. -->
+    <string name="Migration_StatAdded">添加日期</string>
+
+    <!-- Import from another app: label under the number of playlists added, on the report. -->
+    <string name="Migration_StatPlaylistsAdded">已添加的播放列表</string>
+
+    <!-- Import from another app: heading over the five most played artists. -->
+    <string name="Migration_MostPlayed">播放最多</string>
+
+    <!-- Import from another app: heading over the five artists with the most tracks, for a library without plays. -->
+    <string name="Migration_MostTracks">曲目最多</string>
+
+    <!-- Import from another app: small label after the name of a smart playlist. -->
+    <string name="Migration_Smart">智能</string>
+
+    <!-- Import from another app: note under the playlists when one of them is smart. -->
+    <string name="Migration_SmartNote">智能播放列表会作为普通列表导入，包含它现在的曲目。</string>
+
+    <!-- Import from another app: heading of the chart of tracks by decade. -->
+    <string name="Migration_ByDecade">按年代</string>
+
+    <!-- Import from another app: label under a column of the decade chart. {0} is the last two digits of the decade's first year, such as 90. -->
+    <string name="Migration_Decade">%1$s年代</string>
+
+    <!-- Import from another app: heading of the card with the album being imported. -->
+    <string name="Migration_Now">正在导入</string>
+
+    <!-- Import from another app: under the album being imported. {0} is the album artist, {1} the year. -->
+    <string name="Migration_ArtistAndYear">%1$s · %2$s</string>
+
+    <!-- Import from another app: progress of an import or of one album. Numbers. -->
+    <string name="Migration_TracksOf">%1$s/%2$s 首曲目</string>
+
+    <!-- Import from another app: heading of the covers of the albums imported so far. -->
+    <string name="Migration_InRpmNow">现已在 rpm 中</string>
+
+    <!-- Import from another app: size imported so far. {0} and {1} are sizes, such as 54 GB. -->
+    <string name="Migration_SizeOf">%1$s / %2$s</string>
+
+    <!-- Import from another app: count of tracks imported. {0} is a number. -->
+    <string name="Migration_CountImported">已导入 %1$s</string>
+
+    <!-- Import from another app: count of tracks rpm had already. {0} is a number. -->
+    <string name="Migration_CountAlready">%1$s 已在 rpm 中</string>
+
+    <!-- Import from another app: count of tracks not imported. {0} is a number. -->
+    <string name="Migration_CountNotImported">未导入 %1$s</string>
+
+    <!-- Import from another app: next to the Hide button while importing. -->
+    <string name="Migration_HideNote">你可以隐藏此窗口，导入会继续进行。</string>
+
+    <!-- Import from another app: heading of the report. {0} is a number above 1. -->
+    <string name="Migration_ReportInRpm">%1$s 首曲目已在 rpm 中</string>
+
+    <!-- Import from another app: heading of the report when one track is in rpm. -->
+    <string name="Migration_ReportInRpmOne">1 首曲目已在 rpm 中</string>
+
+    <!-- Import from another app: after the covers on the report. {0} is a number above 1. -->
+    <string name="Migration_MoreAlbums">还有 %1$s 张专辑</string>
+
+    <!-- Import from another app: after the covers on the report, when one more album arrived. -->
+    <string name="Migration_MoreAlbumsOne">还有 1 张专辑</string>
+
+    <!-- Import from another app: count after a heading of the report. {0} is a number above 1. -->
+    <string name="Migration_TrackCount">%1$s 首曲目</string>
+
+    <!-- Import from another app: count after a heading of the report, for one track. -->
+    <string name="Migration_TrackCountOne">1 首曲目</string>
+
+    <!-- Import from another app: heading of the report's part about playlists with entries that were not found, or smart playlists. -->
+    <string name="Migration_PlaylistNotes">播放列表说明</string>
+
+    <!-- Import from another app: count after a heading of the report. {0} is a number above 1. -->
+    <string name="Migration_ItemCount">%1$s 项</string>
+
+    <!-- Import from another app: count after a heading of the report, for one item. -->
+    <string name="Migration_ItemCountOne">1 项</string>
+
+    <!-- Import from another app: label on a track of the album being imported that rpm had already. -->
+    <string name="Migration_TrackAlready">已在 rpm 中</string>
 
     <!-- Setup and Library settings: a NAS offered as the place for the library. {0} is the NAS name. -->
     <string name="Nas_Location">%1$s（NAS）</string>
