@@ -9260,6 +9260,9 @@
     <!-- Cloud settings, Linked storage card: button that opens the folder picker. -->
     <string name="Linked_Folders">Dossiers</string>
 
+    <!-- Cloud settings, Linked storage card: button that scans the account's chosen folders now, so new, changed and removed files show up. -->
+    <string name="Linked_Refresh">Actualiser</string>
+
     <!-- Cloud settings, Linked storage card: button that unlinks a provider account, and the confirm button of Linked_UnlinkTitle. -->
     <string name="Linked_Unlink">Dissocier</string>
 
@@ -9307,6 +9310,9 @@
 
     <!-- Cloud settings, Linked storage card: unlinking failed. {0} is the provider name. -->
     <string name="Linked_UnlinkFailed">%1$s n\'a pas été dissocié. Réessayez.</string>
+
+    <!-- Cloud settings, Linked storage card: the scan asked for by Refresh could not be started. {0} is the provider name. -->
+    <string name="Linked_RefreshFailed">%1$s n\'a pas été actualisé. Réessayez.</string>
 
     <!-- Cloud settings, Linked storage card: body of Linked_UnlinkTitle. {0} is the number of tracks, {1} the provider name. -->
     <string name="Linked_UnlinkBody">Retirer %1$s titres de votre bibliothèque ? Les fichiers restent dans %2$s.</string>
