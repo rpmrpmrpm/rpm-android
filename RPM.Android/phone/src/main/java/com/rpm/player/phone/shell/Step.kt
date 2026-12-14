@@ -63,6 +63,22 @@ sealed interface Step {
             else -> null
         }
 
+        /**
+         * The key the page on top of [stack] keeps its saved state under. It is made from every step of the stack,
+         * after [root], and not from the top step alone.
+         *
+         * The stacks are drawn in AnimatedContent, which composes the stack going away and the stack coming in at the
+         * same time. Two stacks can have the same page on top: a record tapped twice gives [R] and then [R, R], and
+         * opening a record from the player turns [A, R] into [R]. Both pages would then ask the one
+         * SaveableStateHolder for the same key at once, and Compose throws "Key ... was used multiple times".
+         * AnimatedContent keeps one content for each distinct stack, so a key made from the whole stack is never in
+         * use twice. The steps are joined with NUL, which no path or name holds, so two stacks never share a key.
+         */
+        fun stateKey(root: String, stack: List<Step>): String =
+            stack.joinToString(separator = "", prefix = root) { SEPARATOR + it.saved }
+
+        private const val SEPARATOR = "\u0000"
+
         /** A whole stack, saved as the steps' text. It survives the activity being recreated. */
         val stack: Saver<List<Step>, ArrayList<String>> = Saver(
             save = { steps -> ArrayList(steps.map { it.saved }) },
@@ -70,3 +86,9 @@ sealed interface Step {
         )
     }
 }
+
+/**
+ * The stack with [step] pushed on top, or the stack as it is when [step] is already on top. A record tapped twice
+ * during the slide would otherwise open twice, and need two presses of back.
+ */
+fun List<Step>.pushed(step: Step): List<Step> = if (lastOrNull() == step) this else this + step

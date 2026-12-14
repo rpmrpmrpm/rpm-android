@@ -795,8 +795,8 @@ private fun Shell(services: Services, settings: PhoneSettings, ready: LibrarySta
     }
 
     val homeActions = HomeActions(
-        onOpen = { homeOpened = homeOpened + Step.Record(it.key) },
-        onOpenList = { homeOpened = homeOpened + Step.Playlist(it.id) },
+        onOpen = { homeOpened = homeOpened.pushed(Step.Record(it.key)) },
+        onOpenList = { homeOpened = homeOpened.pushed(Step.Playlist(it.id)) },
         onPlay = { tracks, at, tapped -> play(tracks.map { queued(collection, it) }, at, tapped) },
         onRadio = { track -> controller?.startRadio(queued(collection, track)) },
         onTune = { station ->
@@ -965,18 +965,18 @@ private fun Shell(services: Services, settings: PhoneSettings, ready: LibrarySta
                         label = "library stack",
                     ) { stack ->
                         val step = stack.lastOrNull()
-                        pages.SaveableStateProvider(step?.saved ?: "library") {
-                            page(step, push = { opened = opened + it }, onBack = { opened = opened.dropLast(1) }) {
+                        pages.SaveableStateProvider(Step.stateKey("library", stack)) {
+                            page(step, push = { opened = opened.pushed(it) }, onBack = { opened = opened.dropLast(1) }) {
                                 LibraryPage(
                                     ready,
                                     images,
                                     settings,
                                     bottomRoom = chrome,
                                     artwork = services.artwork,
-                                    onOpen = { opened = opened + Step.Record(it.key) },
-                                    onOpenList = { opened = opened + Step.Playlist(it.id) },
-                                    onOpenArtist = { opened = opened + Step.Artist(it.name) },
-                                    onOpenGenre = { opened = opened + Step.Genre(it.name) },
+                                    onOpen = { opened = opened.pushed(Step.Record(it.key)) },
+                                    onOpenList = { opened = opened.pushed(Step.Playlist(it.id)) },
+                                    onOpenArtist = { opened = opened.pushed(Step.Artist(it.name)) },
+                                    onOpenGenre = { opened = opened.pushed(Step.Genre(it.name)) },
                                     playing = playing,
                                     // A song found in search plays its record from that song. A single song would be a
                                     // queue of one, and playback would stop after it. Nobody who searches for a song
@@ -1000,7 +1000,7 @@ private fun Shell(services: Services, settings: PhoneSettings, ready: LibrarySta
                                             ?: session?.displayName?.takeIf { collection.shelf == Shelf.Own && it.isNotBlank() },
                                     ),
                                     history = history,
-                                    onOpenHistory = { opened = opened + Step.History },
+                                    onOpenHistory = { opened = opened.pushed(Step.History) },
                                 )
                             }
                         }
@@ -1009,8 +1009,8 @@ private fun Shell(services: Services, settings: PhoneSettings, ready: LibrarySta
                     // stack is not changed by a trip that began on home.
                     Tab.Home -> AnimatedContent(targetState = homeOpened, transitionSpec = { pushOrPop() }, label = "home stack") { stack ->
                         val step = stack.lastOrNull()
-                        pages.SaveableStateProvider("home:" + (step?.saved ?: "")) {
-                            page(step, push = { homeOpened = homeOpened + it }, onBack = { homeOpened = homeOpened.dropLast(1) }) {
+                        pages.SaveableStateProvider(Step.stateKey("home", stack)) {
+                            page(step, push = { homeOpened = homeOpened.pushed(it) }, onBack = { homeOpened = homeOpened.dropLast(1) }) {
                                 HomePage(
                                     ready,
                                     stations,
