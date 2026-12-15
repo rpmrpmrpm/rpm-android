@@ -21,12 +21,15 @@
 # Usage:
 #   ./scripts/bundle-play.sh --beta|--live [--no-ffmpeg]
 #
-#   --beta       A bundle for the closed beta testers on internal testing. Its
-#                feedback and crash reports carry the tester's log, screenshot
-#                and account, and its versionName ends in "-beta".
-#   --live       A bundle for everyone. Its crash reports are anonymous and it
-#                has no Send feedback. One of the two must be given: a beta
-#                bundle sent to everyone would send their logs.
+#   --beta       A bundle for the testers on internal testing. Its crash
+#                reports carry the tester's log and account, and its versionName
+#                ends in "-beta".
+#   --live       A bundle for everyone. Its crash reports are anonymous. One of
+#                the two must be given: a beta bundle sent to everyone would send
+#                their logs with every crash.
+#
+# Send feedback is in both. A feedback report always carries the log, the
+# screenshot and the reply address, because it asks for an answer.
 #   --no-ffmpeg  Build without the FFmpeg decoders. ALAC, AC-3 and E-AC-3 tracks
 #                then play from the cloud's AAC copy, never from a computer on
 #                the home network. For a test build on your own device only.
