@@ -14,10 +14,14 @@ object FeedbackChoices {
     val kinds = listOf(
         Choice("problem", R.string.Feedback_KindProblem),
         Choice("idea", R.string.Feedback_KindIdea),
+        Choice("question", R.string.Feedback_KindQuestion),
     )
 
-    fun placeholder(kind: String): Int =
-        if (kind == "idea") R.string.Feedback_PlaceholderIdea else R.string.Feedback_PlaceholderProblem
+    fun placeholder(kind: String): Int = when (kind) {
+        "idea" -> R.string.Feedback_PlaceholderIdea
+        "question" -> R.string.Feedback_PlaceholderQuestion
+        else -> R.string.Feedback_PlaceholderProblem
+    }
 
     /** "Other" first, so someone who does not know which part a thing belongs to need not guess. */
     val phoneAreas = listOf(

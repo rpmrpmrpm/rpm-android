@@ -17,6 +17,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.rpm.player.core.R
 import com.rpm.player.core.Services
 import com.rpm.player.core.diag.FeedbackShot
+import com.rpm.player.core.diag.TicketSummary
 import com.rpm.player.phone.design.GlassButton
 import com.rpm.player.phone.design.Ink
 import com.rpm.player.phone.design.Weight
@@ -34,7 +35,9 @@ fun Reports(services: Services, shot: FeedbackShot?, onFeedbackClosed: () -> Uni
     val asks by services.diagnostics.asksAboutCrashes.collectAsStateWithLifecycle()
 
     if (shot != null) {
-        FeedbackPage(shot.png, session?.email.orEmpty(), send = services.diagnostics::sendFeedback, onClose = onFeedbackClosed)
+        // Your tickets only for a signed-in person: the list is the account's.
+        val tickets: (suspend () -> List<TicketSummary>?)? = if (session != null) services.diagnostics::tickets else null
+        FeedbackPage(shot.png, session?.email.orEmpty(), send = services.diagnostics::sendFeedback, tickets = tickets, onClose = onFeedbackClosed)
     }
     if (asks) CrashPrompt(onAnswer = services.diagnostics::answer)
 }

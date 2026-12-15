@@ -504,15 +504,16 @@ private fun Shell(services: Services, settings: PhoneSettings, ready: LibrarySta
 
     // ── Send feedback ──
 
-    // Only a beta build offers it (ReportScope). The screenshot is taken first, while the screen being reported is still
-    // showing, and the page opens over it: from the profile's key, or from a shake on any screen.
+    // Every build offers it. The screenshot is taken first, while the screen being reported is still showing, and the
+    // page opens over it: from the settings' key, or from a shake on any screen. Without an activity there is no
+    // screenshot, and the page opens without one.
     val shotActivity = LocalContext.current.findActivity()
     val shotScope = rememberCoroutineScope()
     var feedbackShot by remember { mutableStateOf<FeedbackShot?>(null) }
-    val openFeedback: (() -> Unit)? = if (!services.diagnostics.offersFeedback || shotActivity == null) null else {
-        { if (feedbackShot == null) shotScope.launch { feedbackShot = FeedbackShot(WindowShot.capture(shotActivity)) } }
+    val openFeedback: () -> Unit = {
+        if (feedbackShot == null) shotScope.launch { feedbackShot = FeedbackShot(shotActivity?.let { WindowShot.capture(it) }) }
     }
-    openFeedback?.let { ShakeWatch(onShake = it) }
+    ShakeWatch(onShake = openFeedback)
 
     // ── what can be done to a song or a record from anywhere ──
 

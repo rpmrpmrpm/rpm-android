@@ -404,8 +404,7 @@ enum class SettingsPage(val title: Int, val glyph: Char) {
 
 /** Who is signed in, for the Profile section, and the way to sign out. [supporter] is whether the account has the
  * supporter features (paying supporters and closed beta testers), null while not yet known; [tester] says which.
- * [crashReports] is the Send crash reports switch; [onFeedback] opens Send feedback, null when this build does not
- * offer it (ReportScope). */
+ * [crashReports] is the Send crash reports switch; [onFeedback] opens Send feedback, which every build offers. */
 class SettingsAccount(
     val name: String,
     val email: String,
@@ -414,7 +413,7 @@ class SettingsAccount(
     val signOut: () -> Unit,
     val crashReports: Boolean,
     val switchCrashReports: () -> Unit,
-    val onFeedback: (() -> Unit)?,
+    val onFeedback: () -> Unit,
 )
 
 /** One row of a section: its name, its value as shown, and what OK does. */
@@ -470,8 +469,7 @@ private fun settingLines(page: SettingsPage, settings: PlayerSettings, account: 
                     if (asked) account.signOut() else asked = true
                 },
                 SettingLine(stringResource(R.string.Settings_CrashReports), if (account.crashReports) on else off, account.switchCrashReports),
-            ) + listOfNotNull(
-                account.onFeedback?.let { SettingLine(stringResource(R.string.Shell_Feedback), "", it) },
+                SettingLine(stringResource(R.string.Shell_Feedback), "", account.onFeedback),
             )
         }
         SettingsPage.Display -> listOf(

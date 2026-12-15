@@ -172,15 +172,14 @@ fun RpmApp(
         var settingsOpen by remember { mutableStateOf(false) }
 
         // Send feedback is in the settings. The screenshot is taken as they open, while the screen under the panel is
-        // still the one the tester came from (the panel fades in from nothing), and kept for the feedback screen.
-        // Only a beta build offers it (ReportScope).
+        // still the one the person came from (the panel fades in from nothing), and kept for the feedback screen.
         val diagnostics = services.diagnostics
         var feedbackOpen by remember { mutableStateOf(false) }
         var heldShot by remember { mutableStateOf<ByteArray?>(null) }
         var crashReports by remember { mutableStateOf(diagnostics.sendsCrashReports) }
         val shotActivity = androidx.compose.ui.platform.LocalContext.current.activity()
         LaunchedEffect(settingsOpen) {
-            if (settingsOpen && diagnostics.offersFeedback && shotActivity != null) {
+            if (settingsOpen && shotActivity != null) {
                 heldShot = com.rpm.player.core.diag.WindowShot.capture(shotActivity)
             }
         }
@@ -666,10 +665,10 @@ fun RpmApp(
                                     crashReports = !crashReports
                                     diagnostics.sendsCrashReports = crashReports
                                 },
-                                onFeedback = if (diagnostics.offersFeedback) ({
+                                onFeedback = {
                                     settingsOpen = false
                                     feedbackOpen = true
-                                }) else null,
+                                },
                             ),
                             region = services.region,
                             onClose = { settingsOpen = false },

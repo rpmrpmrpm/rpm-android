@@ -53,8 +53,10 @@ import kotlinx.coroutines.launch
  * Send feedback on the TV: the phone's fields as rows the remote moves through. OK on the kind or the area moves it to
  * its next value, as on a settings row; OK on the message opens the keyboard. Back closes it without sending.
  *
- * The screenshot is the one taken when the settings opened, so it shows the screen the tester came from. The TV app is
- * always signed in, so replies go to the account's address and no box asks for one.
+ * The screenshot is the one taken when the settings opened, so it shows the screen the person came from. The TV app is
+ * always signed in, so answers go to the account's address and no box asks for one. The TV has no web browser, so
+ * there is no Open ticket button and no list of tickets here: the person finds the ticket in Send feedback on the
+ * phone, the computer or the web.
  */
 @Composable
 fun FeedbackScreen(screenshot: ByteArray?, email: String, send: suspend (FeedbackDraft) -> FeedbackSent, onClose: () -> Unit) {
@@ -75,10 +77,11 @@ fun FeedbackScreen(screenshot: ByteArray?, email: String, send: suspend (Feedbac
         sending = true
         scope.launch {
             when (send(draft)) {
-                FeedbackSent.Sent -> {
-                    // The thanks stays on screen long enough to read, then the screen closes itself.
-                    note = R.string.Feedback_Sent
-                    delay(1_500)
+                is FeedbackSent.Sent -> {
+                    // The thanks stays on screen long enough to read, then the screen closes itself. "We'll answer by
+                    // email" only when the account has an address.
+                    note = if (email.isNotEmpty()) R.string.Feedback_SentAnswer else R.string.Feedback_Sent
+                    delay(2_500)
                     onClose()
                 }
                 FeedbackSent.Failed -> note = R.string.Feedback_Failed

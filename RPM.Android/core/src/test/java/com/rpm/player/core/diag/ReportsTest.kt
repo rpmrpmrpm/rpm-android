@@ -1,5 +1,6 @@
 package com.rpm.player.core.diag
 
+import com.rpm.player.core.R
 import com.rpm.player.core.net.WireJson
 import java.io.IOException
 import java.nio.file.Files
@@ -22,27 +23,85 @@ class ReportsTest {
 
     private fun json(text: String): JsonObject = WireJson.parseToJsonElement(text).jsonObject
 
-    @Test
-    fun anonymous_feedback_has_no_log_picture_or_reply_address() {
-        val wire = ReportsClient.feedbackWire(draft, "the log", ReportScope.Anonymous, 0, facts, "install-1")
+    private val noGets = Getter { throw IOException("no GET in this test") }
+    private val ticket = """{"errorId":"t_0123456789abcdef01234567","ticketId":"t_0123456789abcdef01234567","number":12}"""
 
-        assertNull(wire.recent)
-        assertNull(wire.screenshotPng)
-        assertNull(wire.replyTo)
-        assertNull(wire.scope)
-        assertEquals("The record keeps spinning.", wire.message)
-        assertEquals("install-1", wire.installId)
+    /** The scope is for crash reports. Feedback asks for an answer, so a store build sends it whole as well. */
+    @Test
+    fun feedback_wire_is_full_in_a_store_build() = runTest {
+        var posted = ""
+        val client = ReportsClient({ path, json -> assertEquals("errors/feedback", path); posted = json; ApiAnswer(200, ticket) }, noGets, facts, "install-1")
+
+        client.sendFeedback(draft, "the log", 0)
+
+        val body = json(posted)
+        assertEquals("\"the log\"", body["recent"].toString())
+        assertEquals("\"iVA=\"", body["screenshotPng"].toString())
+        assertEquals("\"tester@example.com\"", body["replyTo"].toString())
+        assertEquals("\"full\"", body["scope"].toString())
+        assertEquals("\"install-1\"", body["installId"].toString())
+        assertEquals("\"androidtv\"", body["head"].toString())
     }
 
     @Test
-    fun full_feedback_has_all_of_it_and_says_so() {
-        val wire = ReportsClient.feedbackWire(draft, "the log", ReportScope.Full, 0, facts, "install-1")
+    fun sent_reads_ticket() = runTest {
+        suspend fun sent(answer: ApiAnswer) = ReportsClient({ _, _ -> answer }, noGets, facts, "i").sendFeedback(draft, null, 0)
 
-        assertEquals("the log", wire.recent)
-        assertEquals("iVA=", wire.screenshotPng)
-        assertEquals("tester@example.com", wire.replyTo)
-        assertEquals("full", wire.scope)
-        assertEquals("androidtv", wire.head)
+        assertEquals(FeedbackSent.Sent("t_0123456789abcdef01234567", 12), sent(ApiAnswer(200, ticket)))
+        // A server without tickets answers only the report's id.
+        assertEquals(FeedbackSent.Sent("fb_1", 0), sent(ApiAnswer(200, """{"errorId":"fb_1"}""")))
+        assertEquals(FeedbackSent.Failed, sent(ApiAnswer(200, "{}")))
+        assertEquals(FeedbackSent.Failed, sent(ApiAnswer(200, "not json")))
+        assertEquals(FeedbackSent.Failed, sent(ApiAnswer(500, ticket)))
+        assertEquals(FeedbackSent.Failed, ReportsClient({ _, _ -> throw IOException("offline") }, noGets, facts, "i").sendFeedback(draft, null, 0))
+    }
+
+    @Test
+    fun tickets_read_the_list() = runTest {
+        var asked = ""
+        val list = """[{"ticketId":"t_0123456789abcdef01234567","number":12,"title":"Can I upload FLAC files?","status":"answered","updatedAt":"2026-12-15T14:00:00+00:00"}]"""
+        val client = ReportsClient({ _, _ -> ApiAnswer(200, "") }, { path -> asked = path; ApiAnswer(200, list) }, facts, "i")
+
+        assertEquals(listOf(TicketSummary("t_0123456789abcdef01234567", 12, "Can I upload FLAC files?", "answered", "2026-12-15T14:00:00+00:00")),
+            client.tickets())
+        assertEquals("tickets", asked)
+    }
+
+    /** An error is not "no tickets": the page says the list could not be loaded. */
+    @Test
+    fun tickets_null_on_failure() = runTest {
+        suspend fun tickets(getter: Getter) = ReportsClient({ _, _ -> ApiAnswer(200, "") }, getter, facts, "i").tickets()
+
+        assertNull(tickets { ApiAnswer(500, "[]") })
+        assertNull(tickets { ApiAnswer(401, "") })
+        assertNull(tickets { throw IOException("offline") })
+        assertNull(tickets { ApiAnswer(200, """{"tickets":"no"}""") })
+        assertNull(tickets { ApiAnswer(200, """[{"ticketId":"t_1"}]""") })
+        assertEquals(emptyList<TicketSummary>(), tickets { ApiAnswer(200, "[]") })
+    }
+
+    @Test
+    fun a_ticket_status_has_its_string_or_none() {
+        fun status(value: String) = TicketSummary("t_1", 1, "", value, "").statusLabel
+        assertEquals(R.string.Feedback_TicketNew, status("new"))
+        assertEquals(R.string.Feedback_TicketAnswered, status("answered"))
+        assertEquals(R.string.Feedback_TicketClosed, status("closed"))
+        assertNull(status("merged"))
+    }
+
+    /** The server keeps a typed address only when it has this shape, so the page promises an answer by email only
+     * then. */
+    @Test
+    fun a_reply_address_is_kept_only_when_it_looks_like_one() {
+        assertEquals("jan@example.com", FeedbackDraft.replyAddress(" jan@example.com "))
+        assertEquals("jan.de.vries+rpm@mail.example.nl", FeedbackDraft.replyAddress("jan.de.vries+rpm@mail.example.nl"))
+        assertNull(FeedbackDraft.replyAddress(""))
+        assertNull(FeedbackDraft.replyAddress("jan"))
+        assertNull(FeedbackDraft.replyAddress("jan@example"))
+        assertNull(FeedbackDraft.replyAddress("jan@example.c"))
+        assertNull(FeedbackDraft.replyAddress("jan de@example.com"))
+        assertNull(FeedbackDraft.replyAddress("jan@@example.com"))
+        assertNull(FeedbackDraft.replyAddress("a".repeat(243) + "@example.com"))
     }
 
     /** The names are the server's CrashReportRequest. A name that does not match is dropped without an error. */
@@ -56,7 +115,7 @@ class ReportsTest {
     }
 
     @Test
-    fun an_anonymous_crash_keeps_the_stack_but_not_the_log() {
+    fun crash_wire_stays_anonymous_in_a_store_build() {
         val wire = ReportsClient.crashWire(crash, ReportScope.Anonymous, facts, "install-1")
 
         assertNull(wire.recent)
@@ -74,11 +133,11 @@ class ReportsTest {
 
     @Test
     fun a_status_400_is_refused_and_500_or_no_network_is_later() = runTest {
-        suspend fun outcome(poster: Poster) = ReportsClient(poster, facts, "i").sendCrash(crash, ReportScope.Full)
+        suspend fun outcome(poster: Poster) = ReportsClient(poster, noGets, facts, "i").sendCrash(crash, ReportScope.Full)
 
-        assertEquals(SendOutcome.Sent, outcome { _, _ -> 200 })
-        assertEquals(SendOutcome.Refused, outcome { _, _ -> 400 })
-        assertEquals(SendOutcome.Later, outcome { _, _ -> 503 })
+        assertEquals(SendOutcome.Sent, outcome { _, _ -> ApiAnswer(200, "") })
+        assertEquals(SendOutcome.Refused, outcome { _, _ -> ApiAnswer(400, "") })
+        assertEquals(SendOutcome.Later, outcome { _, _ -> ApiAnswer(503, "") })
         assertEquals(SendOutcome.Later, outcome { _, _ -> throw IOException("offline") })
     }
 
@@ -87,14 +146,14 @@ class ReportsTest {
     fun a_second_send_while_the_first_is_on_its_way_is_busy() = runTest {
         val gate = CompletableDeferred<Unit>()
         var posts = 0
-        val client = ReportsClient({ _, _ -> posts++; gate.await(); 200 }, facts, "i")
+        val client = ReportsClient({ _, _ -> posts++; gate.await(); ApiAnswer(200, ticket) }, noGets, facts, "i")
 
-        val first = async { client.sendFeedback(draft, null, ReportScope.Full, 0) }
+        val first = async { client.sendFeedback(draft, null, 0) }
         testScheduler.runCurrent()
-        assertEquals(FeedbackSent.Busy, client.sendFeedback(draft, null, ReportScope.Full, 0))
+        assertEquals(FeedbackSent.Busy, client.sendFeedback(draft, null, 0))
         gate.complete(Unit)
 
-        assertEquals(FeedbackSent.Sent, first.await())
+        assertEquals(FeedbackSent.Sent("t_0123456789abcdef01234567", 12), first.await())
         assertEquals(1, posts)
     }
 

@@ -216,7 +216,7 @@ fun SettingsPage(
     onManageSubscription: () -> Unit,
     crashReports: Boolean,
     onCrashReports: (Boolean) -> Unit,
-    onFeedback: (() -> Unit)?,
+    onFeedback: () -> Unit,
     bottomRoom: Dp,
     karaoke: Boolean,
     onKaraoke: (Boolean) -> Unit,
@@ -309,13 +309,13 @@ fun SettingsPage(
 
 /** The title with Send feedback beside it, and the row of sections under them. */
 @Composable
-private fun Header(backdrop: Backdrop, section: SettingsSection, onSection: (SettingsSection) -> Unit, onFeedback: (() -> Unit)?) {
+private fun Header(backdrop: Backdrop, section: SettingsSection, onSection: (SettingsSection) -> Unit, onFeedback: () -> Unit) {
     Column(Modifier.statusBarsPadding()) {
         // The key is drawn over the title's line and not in a row with it, as on the library tab: a 40 dp key is taller
         // than the letters and would set the height of the line.
         Box(Modifier.fillMaxWidth().padding(start = MARGIN, end = MARGIN, bottom = 10.dp)) {
             PageTitle(stringResource(R.string.Settings_Title))
-            onFeedback?.let { FeedbackKey(backdrop, it, Modifier.align(Alignment.CenterEnd)) }
+            FeedbackKey(backdrop, onFeedback, Modifier.align(Alignment.CenterEnd))
         }
         PageTabs(SettingsSection.entries, section, onSection, backdrop, label = { it.label }) { choice, ink ->
             BasicText(choice.glyph, style = icon(14f).copy(color = ink))

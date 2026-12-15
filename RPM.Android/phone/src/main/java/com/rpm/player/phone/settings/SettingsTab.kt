@@ -29,7 +29,7 @@ import kotlinx.coroutines.launch
  *
  * @param downloaded how many albums and playlists are on the phone and what they take; the downloads page passes it.
  * @param onDownloads opens the downloads page; null until that page exists.
- * @param onFeedback opens Send feedback; null when this build does not offer it.
+ * @param onFeedback opens Send feedback, which every build offers.
  * @param own the reader's own page, which holds the online dot's switch and the glow's: the page and the heartbeat
  * follow a change at once. Null while signed out.
  */
@@ -41,7 +41,7 @@ fun SettingsTab(
     bottomRoom: Dp,
     downloaded: com.rpm.player.phone.downloads.Downloaded = com.rpm.player.phone.downloads.Downloaded.None,
     onDownloads: (() -> Unit)? = null,
-    onFeedback: (() -> Unit)?,
+    onFeedback: () -> Unit,
     own: com.rpm.player.phone.profile.PersonPage? = null,
 ) {
     val account = (LocalContext.current.applicationContext as PhoneApplication).account

@@ -33,9 +33,6 @@ class Diagnostics(
     /** True while the consent prompt should be on screen. */
     val asksAboutCrashes: StateFlow<Boolean> = asks
 
-    /** Send feedback is offered only by a build whose reports are full. */
-    val offersFeedback: Boolean get() = scope.isFull
-
     /** The Send crash reports switch in the settings. */
     var sendsCrashReports: Boolean
         get() = CrashConsent.read(prefs) == CrashConsent.Send
@@ -60,9 +57,14 @@ class Diagnostics(
         appScope.launch(Dispatchers.IO) { if (send) sendCrashes() else outbox.removeAll() }
     }
 
+    /** Feedback is sent whole in every build, the log included: it asks for an answer. The scope applies to crash
+     * reports only. */
     suspend fun sendFeedback(draft: FeedbackDraft): FeedbackSent = withContext(Dispatchers.IO) {
-        reports.sendFeedback(draft, if (scope.isFull) Diag.tail() else null, scope, System.currentTimeMillis())
+        reports.sendFeedback(draft, Diag.tail(), System.currentTimeMillis())
     }
+
+    /** The signed-in person's tickets, for Send feedback. Null when they could not be read. */
+    suspend fun tickets(): List<TicketSummary>? = withContext(Dispatchers.IO) { reports.tickets() }
 
     private suspend fun sendCrashes() = outbox.send { reports.sendCrash(it, scope) }
 
@@ -77,7 +79,7 @@ class Diagnostics(
             val facts = DeviceFacts.of(context, head)
             val prefs = prefs(context)
             return Diagnostics(
-                reports = ReportsClient(apiPoster(http, auth), facts, InstallId.get(context)),
+                reports = ReportsClient(apiPoster(http, auth), apiGetter(http, auth), facts, InstallId.get(context)),
                 outbox = outbox(context),
                 prefs = prefs,
                 exits = { ExitReasons.collect(context, prefs, facts.appVersion, Diag.previousRun()) },

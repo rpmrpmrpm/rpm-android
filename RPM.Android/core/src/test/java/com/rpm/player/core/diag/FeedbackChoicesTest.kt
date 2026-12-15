@@ -1,5 +1,6 @@
 package com.rpm.player.core.diag
 
+import com.rpm.player.core.R
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -10,6 +11,14 @@ class FeedbackChoicesTest {
             FeedbackChoices.phoneAreas.map { it.value })
         assertEquals(listOf("other", "playback", "library", "radio", "interface"), FeedbackChoices.tvAreas.map { it.value })
         assertEquals("problem", FeedbackChoices.kinds.first().value)
+    }
+
+    @Test
+    fun kinds_include_question() {
+        assertEquals(listOf("problem", "idea", "question"), FeedbackChoices.kinds.map { it.value })
+        assertEquals(R.string.Feedback_PlaceholderQuestion, FeedbackChoices.placeholder("question"))
+        assertEquals(R.string.Feedback_PlaceholderIdea, FeedbackChoices.placeholder("idea"))
+        assertEquals(R.string.Feedback_PlaceholderProblem, FeedbackChoices.placeholder("problem"))
     }
 
     @Test
