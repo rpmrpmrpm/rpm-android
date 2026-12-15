@@ -107,14 +107,14 @@ class OwnWriter(
     private val clock: () -> Long,
 ) {
     /** Puts the favourite mark on [rpmId], or takes it off. False when it could not be saved: no session,
-     * no network, no cloud row for the track (one only on a computer), or, taking it off, an API that does
-     * not have `cloud/track-mark` yet, or a starter track, which the cloud does not hold ([StarterTracks]). */
+     * no network, no cloud row for the track (one only on a computer), or a starter track, which the cloud does not
+     * hold ([StarterTracks]). */
     suspend fun mark(rpmId: String, favorite: Boolean): Boolean {
         if (StarterTracks.isStarter(rpmId)) return false
         val user = auth.session.value?.userId ?: return false
         val at = if (favorite) utcTicks(clock()) else 0L
         val stamp = orNull {
-            if (favorite) cloud.markFavourite(rpmId, at) else cloud.unmarkFavourite(rpmId)
+            cloud.markFavourite(rpmId, favorite, at)
         } ?: return false
         library.edited(user) { it.copy(marks = it.marks + (rpmId to OwnEdits.Mark(favorite, at, stamp))) }
         return true

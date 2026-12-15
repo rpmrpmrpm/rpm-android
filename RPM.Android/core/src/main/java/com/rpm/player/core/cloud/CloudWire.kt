@@ -20,7 +20,17 @@ data class CloudTrack(
     val addedAt: Long = 0,
     val tags: CloudTrackTags? = null,
     val updatedAt: Long = 0,
-)
+    /** Where the file is: rpm's own storage, or the person's own Dropbox, OneDrive or Google Drive. */
+    val source: FileSource = FileSource.Blob,
+    /** For a linked track, which storage holds it ("dropbox", "onedrive", "googledrive"). See [LinkedProvider]. */
+    val provider: String? = null,
+    /** For a linked track, whether its file can be read now. A blob track is always [LinkedState.Available]. */
+    val state: LinkedState = LinkedState.Available,
+) {
+    /** Whether the file is in the person's own storage. Such a track has no copy made by rpm, no sidecar and no
+     * head clip: it is always played as the original. */
+    val isLinked: Boolean get() = source == FileSource.Linked
+}
 
 /** The tags of a track. Only the fields this app reads are listed; the rest are ignored on read. */
 @Serializable
@@ -240,17 +250,6 @@ data class PlaylistWrite(
 @Serializable
 data class PlaylistWritten(val updatedAt: Long = 0)
 
-/** A `cloud/catalog/tags` push that carries only the listener's mark. The push is a merge: a field it does
- * not carry is not changed. [favoritedAt] is in .NET ticks (UTC), as the desktop writes it. */
-@Serializable
-data class FavouritePush(val items: List<FavouriteItem>)
-
-@Serializable
-data class FavouriteItem(val rpmId: String, val tags: FavouriteTags)
-
-@Serializable
-data class FavouriteTags(val favorite: Boolean, val favoritedAt: Long)
-
 /** One track's favourite mark, as `PUT cloud/track-mark/{rpmId}` accepts it. [favoritedAt] is in .NET ticks,
  * and 0 when the mark is off. */
 @Serializable
@@ -259,14 +258,6 @@ data class TrackMark(val favorite: Boolean, val favoritedAt: Long)
 /** The stamp that the track's row was written with. */
 @Serializable
 data class TrackMarked(val updatedAt: Long = 0)
-
-/** The result of a tags push: each row it changed, with the stamp that the row now has. A track that the
- * cloud has no row for is not included. */
-@Serializable
-data class TagsPushed(val updated: Int = 0, val rows: List<TagsPushedRow> = emptyList())
-
-@Serializable
-data class TagsPushedRow(val rpmId: String, val updatedAt: Long = 0)
 
 @Serializable
 data class SignedUrl(val url: String)

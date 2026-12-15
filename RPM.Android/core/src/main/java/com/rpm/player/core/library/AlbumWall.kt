@@ -37,7 +37,7 @@ object AlbumWall {
     fun group(tracks: List<CloudTrack>): List<CloudAlbum> {
         val names = collator()
         val albums = tracks.groupBy(::key).map { (key, rows) ->
-            val folder = folder(rows[0].relativePath)
+            val folder = folder(filedPath(rows[0]))
             // Title first, so it is the tie-break: the stable sort below keeps tracks with no number
             // in alphabetical order, not in listing order.
             val byTitle = rows.sortedWith { a, b -> names.compare(a.title.orEmpty(), b.title.orEmpty()) }
@@ -55,12 +55,49 @@ object AlbumWall {
 
     /** The folder wins wherever there is one: it is how the person filed the library. */
     fun key(track: CloudTrack): String {
-        folder(track.relativePath)?.let { return "folder:" + it.lowercase() }
+        folder(filedPath(track))?.let { return "folder:" + it.lowercase() }
         val albumArtist = track.tags?.albumArtist
         // A present but blank tag is not an album artist.
         val owner = if (albumArtist.isNullOrBlank()) track.artist else albumArtist
         val name = if (track.album.isNullOrBlank()) "" else normalizedAlbumName(track.album)
         return "tags:" + norm(owner) + "|" + norm(name)
+    }
+
+    /** Where a track is filed, for the album rule: its own path, or for a linked track the path [linkedPath] gives. */
+    fun filedPath(track: CloudTrack): String? =
+        if (track.isLinked) linkedPath(track.relativePath, track.album) else track.relativePath
+
+    /**
+     * The path a linked track is filed under: its path in the person's storage, with a folder named after its album in
+     * front of the file name.
+     *
+     * rpm files its own library as Artist/Album/track, so there a folder is an album. A folder in the person's Dropbox
+     * or OneDrive is filed by the person and can hold loose tracks of many records, so each record gets a folder of its
+     * own. Nothing is added when the folder already has the album's name, or when the track has no album name: those
+     * tracks stay in the folder, which is their album. The album name loses its disc decoration, so the discs of a set
+     * are one album.
+     *
+     * The desktop's `CloudAlbumGrouping.LinkedPathFor`, the web app's `linkedPathOf` and the iPhone's
+     * `AlbumGrouping.linkedPath` are the same rule, with the same test cases: change all four. Null when the track has
+     * no path.
+     */
+    fun linkedPath(relativePath: String?, album: String?): String? {
+        if (relativePath.isNullOrBlank()) return null
+        val path = relativePath.trim().replace('\\', '/').trimStart('/')
+        if (album.isNullOrBlank()) return path
+
+        val name = normalizedAlbumName(album)
+        val named = FolderName.sanitized(name)
+        if (named.isEmpty()) return path
+
+        val cut = path.lastIndexOf('/')
+        val folder = if (cut < 0) "" else path.substring(0, cut)
+        val file = if (cut < 0) path else path.substring(cut + 1)
+
+        val last = segment(folder, fromEnd = 0)
+        if (last != null && listOf(album, name, named).any { norm(it) == norm(last) }) return path
+
+        return (if (folder.isEmpty()) "" else "$folder/") + named + "/" + file
     }
 
     /** The folder part of a relative path, with `\` read as `/`. Empty for a file at the root, null
@@ -114,4 +151,40 @@ object AlbumWall {
     /** Case-insensitive, accent-sensitive, in the device's language, like the iOS app's
      * `compare(options: .caseInsensitive, locale: .current)`. */
     private fun collator(): Collator = Collator.getInstance().apply { strength = Collator.SECONDARY }
+}
+
+/** A folder name as the desktop writes one (`PathSanitizer.SanitizeSegment` in RPM.Core), for [AlbumWall.linkedPath].
+ * The web app's `sanitizedSegment` and the iPhone's `FolderName` are the same rule. */
+internal object FolderName {
+    private val INVALID = setOf('<', '>', ':', '"', '|', '?', '*')
+    private val RESERVED = setOf("CON", "PRN", "AUX", "NUL") + (1..9).flatMap { listOf("COM$it", "LPT$it") }
+    private const val LONGEST = 120
+
+    /** The name with separators and spaces made single spaces, characters a file system refuses left out, and trailing
+     * dots removed. The empty string when nothing is left. Read in UTF-16 units, as the desktop reads it, so a long
+     * name is cut at the same place. */
+    fun sanitized(value: String): String {
+        val out = StringBuilder(value.length)
+        var lastWasSpace = false
+        for (c in value) {
+            var ch = c
+            if (ch == '/' || ch == '\\' || ch.isWhitespace()) {
+                ch = ' '
+            } else if (ch.isISOControl() || ch in INVALID) {
+                continue
+            }
+            if (ch == ' ') {
+                if (lastWasSpace) continue
+                lastWasSpace = true
+            } else {
+                lastWasSpace = false
+            }
+            out.append(ch)
+        }
+
+        var result = out.toString().trim(' ').trimEnd('.')
+        if (result.isEmpty()) return ""
+        if (result.length > LONGEST) result = result.substring(0, LONGEST).trimEnd(' ', '.')
+        return if (result.uppercase() in RESERVED) result + "_" else result
+    }
 }

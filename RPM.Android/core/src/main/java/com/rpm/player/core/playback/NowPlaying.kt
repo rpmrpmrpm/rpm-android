@@ -51,9 +51,15 @@ data class NowPlaying(
      * position forward between reads while playing. */
     val readAtMs: Long,
     /** Why the player stands still, as the playback service says it ([PlaybackFailure.EXTRA]): on the phone, that it
-     * is offline. Always [PlaybackFailure.None] on the TV. */
+     * is offline; on the phone and the TV, that a linked track does not play here. */
     val failure: PlaybackFailure = PlaybackFailure.None,
+    /** The linked storage provider [failure] names ([PlaybackFailure.EXTRA_PROVIDER]), or null. */
+    val failureProvider: String? = null,
 ) {
+    /** The sentence for [failure], or null when there is nothing to say. */
+    val trouble: String?
+        @Composable get() = saidOf(failure, failureProvider)
+
     /** The position now, carried forward from the last read while it advances. */
     fun positionAt(uptimeMs: Long): Long =
         if (advancing) positionMs + (uptimeMs - readAtMs).coerceAtLeast(0) else positionMs
@@ -178,6 +184,7 @@ private fun read(player: Player): NowPlaying? {
         station = station,
         readAtMs = android.os.SystemClock.uptimeMillis(),
         failure = PlaybackFailure.of((player as? MediaController)?.sessionExtras?.getString(PlaybackFailure.EXTRA)),
+        failureProvider = (player as? MediaController)?.sessionExtras?.getString(PlaybackFailure.EXTRA_PROVIDER),
     )
 }
 

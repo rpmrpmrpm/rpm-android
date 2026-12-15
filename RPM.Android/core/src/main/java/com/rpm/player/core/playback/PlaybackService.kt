@@ -78,6 +78,9 @@ class PlaybackService : MediaSessionService() {
     /** What plays without a network, on a device that keeps downloads; null on the TV ([com.rpm.player.core.Services.line]). */
     private var offline: OfflinePlayback? = null
 
+    /** What the player does with a linked track that does not play here, on the phone and the TV. */
+    private var linked: LinkedPassing? = null
+
     // A listen is the signed-in account's. One heard with nobody signed in (the session ended in the
     // second before the reading) is not kept. Every listen worth writing down goes to the listening log;
     // one that counted is also a play.
@@ -170,7 +173,7 @@ class PlaybackService : MediaSessionService() {
                 DefaultMediaSourceFactory(opened, LiveExtractors()).setLoadErrorHandlingPolicy(
                     // A track that is not on the phone waits for the network instead of failing (OfflineRetries). On the
                     // TV, which has no reading, it is never offline.
-                    OfflineRetries(LiveStreamRetries(), offline = { services.line?.value?.isOnline == false }, services.copies),
+                    LinkedRetries(OfflineRetries(LiveStreamRetries(), offline = { services.line?.value?.isOnline == false }, services.copies)),
                 ),
             )
             .setAudioAttributes(
@@ -196,6 +199,7 @@ class PlaybackService : MediaSessionService() {
         }
         session = builder.build()
         offline = services.line?.let { line -> OfflinePlayback(player, line, services.copies, scope, ::publishExtras).also { it.attach() } }
+        linked = LinkedPassing(player, ::publishExtras).also { it.attach() }
         services.casting.attach(player)
         services.sleep.attach(player)
         scope.launch {
@@ -213,6 +217,9 @@ class PlaybackService : MediaSessionService() {
             }
 
             override fun onPlayerError(error: PlaybackException) {
+                // A linked track that does not play here is LinkedPassing's. It can be the next item, failing while the
+                // current one is still current, so nothing below may act on the current item for it.
+                if (LinkedPassing.notPlayed(error) != null) return
                 val mediaId = player.currentMediaItem?.mediaId?.takeIf { StationItems.uuidOf(it) == null } ?: return
                 val failed = sources.sourceOf(mediaId) ?: return
                 // Offline the cloud cannot have it either; the error stands.
@@ -391,7 +398,11 @@ class PlaybackService : MediaSessionService() {
             Bundle().apply {
                 putBoolean(StationReconnect.EXTRA_ATTEMPTING, attempting)
                 putInt(Sitting.EXTRA_FROM, sitting.from)
-                offline?.let { putString(PlaybackFailure.EXTRA, it.failure.name) }
+                // A linked track's failure is about the item on screen; offline is about the network, and is said when
+                // there is nothing about the item.
+                val failure = linked?.failure?.takeIf { it != PlaybackFailure.None } ?: offline?.failure
+                failure?.let { putString(PlaybackFailure.EXTRA, it.name) }
+                if (failure?.namesProvider == true) linked?.provider?.let { putString(PlaybackFailure.EXTRA_PROVIDER, it) }
             },
         )
     }

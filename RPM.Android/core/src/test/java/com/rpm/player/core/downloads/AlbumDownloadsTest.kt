@@ -47,6 +47,9 @@ class AlbumDownloadsTest {
 
     private var kilobits = 320
 
+    /** The tracks this phone does not play a download of. */
+    private val undecodable = mutableSetOf<String>()
+
     private fun TestScope.downloads(store: Store): AlbumDownloads = AlbumDownloads(
         book = book,
         online = { true },
@@ -68,6 +71,7 @@ class AlbumDownloadsTest {
             moved(1.0)
             store.status
         },
+        plays = { it.rpmId !in undecodable },
         rate = { kilobits },
         scope = backgroundScope,
         io = StandardTestDispatcher(testScheduler),
@@ -95,6 +99,33 @@ class AlbumDownloadsTest {
         assertEquals(3, store.signed.size)
         assertEquals(1, store.asked.size)
         assertNull(book.held("t1"))
+    }
+
+    /** A linked track in a format this phone does not decode has no copy made by rpm, so its download could never
+     * play. It is left out, and the album is complete without it. */
+    @Test fun aTrackThisPhoneDoesNotPlayIsLeftOutOfTheAlbum() = runTest {
+        undecodable += "t2"
+        val store = Store().apply { stored = true }
+        val downloads = downloads(store)
+        downloads.download(album("a", listOf("t1", "t2", "t3")))
+        runCurrent()
+        downloads.pumpNow()
+        runCurrent()
+
+        assertEquals(listOf("t1", "t3"), store.signed.map { it.first }.sorted())
+        assertEquals(AlbumDownloads.Standing.OnPhone, downloads.standing("a"))
+    }
+
+    @Test fun anAlbumWithNothingThisPhonePlaysIsNotAskedFor() = runTest {
+        undecodable += listOf("t1", "t2")
+        val store = Store().apply { stored = true }
+        val downloads = downloads(store)
+        downloads.download(album("a", listOf("t1", "t2")))
+        runCurrent()
+        downloads.pumpNow()
+
+        assertNull(downloads.standing("a"))
+        assertTrue(store.signed.isEmpty())
     }
 
     /** The store starts the transcoder at most once every thirty seconds, and each run reads the want list once. So the

@@ -60,6 +60,9 @@ import java.io.IOException
  * it is a live encode.
  * @param make asks the store to make these tracks at a rate. Used when a sign answers live, which a download never
  * takes.
+ * @param plays whether this phone plays a track's download. A linked track in a format the phone does not decode has no
+ * copy made by rpm, so its download could never play: it is left out of what an album or a playlist wants, and the
+ * album can still be complete. No default, because a forgotten check downloads files that never play.
  * @param rate the rate to ask for, read at the start of each pass.
  * @param online whether a request may go out now (the gate).
  * @param doubt called when a request found the line dead, so the gate closes for a moment.
@@ -71,6 +74,7 @@ class AlbumDownloads(
     private val sign: suspend (rpmId: String, kilobits: Int) -> Signed,
     private val make: suspend (rpmIds: List<String>, kilobits: Int) -> Unit,
     private val transfer: Transfer,
+    private val plays: (CloudTrack) -> Boolean,
     private val rate: () -> Int,
     private val scope: CoroutineScope,
     private val io: CoroutineDispatcher = Dispatchers.IO,
@@ -242,7 +246,7 @@ class AlbumDownloads(
                     val now = entry(list, nameOf(list))
                     val was = kept[now.key] ?: continue
 
-                    var tracks = now.tracks
+                    var tracks = now.tracks.filter(plays)
                     if (list.missing > 0) {
                         val ids = tracks.map { it.rpmId }.toSet()
                         tracks = tracks + was.tracks.filter { it.rpmId !in ids }
@@ -262,8 +266,11 @@ class AlbumDownloads(
         }
     }
 
-    /** Asks for an album or a playlist, with a fresh set of goes for each of its tracks. */
-    private fun want(album: CloudAlbum) {
+    /** Asks for an album or a playlist, with a fresh set of goes for each of its tracks. Only the tracks this phone
+     * [plays] are asked for, and nothing is asked when none is left. */
+    private fun want(wanted: CloudAlbum) {
+        val album = wanted.copy(tracks = wanted.tracks.filter(plays))
+        if (album.tracks.isEmpty()) return
         scope.launch {
             withContext(io) { book.want(album) }
             for (track in album.tracks) goes.remove(track.rpmId)

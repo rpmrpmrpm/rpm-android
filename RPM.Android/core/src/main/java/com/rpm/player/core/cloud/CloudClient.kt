@@ -66,6 +66,9 @@ sealed class ApiException(message: String) : IOException(message) {
     /** A borrowed read returned someone else's rows. A server that does not know `?owner=` ignores it and
      * returns the caller's own rows. */
     class NotServed(val ownerId: String) : ApiException("shelf of $ownerId not served")
+    /** The cloud would not sign a linked file, for a reason about the file or its linked account. Asking again gives
+     * the same answer. */
+    class LinkedRefused(val refusal: LinkedRefusal) : ApiException("linked file refused: $refusal")
 }
 
 /**
@@ -81,20 +84,35 @@ class CloudClient(private val http: OkHttpClient, private val auth: AuthClient) 
         val all = mutableListOf<CloudTrack>()
         var cursor: String? = null
         do {
-            var path = "cloud/list?limit=2000" + shelf.query(first = false)
+            // Linked tracks are listed only when asked for, so an app that cannot play them never sees them.
+            var path = "cloud/list?limit=2000&linked=1" + shelf.query(first = false)
             if (cursor != null) path += "&cursor=" + escapeSegment(cursor)
             val page = get(path, CloudListPage.serializer())
             shelf.check(page.owner)
-            all += page.files
+            // A linked file that is gone is not shown anywhere, so it is dropped here, where every screen, queue and
+            // playlist reads the list from.
+            all += page.files.filter { it.state != LinkedState.Missing }
             cursor = page.cursor
             onProgress(all.size)
         } while (cursor != null)
         return all
     }
 
-    /** A signed URL for one track at [kilobits]. A free account always gets 128, whatever is requested. */
-    suspend fun stream(shelf: Shelf, rpmId: String, kilobits: Int): StreamTicket =
-        get("cloud/stream/${escapeSegment(rpmId)}?rate=$kilobits" + shelf.query(first = false), StreamTicket.serializer())
+    /**
+     * A signed URL for one track at [kilobits]. A free account always gets 128, whatever is requested. A linked track
+     * is always answered with its original (`kilobits: 0`), at an address that lives `expiresInSeconds`.
+     *
+     * A linked track the cloud will not sign throws [ApiException.LinkedRefused] with the reason the answer gives. The
+     * reason is read here and nowhere else: without it, a file that is gone reads as a failure worth trying again.
+     */
+    suspend fun stream(shelf: Shelf, rpmId: String, kilobits: Int): StreamTicket {
+        val request = request("GET", "cloud/stream/${escapeSegment(rpmId)}?rate=$kilobits" + shelf.query(first = false), null)
+        http.newCall(request).await().use { response ->
+            if (response.code in 200..299) return WireJson.decodeFromString(StreamTicket.serializer(), response.body.string())
+            LinkedRefusal.of(response.code, response.body.string())?.let { throw ApiException.LinkedRefused(it) }
+            throw failure(response.code)
+        }
+    }
 
     /**
      * Asks the store to make these tracks at [kilobits], and answers once the ask is on its work list. Nothing is made
@@ -302,23 +320,15 @@ class CloudClient(private val http: OkHttpClient, private val auth: AuthClient) 
             com.rpm.player.core.radio.FavoritesUpdated.serializer(),
         ).updatedAt
 
-    /** Marks one of the person's own tracks as a favourite, through the tags push that every app uses. Returns the
-     * stamp that its row now has, or null if the cloud has no row for it (a track only on a computer). */
-    suspend fun markFavourite(rpmId: String, favoritedUtcTicks: Long): Long? {
-        val body = FavouritePush(listOf(FavouriteItem(rpmId, FavouriteTags(favorite = true, favoritedAt = favoritedUtcTicks))))
-        return send("POST", "cloud/catalog/tags", WireJson.encodeToString(FavouritePush.serializer(), body), TagsPushed.serializer())
-            .rows.firstOrNull { it.rpmId == rpmId }?.updatedAt
-    }
-
-    /** Removes the favourite mark from one of the person's own tracks, through `cloud/track-mark`. The tags push
-     * cannot be used, because it ignores a push whose only change is `favorite: false`. Returns the stamp that
-     * its row now has, or null if the cloud has no row for it or the API is too old to have the route (both
-     * return 404). */
-    suspend fun unmarkFavourite(rpmId: String): Long? = try {
+    /** Puts the favourite mark on one of the person's own tracks, or takes it off, through `cloud/track-mark`. The
+     * route writes the mark on any row, a linked track's included. The tags push is not used: it ignores a linked
+     * row, and a push whose only change is `favorite: false`. [favoritedUtcTicks] is in .NET ticks, and 0 when the mark
+     * is off. Returns the stamp that the row now has, or null if the cloud has no row for it (404). */
+    suspend fun markFavourite(rpmId: String, favourite: Boolean, favoritedUtcTicks: Long): Long? = try {
         send(
             "PUT",
             "cloud/track-mark/" + escapeSegment(rpmId),
-            WireJson.encodeToString(TrackMark.serializer(), TrackMark(favorite = false, favoritedAt = 0)),
+            WireJson.encodeToString(TrackMark.serializer(), TrackMark(favorite = favourite, favoritedAt = if (favourite) favoritedUtcTicks else 0)),
             TrackMarked.serializer(),
         ).updatedAt
     } catch (e: ApiException.NotFound) {
@@ -412,21 +422,28 @@ class CloudClient(private val http: OkHttpClient, private val auth: AuthClient) 
     private suspend fun <T> get(path: String, reader: DeserializationStrategy<T>): T = send("GET", path, null, reader)
 
     private suspend fun <T> send(method: String, path: String, json: String?, reader: DeserializationStrategy<T>): T {
+        http.newCall(request(method, path, json)).await().use { response ->
+            if (response.code in 200..299) return WireJson.decodeFromString(reader, response.body.string())
+            throw failure(response.code)
+        }
+    }
+
+    /** A request to the API, with the app key and, when signed in, the bearer token. */
+    private suspend fun request(method: String, path: String, json: String?): Request {
         val token = auth.accessToken()
-        val request = Request.Builder()
+        return Request.Builder()
             .url(Hosts.API + path)
             .header(AppKey.HEADER, AppKey.VALUE)
             .apply { if (!token.isNullOrEmpty()) header("Authorization", "Bearer $token") }
             .method(method, json?.toRequestBody("application/json".toMediaType()))
             .build()
-        http.newCall(request).await().use { response ->
-            when (response.code) {
-                in 200..299 -> return WireJson.decodeFromString(reader, response.body.string())
-                401, 403 -> throw ApiException.Unauthorized()
-                404 -> throw ApiException.NotFound()
-                else -> throw ApiException.Status(response.code)
-            }
-        }
+    }
+
+    /** The exception for a status that is not a success. */
+    private fun failure(code: Int): ApiException = when (code) {
+        401, 403 -> ApiException.Unauthorized()
+        404 -> ApiException.NotFound()
+        else -> ApiException.Status(code)
     }
 
     /** The shelf as a query parameter. [first] says whether it starts the query string. There is no default,

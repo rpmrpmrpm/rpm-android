@@ -6,6 +6,7 @@ import com.rpm.player.core.Services
 import com.rpm.player.core.net.NetworkReach
 import com.rpm.player.core.net.Reach
 import com.rpm.player.core.playback.AudioLadder
+import com.rpm.player.core.playback.PlaybackFailure
 import com.rpm.player.phone.PhoneSettings
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
@@ -51,6 +52,9 @@ object Downloads {
             },
             make = { rpmIds, kilobits -> cloud.makeRenditions(rpmIds, kilobits) },
             transfer = OkHttpTransfer(services.http),
+            // A linked track this phone does not decode has nothing else to download. One whose provider needs a new
+            // sign-in is still asked for: its sign is refused until then, as any refused sign is.
+            plays = { track -> services.trackSources.refusalOf(track) != PlaybackFailure.LinkedNotHere },
             // The download setting, and the store decides the rest: it limits a free account whatever is asked, and Data
             // Saver is not applied, because a download is a choice to spend the data. A stored value that is not on
             // the ladder gives the original, as `AudioLadder.RateOffer.unread.settles(on:)` does on the iPhone.

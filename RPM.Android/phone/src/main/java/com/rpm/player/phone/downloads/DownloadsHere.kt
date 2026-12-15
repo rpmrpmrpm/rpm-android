@@ -28,6 +28,9 @@ import com.rpm.player.core.library.CloudAlbum
 import com.rpm.player.core.library.StarterTracks
 import com.rpm.player.core.library.TrackList
 import com.rpm.player.core.net.Reach
+import com.rpm.player.core.playback.PlaybackFailure
+import com.rpm.player.core.playback.TrackSources
+import com.rpm.player.core.services
 import com.rpm.player.core.R
 import com.rpm.player.phone.PhoneApplication
 import com.rpm.player.phone.design.Glyph
@@ -52,6 +55,8 @@ class DownloadsHere internal constructor(
     private val askToNotify: State<() -> Unit>,
     private val coming: State<Map<String, TrackDownload>>,
     private val bundled: State<Set<String>>,
+    /** Why a linked track does not play on this phone, by its catalogue row, or null ([TrackSources.refusalOf]). */
+    private val refusal: (CloudTrack) -> PlaybackFailure?,
 ) {
     /** Where one song stands on the phone, for the mark at the end of its row ([RowDownloadMark]). It reads the states it
      * needs when it is asked, so only the mark that asks recomposes when they change. */
@@ -66,8 +71,9 @@ class DownloadsHere internal constructor(
     /** What plays here, for the record tiles ([LocalPlayable]). */
     val playable: PlayableHere get() = PlayableHere(online, onPhone.value)
 
-    /** Whether one song plays now: anything online, and offline a song with a file on the phone. */
-    val canPlay: (CloudTrack) -> Boolean = { track -> online || track.rpmId in held.value }
+    /** Whether one song plays now: a song with a file on the phone, and online any other song, except a linked one
+     * that does not play here (its provider needs a new sign-in, or its format does not decode on this phone). */
+    val canPlay: (CloudTrack) -> Boolean = { track -> track.rpmId in held.value || (online && refusal(track) == null) }
 
     /** The albums, playlists and songs asked for, newest first: the downloads page. */
     val rows: List<AlbumDownloads.Row> get() = rowsNow.value
@@ -189,5 +195,6 @@ fun rememberDownloadsHere(): DownloadsHere {
         }
     }
 
-    return remember(engine) { DownloadsHere(engine, reach, onPhone, held, shown, rows, bytes, askToNotify, coming, bundled) }
+    val sources = app.services.trackSources
+    return remember(engine) { DownloadsHere(engine, reach, onPhone, held, shown, rows, bytes, askToNotify, coming, bundled, sources::refusalOf) }
 }

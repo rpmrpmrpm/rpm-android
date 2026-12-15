@@ -68,6 +68,8 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalContext
+import com.rpm.player.core.services
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -380,6 +382,8 @@ fun TrackPage(page: PageOf, collection: Collection, images: ImageLoader, dossier
 
             Spacer(Modifier.width(size.gutter))
 
+            // A linked track that does not play on this TV is dimmed and keeps its focus: chosen, it says why.
+            val sources = LocalContext.current.services.trackSources
             LazyColumn(
                 state = list,
                 // Entering the tracks from the left: see the menu key above.
@@ -406,6 +410,7 @@ fun TrackPage(page: PageOf, collection: Collection, images: ImageLoader, dossier
                         title = line?.title ?: q.track.title.orEmpty(),
                         subtitle = line?.subtitle,
                         level = line?.level ?: SongLevel.Plain,
+                        playsHere = sources.refusalOf(q.track) == null,
                         onClick = { actions.play(queue, i) },
                         onMenu = {
                             menu.open(
@@ -753,6 +758,9 @@ private val TRACK_TITLE_INDENT = 12.s + 38.s + 12.s
 /** How far a movement stands in under its work's heading. */
 private val MOVEMENT_INDENT = 28.s
 
+/** The opacity of a track that does not play on this TV, as the Apple TV dims one. */
+private const val NOT_HERE_ALPHA = 0.4f
+
 @Composable
 private fun TrackRow(
     number: Int,
@@ -761,6 +769,7 @@ private fun TrackRow(
     title: String,
     subtitle: String?,
     level: SongLevel,
+    playsHere: Boolean,
     onClick: () -> Unit,
     onMenu: () -> Unit,
     modifier: Modifier,
@@ -771,7 +780,7 @@ private fun TrackRow(
         contentAlignment = Alignment.CenterStart,
         modifier = modifier.fillMaxWidth().heldOkMenu(onMenu).padding(horizontal = 12.s, vertical = 10.s),
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.graphicsLayer { alpha = if (playsHere) 1f else NOT_HERE_ALPHA }, verticalAlignment = Alignment.CenterVertically) {
             if (level == SongLevel.Movement) Spacer(Modifier.width(MOVEMENT_INDENT))
             Text(number.toString(), style = ui(PAGE_TEXT), color = Color.White.copy(alpha = 0.45f), textAlign = TextAlign.End, modifier = Modifier.width(38.s))
             Spacer(Modifier.width(12.s))

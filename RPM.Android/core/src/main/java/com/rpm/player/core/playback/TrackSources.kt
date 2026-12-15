@@ -11,6 +11,7 @@ import androidx.media3.common.MimeTypes
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.util.UnstableApi
 import com.rpm.player.core.cloud.CloudTrack
+import com.rpm.player.core.cloud.LinkedState
 import androidx.media3.datasource.DataSource
 import androidx.media3.datasource.DataSpec
 import androidx.media3.datasource.HttpDataSource
@@ -155,19 +156,49 @@ class TrackSources(
                         "&t=" + Uri.encode(PeerWire.mediaTicket(token, PeerWire.TRACK_ROUTE, ref.rpmId)),
                 )
             }
-            TrackSource.Cloud -> streamLinks.resolveBlocking(ref, kilobits = rates.getOrPut(ref.mediaId) { asked(ref) })
+            TrackSource.Cloud -> cloudLink(ref)
             is TrackSource.Local -> StreamLink(Uri.fromFile(source.file).toString())
             is TrackSource.Bundled -> StreamLink("asset:///" + source.asset)
         }
     }
 
+    /**
+     * The signed address of [ref] in the cloud. A linked track that does not play here is refused before anything is
+     * signed, and one the cloud will not sign is refused with the cloud's reason. Both throw [LinkedNotPlayed], which
+     * names the track, so the playback service can say why and pass over it.
+     */
+    private fun cloudLink(ref: TrackRef): StreamLink {
+        val row = catalogued(ref)
+        linkedRefusal(ref, row)?.let { throw LinkedNotPlayed(ref.mediaId, it, row?.provider) }
+        return try {
+            streamLinks.resolveBlocking(ref, kilobits = rates.getOrPut(ref.mediaId) { asked(ref, row) })
+        } catch (e: com.rpm.player.core.cloud.ApiException.LinkedRefused) {
+            throw LinkedNotPlayed(ref.mediaId, PlaybackFailure.linked(e.refusal), row?.provider)
+        }
+    }
+
+    /** Why the linked track [row] does not play on this device as far as its catalogue row says, or null: for the
+     * track lists, which dim it, and the downloads, which leave out one that does not decode. See the companion's
+     * [linkedRefusal]. */
+    fun refusalOf(row: CloudTrack): PlaybackFailure? = linkedRefusal(row, extension, refusedHere = false)
+
+    /** Why the linked track [ref] does not play here, before anything is signed, or null. See the companion's
+     * [linkedRefusal]; a track whose original the decoder refused here ([undecodable]) counts as not decoding. */
+    private fun linkedRefusal(ref: TrackRef, row: CloudTrack?): PlaybackFailure? =
+        row?.let { linkedRefusal(it, extension, refusedHere = ref.mediaId in found) }
+
     /** The rate to ask the cloud for [ref]: the setting, or the top AAC rung when this device does not decode the
-     * original. A row the app has not loaded says nothing, and the original is asked for; the decoder then finds out. */
-    private fun asked(ref: TrackRef): Int {
+     * original. A row the app has not loaded says nothing, and the original is asked for; the decoder then finds out.
+     *
+     * A linked track is always asked for as the original: the cloud has no other copy of it, and answers with the
+     * original whatever is asked. Asked at a lower rate, the answer (rate 0) would read as a stand-in for that rate, and
+     * [StreamLinks] would sign it again every two minutes. */
+    private fun asked(ref: TrackRef, row: CloudTrack?): Int {
+        if (row?.isLinked == true) return AudioLadder.ORIGINAL
         val setting = rate.kilobits
         if (setting != AudioLadder.ORIGINAL) return setting
         val decodes = ref.mediaId !in found &&
-            catalogued(ref)?.let { decodesOriginal(it.tags?.extension?.takeIf(String::isNotBlank) ?: it.relativePath, it.tags?.codecDescription, extension) } != false
+            row?.let { decodesOriginal(it, extension) } != false
         return AudioLadder.asked(setting, decodes)
     }
 
@@ -233,6 +264,24 @@ class TrackSources(
         /** Whether this TV can decode the computer's file: its container, and, for ALAC, AC-3 or E-AC-3, only with the
          * FFmpeg [extension]. A track that does not play here plays from the cloud's AAC instead. */
         fun playsHere(track: PeerTrack, extension: Boolean): Boolean = decodesOriginal(track.path, track.codec, extension)
+
+        /** Whether this device decodes a catalogue row's original: by its file type (the tag, else its path) and its
+         * codec. */
+        fun decodesOriginal(row: CloudTrack, extension: Boolean): Boolean =
+            decodesOriginal(row.tags?.extension?.takeIf(String::isNotBlank) ?: row.relativePath, row.tags?.codecDescription, extension)
+
+        /**
+         * Why the linked track [row] does not play on this device, known before anything is signed, or null when it
+         * may play (or is not linked). Its provider needs a new sign-in, or its format does not decode here: a linked
+         * file has no copy made by rpm, so there is no AAC copy to fall back on. [refusedHere] says the decoder already
+         * refused it on this device. The track lists, the downloads and the player all ask this, so they agree.
+         */
+        fun linkedRefusal(row: CloudTrack, extension: Boolean, refusedHere: Boolean): PlaybackFailure? {
+            if (!row.isLinked) return null
+            if (row.state == LinkedState.NeedsSignin) return PlaybackFailure.LinkedNeedsSignin
+            if (refusedHere || !decodesOriginal(row, extension)) return PlaybackFailure.LinkedNotHere
+            return null
+        }
 
         /**
          * Whether this device decodes an original file as it is, without a copy made by the cloud: the iPhone's

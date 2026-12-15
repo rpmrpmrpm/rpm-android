@@ -495,10 +495,12 @@ fun PlayerScreen(
         }
 
         // A failure is shown where the keys would be, while they are hidden. A station that is reconnecting
-        // says so in its lines instead.
-        if (nowPlaying?.failed == true && nowPlaying.station?.reconnecting != true && !shown) {
+        // says so in its lines instead. The player's own reason (a linked file that does not play here) comes before
+        // its error.
+        val trouble = nowPlaying?.trouble
+        if ((trouble != null || nowPlaying?.failed == true) && nowPlaying?.station?.reconnecting != true && !shown) {
             Text(
-                stringResource(R.string.Rpm_Playback_Failed),
+                trouble ?: stringResource(R.string.Rpm_Playback_Failed),
                 style = ui(14.ts),
                 color = Color(0xFFFF8A80),
                 modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 44.px),
