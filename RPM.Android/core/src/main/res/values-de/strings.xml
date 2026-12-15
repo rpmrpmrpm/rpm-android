@@ -1058,6 +1058,39 @@
     <!-- Label of the Delete submenu in the library table when more than one row is selected. -->
     <string name="Delete_MenuSelected">Auswahl löschen</string>
 
+    <!-- Delete submenu entry, dialog title and confirm button, shown only for files kept in their current location (outside the library folder): remove the tracks from the collection and leave the files where they are. -->
+    <string name="Delete_RemoveKept">Aus der Sammlung entfernen</string>
+
+    <!-- Confirmation for "Remove from collection" on one track kept in its current location, with no copy in rpm cloud. {0} is the track title. -->
+    <string name="TrackDelete_RemoveKept">„%1$s“ aus deiner Sammlung entfernen? Die Datei bleibt an ihrem Ort auf diesem Computer.</string>
+
+    <!-- Confirmation for "Remove from collection" on one track kept in its current location that is also in rpm cloud. {0} is the track title. -->
+    <string name="TrackDelete_RemoveKeptCloud">„%1$s“ aus deiner Sammlung entfernen? Die Datei bleibt an ihrem Ort auf diesem Computer, und die rpm-Cloud-Kopie wird auf allen mit diesem Konto angemeldeten Geräten gelöscht.</string>
+
+    <!-- Confirmation for "Remove from collection" on an album whose files are kept in their current location, with no copy in rpm cloud. {0} is the album name. -->
+    <string name="AlbumDelete_RemoveKept">„%1$s“ aus deiner Sammlung entfernen? Die Dateien bleiben an ihrem Ort auf diesem Computer.</string>
+
+    <!-- Confirmation for "Remove from collection" on an album whose files are kept in their current location and that is also in rpm cloud. {0} is the album name. -->
+    <string name="AlbumDelete_RemoveKeptCloud">„%1$s“ aus deiner Sammlung entfernen? Die Dateien bleiben an ihrem Ort auf diesem Computer, und die rpm-Cloud-Kopie wird auf allen mit diesem Konto angemeldeten Geräten gelöscht.</string>
+
+    <!-- Confirmation for "Remove from collection" on several tracks kept in their current location, none of them in rpm cloud. {0} is the number of tracks. -->
+    <string name="TrackDelete_ManyRemoveKept">%1$s Titel aus deiner Sammlung entfernen? Die Dateien bleiben an ihrem Ort auf diesem Computer.</string>
+
+    <!-- Confirmation for "Remove from collection" on several tracks kept in their current location, some of them in rpm cloud. {0} is the number of tracks. -->
+    <string name="TrackDelete_ManyRemoveKeptCloud">%1$s Titel aus deiner Sammlung entfernen? Die Dateien bleiben an ihrem Ort auf diesem Computer, und ihre rpm-Cloud-Kopien werden auf allen mit diesem Konto angemeldeten Geräten gelöscht.</string>
+
+    <!-- Library settings, import card: shown when some tracks kept in their current location (outside the library folder) are hidden because their drive is not connected. {0} is the number of tracks, 2 or more. A "Remove from collection" button follows. -->
+    <string name="Settings_KeptOffline">%1$s Titel, die an ihrem aktuellen Ort bleiben, werden nicht angezeigt, weil ihr Laufwerk nicht verbunden ist. Sie werden wieder angezeigt, sobald das Laufwerk verbunden ist.</string>
+
+    <!-- The same line as Settings_KeptOffline, for exactly one track. -->
+    <string name="Settings_KeptOfflineOne">1 Titel, der an seinem aktuellen Ort bleibt, wird nicht angezeigt, weil sein Laufwerk nicht verbunden ist. Er wird wieder angezeigt, sobald das Laufwerk verbunden ist.</string>
+
+    <!-- Confirmation after "Remove from collection" under Settings_KeptOffline. {0} is the number of tracks, 2 or more. -->
+    <string name="Settings_KeptOfflineRemove">%1$s Titel, die rpm nicht erreicht, aus deiner Sammlung entfernen? Die Dateien werden nicht verändert.</string>
+
+    <!-- The same confirmation as Settings_KeptOfflineRemove, for exactly one track. -->
+    <string name="Settings_KeptOfflineRemoveOne">1 Titel, den rpm nicht erreicht, aus deiner Sammlung entfernen? Die Datei wird nicht verändert.</string>
+
     <!-- Delete submenu entry, dialog title and confirm button: move the files on this computer to the Trash and leave the cloud copy alone. -->
     <string name="Delete_Local">Lokale Dateien löschen</string>
 
@@ -3024,7 +3057,9 @@
     <!-- Shown in place of the author's name on a review, comment or wall post whose account was deleted. -->
     <string name="Community_DeletedUser">Gelöschter Nutzer</string>
     <string name="Profile_DataFolder">App-Daten</string>
-    <string name="Profile_DataFolderDetail">Hier liegen deine Einstellungen, der Artwork-Cache und deine Anmeldung. Deine Musik nicht: Die bleibt in deinem Musikordner.</string>
+
+    <!-- Settings > Profile > App data: line under the heading, above the folder path. The music can be in the music folder or kept in its own location, so the line does not say where it is. -->
+    <string name="Profile_DataFolderDetail">Hier liegen deine Einstellungen, der Artwork-Cache und deine Anmeldung. Deine Musik wird hier nicht gespeichert.</string>
     <string name="Profile_ShowFolder">Ordner anzeigen</string>
 
     <!-- Settings, Profile page: title of the card for downloaded lookup data. -->
@@ -3476,6 +3511,12 @@
     <string name="Library_SongsAndTime">%1$s Titel, %2$s Minuten</string>
     <string name="Library_SongsAndTimeOne">1 Titel, %2$s Minuten</string>
 
+    <!-- Album list, under a record's cover: the song count and a running time of one minute. -->
+    <string name="Library_SongsAndMinuteOne">%1$s Titel, 1 Minute</string>
+
+    <!-- Album list, under a record's cover: one song with a running time of one minute. -->
+    <string name="Library_SongAndMinuteOne">1 Titel, 1 Minute</string>
+
     <!-- Heading of the central library panel, over all three of its views. -->
     <string name="Library_Title">Musiksammlung</string>
 
@@ -3785,6 +3826,18 @@
     <!-- macOS, under the system's question about the local network. Written into the Mac bundle by scripts/infoplist_strings.py (Info.plist and InfoPlist.strings), not read by the app. -->
     <string name="Mac_LocalNetworkUsage">rpm sucht in Ihrem Netzwerk nach anderen Computern, damit Sie Bibliotheken teilen können, und nach Google-Cast-Lautsprechern für die Wiedergabe.</string>
 
+    <!-- Linux, the kind of app, shown under or beside the name "rpm" in the app menu (GenericName in the .desktop file). Written by scripts/gen_linux_desktop.py, not read by the app. -->
+    <string name="Linux_GenericName">Musikplayer</string>
+
+    <!-- Linux, one line about the app: the tooltip in the app menu (Comment in the .desktop file) and the summary in the Snap Store, Flathub and software centres (AppStream). At most 35 characters is best, no full stop. Written by scripts/gen_linux_desktop.py, not read by the app. -->
+    <string name="Linux_Summary">Ein Musikplayer für Ihre eigene Musik</string>
+
+    <!-- Linux, the paragraph that describes the app in the Snap Store, Flathub and software centres (AppStream description). Written by scripts/gen_linux_desktop.py, not read by the app. -->
+    <string name="Linux_Description">rpm spielt die Musik, die Ihnen gehört: die Dateien auf diesem Computer, auf einem anderen Ihrer Computer oder einem NAS, und Ihre rpm-Bibliothek in der Cloud. Es zeigt Ihre Sammlung als Platten auf einer Albumwand, findet die Angaben, Cover und Songtexte Ihrer Alben und hält Ihre Bibliothek mit den rpm-Apps auf Ihrem Telefon und Fernseher abgeglichen.</string>
+
+    <!-- Linux, search words for the app menu (Keywords in the .desktop file): words separated by ';', with a ';' at the end. Written by scripts/gen_linux_desktop.py, not read by the app. -->
+    <string name="Linux_Keywords">Musik;Player;Audio;Album;Sammlung;Bibliothek;</string>
+
     <!-- Small link under a Wikipedia text (track info pane, album, artist and genre pages, the phone's album and artist sheets): the licence the text is shared under. Opens the licence. A licence name, the same in every language. -->
     <string name="Wikipedia_Licence">CC BY-SA 4.0</string>
 
@@ -3911,17 +3964,29 @@
     <!-- Import pane: caption under the animation while a copy-import is running. -->
     <string name="Queue_ImportingCopy">Ausgewählte Dateien werden in deine Sammlung kopiert</string>
 
+    <!-- Import pane: caption under the animation while an import that keeps the files in their current location is running. -->
+    <string name="Queue_ImportingKeep">Ausgewählte Dateien werden zu deiner Sammlung hinzugefügt</string>
+
     <!-- Settings > Collection: title of the card choosing move vs copy on import. -->
     <string name="Settings_ImportAction">Dateien importieren</string>
 
     <!-- Settings > Collection: hint under the import-action picker. -->
-    <string name="Settings_ImportActionHint">Was mit deinen Originaldateien passiert, wenn die Import-Warteschlange zu deiner Sammlung hinzukommt.</string>
+    <string name="Settings_ImportActionHint">Was mit deinen Originaldateien passiert, wenn die Import-Warteschlange zu deiner Sammlung hinzukommt. Eine Änderung gilt nur für Musik, die danach hinzukommt.</string>
 
     <!-- Settings > Collection: import-action option, the default. -->
-    <string name="Settings_ImportActionMove">In die Sammlung verschieben</string>
+    <string name="Settings_ImportActionMove">In den Ordner der Sammlung verschieben</string>
 
     <!-- Settings > Collection: import-action option for read-only sources. -->
     <string name="Settings_ImportActionCopy">Kopieren und die Originale an Ort und Stelle lassen</string>
+
+    <!-- Settings > Collection: import-action option. The files are added to the collection where they are and are never moved. -->
+    <string name="Settings_ImportActionKeep">An ihrem aktuellen Ort lassen</string>
+
+    <!-- Settings > Collection: checkbox under 'Keep them in their current location'. On by default. -->
+    <string name="Settings_ImportActionKeepTags">Tags in diese Dateien schreiben</string>
+
+    <!-- Settings > Collection: hint under 'Write tags into these files'. -->
+    <string name="Settings_ImportActionKeepTagsHint">Wenn das aus ist, schreibt rpm nichts in diese Dateien. Deine Änderungen bleiben in rpm gespeichert.</string>
 
     <!-- Tooltip on the album marker beside an album-wide field in the per-file editor, when it is off: pressing it writes the value to every track on the record instead of this file alone. -->
     <string name="Edit_ApplyToAlbum">Auf das ganze Album anwenden</string>
@@ -6813,10 +6878,10 @@
     <string name="Wizard_SkipForNow">Vorerst überspringen</string>
 
     <!-- Setup wizard step 1 heading. -->
-    <string name="Wizard_FolderTitle">Wo soll deine Musik liegen?</string>
+    <string name="Wizard_FolderTitle">Wo soll deine Sammlung liegen?</string>
 
     <!-- Setup wizard step 1, line under the heading. -->
-    <string name="Wizard_FolderBody">Wähle einen leeren Ordner, und rpm kümmert sich um den Rest. Alles, was du importierst, wird darin benannt und geordnet, damit deine Sammlung immer aufgeräumt bleibt.</string>
+    <string name="Wizard_FolderBody">Wähle einen leeren Ordner. Hier speichert rpm die Datenbank deiner Musik, und wenn du möchtest, werden hier deine Musikdateien benannt und geordnet.</string>
 
     <!-- Setup wizard step 1, the picker row before a folder is picked. -->
     <string name="Wizard_NoFolderChosen">Kein Ordner gewählt</string>
@@ -6825,7 +6890,7 @@
     <string name="Wizard_ImportTitle">Importiere deine Musik</string>
 
     <!-- Setup wizard step 2, line under the heading, before a source is chosen. -->
-    <string name="Wizard_ImportBody">Deine Musik liegt schon woanders? Kein Problem! Wähle den Ordner, in dem sie liegt, und rpm liest sie, prüft sie und legt sie ordentlich in deiner Sammlung ab.</string>
+    <string name="Wizard_ImportBody">Deine Musik liegt schon woanders? Kein Problem! Wähle den Ordner, in dem sie liegt, und rpm liest sie, prüft sie und fügt sie deiner Sammlung hinzu.</string>
 
     <!-- Setup wizard step 2, the scan strip over the review. -->
     <string name="Wizard_ScanSummary">%1$s Dateien, %2$s Alben, %3$s einzelne Titel</string>
@@ -6840,10 +6905,13 @@
     <string name="Wizard_OriginalsHeading">Die Originaldateien</string>
 
     <!-- Setup wizard step 2, move option. One copy of every record, in the collection. -->
-    <string name="Wizard_OriginalsMove">In die Sammlung verschieben</string>
+    <string name="Wizard_OriginalsMove">In den Ordner der Sammlung verschieben</string>
 
     <!-- Setup wizard step 2, copy option. -->
     <string name="Wizard_OriginalsCopy">Kopieren, Originale bleiben liegen</string>
+
+    <!-- Setup wizard step 2, keep option. The files are added to the collection where they are and are never moved. -->
+    <string name="Wizard_OriginalsKeep">An ihrem aktuellen Ort lassen</string>
 
     <!-- Setup wizard step 2, heading over the destination grid. It shows the collection the import will build. -->
     <string name="Wizard_PlanHeading">Musiksammlung</string>
@@ -6944,7 +7012,7 @@
     <!-- Setup wizard step 2, review: shown where a chosen folder's path goes, when the source is the tracks that ship with the app. -->
     <string name="Wizard_StarterSource">Drei Titel von rpm</string>
 
-    <!-- Setup wizard step 2, destination grid: the folder a file lands in, relative to the collection. -->
+    <!-- Setup wizard step 2, destination grid: the folder a file lands in, relative to the collection. With the keep option, the folder the file is in now. -->
     <string name="Wizard_PlanFolder">Ordner</string>
 
     <!-- Setup wizard step 2, destination grid: what the file will be called. -->
@@ -6962,6 +7030,12 @@
     <!-- Setup wizard step 2 press button, Copy, when some files are not identified. -->
     <string name="Wizard_ImportCopyUnknown">%1$s Dateien in die Sammlung kopieren (%2$s als Unbekannter Interpret)</string>
 
+    <!-- Setup wizard step 2 press button when Keep is chosen. -->
+    <string name="Wizard_ImportKeep">%1$s Dateien zur Sammlung hinzufügen</string>
+
+    <!-- Setup wizard step 2 press button, Keep, when some files are not identified. -->
+    <string name="Wizard_ImportKeepUnknown">%1$s Dateien zur Sammlung hinzufügen (%2$s als Unbekannter Interpret)</string>
+
     <!-- Setup wizard step 2, under the Folder layout heading, above the template choices. -->
     <string name="Wizard_LayoutHint">Wie soll deine Sammlung aufgebaut sein? Wähle die Ordnerstruktur, die am besten zu dir passt.</string>
 
@@ -6970,6 +7044,9 @@
 
     <!-- Setup wizard step 2, under the Music collection heading, above the destination grid. -->
     <string name="Wizard_PlanHint">Hier siehst du, wie deine Musiksammlung zu Beginn aussehen wird.</string>
+
+    <!-- Setup wizard step 2, under the Music collection heading, when Keep them in their current location is chosen. The grid then shows each file where it is now. -->
+    <string name="Wizard_PlanHintKeep">Deine Dateien bleiben, wo sie sind. Diese Dateien werden deiner Sammlung hinzugefügt.</string>
 
     <!-- Tooltip on the cloud mark in the import queue. -->
     <string name="QueueDup_InCloud">In deiner rpm-Cloud, ohne Datei auf diesem Computer. Beim Import landet die Datei hier.</string>
@@ -8156,24 +8233,6 @@
     <!-- Setup wizard, first launch: the button under the welcome that goes on to step 1. -->
     <string name="Wizard_Continue">Weiter</string>
 
-    <!-- The note shown once to an account marked as a closed beta tester: its heading. -->
-    <string name="Beta_WelcomeTitle">Danke, dass du bei der geschlossenen Beta dabei bist!</string>
-
-    <!-- The beta welcome: the first paragraph, under the heading. -->
-    <string name="Beta_WelcomeIntro">Wir freuen uns riesig, dass du dabei bist! Du gehörst zu den allerersten, die rpm benutzen, und damit baust du es mit uns.</string>
-
-    <!-- The beta welcome: the small heading over its three points. -->
-    <string name="Beta_WelcomeWhatHeading">Worum es in der geschlossenen Beta geht</string>
-
-    <!-- The beta welcome, first point: what testers are asked to do. -->
-    <string name="Beta_WelcomeUse">Bring deine eigene Sammlung in rpm und mach es zu deinem Musikplayer. Rippe deine CDs, nimm deine Platten auf oder importiere deine Dateien. Ganz wie du willst!</string>
-
-    <!-- The beta welcome, second point: reporting back. -->
-    <string name="Beta_WelcomeTell">Etwas ist kaputt, fehlt oder funktioniert richtig gut? Sag es uns! Du sprichst direkt mit den Leuten, die rpm bauen, und dein Feedback entscheidet, woran wir als Nächstes arbeiten.</string>
-
-    <!-- The beta welcome, third point: what testers get. -->
-    <string name="Beta_WelcomeGet">Als Dankeschön bekommst du rpm für das iPhone mit 100 GB in der rpm-Cloud und alle Supporter-Vorteile. rpm für Android TV ist fast fertig, und du bekommst es zuerst!</string>
-
     <!-- First-run hint beside the import pane, after Import was pressed. Asks for the pane to be closed again. -->
     <string name="Coach_ImportSources">Du kannst auswählen, ob du aus einem Ordner, von deiner CD, einer Schallplatte oder einer DVD importierst. Danach findest du die Veröffentlichung über die Katalognummer, den Barcode oder Titel und Künstler. Einfach, oder? Für jetzt schließen wir diesen Bereich.</string>
 
@@ -8579,6 +8638,12 @@
     <!-- Import from another app: shown on the summary and while importing playlist files. -->
     <string name="Migration_KeepsOriginalsPlaylists">rpm kopiert die Musik und lässt die Originale und die Playlist-Dateien, wo sie sind.</string>
 
+    <!-- Import from another app: shown on the summary and while importing, when the files are kept in their current location and tags are written into them. -->
+    <string name="Migration_KeepsOriginalsInPlace">rpm fügt Ihre Musik dort hinzu, wo sie ist, und schreibt Tags in die Dateien. Nichts wird verschoben oder entfernt.</string>
+
+    <!-- Import from another app: shown on the summary and while importing, when the files are kept in their current location and nothing is written into them. -->
+    <string name="Migration_KeepsOriginalsInPlaceUntagged">rpm fügt Ihre Musik dort hinzu, wo sie ist. Nichts wird geändert, verschoben oder entfernt.</string>
+
     <!-- Import from another app: heading above the choice of this computer or the cloud. -->
     <string name="Migration_WhereKicker">Wohin</string>
 
@@ -8608,6 +8673,24 @@
 
     <!-- Import from another app: shown under 'Cloud only' when not signed in. -->
     <string name="Migration_CloudSignInNeeded">Melden Sie sich bei Ihrem rpm-Konto an, um in die rpm-Cloud zu importieren.</string>
+
+    <!-- Import from another app: heading before the choice to copy the files or keep them in their current location. -->
+    <string name="Migration_FilesKicker">Dateien</string>
+
+    <!-- Import from another app: files choice. The files are copied into the rpm library folder. -->
+    <string name="Migration_FilesCopy">Kopieren</string>
+
+    <!-- Import from another app: files choice. The files are added where they are and are never moved. -->
+    <string name="Migration_FilesKeep">Am aktuellen Ort lassen</string>
+
+    <!-- Import from another app: line beside the files choice when Copy is chosen. -->
+    <string name="Migration_FilesCopyHint">Kopien werden in Ihrem rpm-Mediathekordner gespeichert</string>
+
+    <!-- Import from another app: line beside the files choice when 'Keep in current location' is chosen for a library file or playlist files. -->
+    <string name="Migration_FilesKeepHint">Dateien werden dort hinzugefügt, wo sie sind, und nie verschoben</string>
+
+    <!-- Import from another app: line beside the files choice when 'Keep in current location' is chosen for a media server. The server's files that are on this computer stay where they are; the others are downloaded. -->
+    <string name="Migration_FilesKeepServerHint">Dateien, die dieser Computer öffnen kann, werden dort hinzugefügt, wo sie sind. Die anderen werden in Ihrem rpm-Mediathekordner gespeichert.</string>
 
     <!-- Import from another app: button on the summary. -->
     <string name="Migration_Start">Import starten</string>
@@ -8973,7 +9056,7 @@
     <string name="ExistingMusic_Organise">rpm ordnen lassen</string>
 
     <!-- Existing music dialog: explanation under the second choice. -->
-    <string name="ExistingMusic_OrganiseBody">rpm liest deine Musik und benennt und sortiert sie dann in eigene Ordner, wie alles, was du importierst. Geänderte Tags werden in die Dateien geschrieben.</string>
+    <string name="ExistingMusic_OrganiseBody">rpm liest deine Musik und benennt und sortiert sie dann in eigene Ordner. Geänderte Tags werden in die Dateien geschrieben.</string>
 
     <!-- Setup and Settings: status under a chosen folder with music, after Keep was chosen. -->
     <string name="Setup_HasMusicKept">Dieser Ordner enthält Musik. rpm lässt die Dateien, wie sie sind.</string>
@@ -9251,6 +9334,12 @@
     <!-- Cloud settings, Linked storage card: {0} is Linked_TrackCount, while rpm reads the folders. -->
     <string name="Linked_Scanning">%1$s (wird durchsucht)</string>
 
+    <!-- Cloud settings, Linked storage card: the line under Linked_TrackCount. {0} is how many of the provider's tracks are copies of files already on this computer. The library shows each of them once, as the local track. -->
+    <string name="Linked_Held">%1$s davon sind schon auf diesem Computer, du siehst sie nur einmal</string>
+
+    <!-- Cloud settings, Linked storage card: Linked_Held for exactly one track. -->
+    <string name="Linked_HeldOne">1 davon ist schon auf diesem Computer, du siehst ihn nur einmal</string>
+
     <!-- Cloud settings, Linked storage card: status of a provider that cannot be linked yet (Google Drive). -->
     <string name="Linked_ComingLater">Folgt später</string>
 
@@ -9391,4 +9480,10 @@
 
     <!-- Playback message for a linked track: the file was deleted or moved out of the chosen folders. {0} is the provider name. -->
     <string name="Linked_PlayMissing">Diese Datei ist nicht mehr in %1$s.</string>
+
+    <!-- Playback message on the phone and TV apps for a linked track: the provider refused rpm's sign-in. Linking is not in these apps, so the text points to the desktop app or the web app. {0} is the provider name. -->
+    <string name="Linked_PlayNeedsSigninElsewhere">Melde dich in rpm auf einem Computer oder im Web erneut bei %1$s an, um diesen Titel abzuspielen.</string>
+
+    <!-- Playback message on the phone and TV apps for a linked track whose file format the device does not decode (for example WMA). rpm has no other copy of a linked file to play instead. -->
+    <string name="Linked_PlayNotHere">Dieses Dateiformat kann auf diesem Gerät nicht abgespielt werden.</string>
 </resources>
