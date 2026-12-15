@@ -8611,6 +8611,9 @@
     <!-- Import from another app: error when the Plex account has no server that answers. -->
     <string name="Migration_PlexNoServer">No Plex server could be reached from here.</string>
 
+    <!-- Import from another app: text above the sign-in button of Plex and iBroadcast, where the button is the only thing on the page. {0} is the name of the app. -->
+    <string name="Migration_SignInFirst">Please sign in to your %1$s account below to start the import.</string>
+
     <!-- Import from another app: error after a refused sign-in. -->
     <string name="Migration_SignInFailed">The server did not accept the user name or password.</string>
 
@@ -9436,12 +9439,6 @@
     <!-- Folder picker of a linked storage account: title. {0} is the provider name. -->
     <string name="Linked_FoldersTitle">Folders in %1$s</string>
 
-    <!-- Folder picker of a linked storage account: text under the title. A selected folder includes every folder inside it. -->
-    <string name="Linked_FoldersIntro">rpm adds the music in the folders you select, and in every folder inside them.</string>
-
-    <!-- Folder picker of a linked storage account: heading of the folders that hold music. -->
-    <string name="Linked_Suggested">Folders with music</string>
-
     <!-- Folder picker of a linked storage account: heading of the folder tree. -->
     <string name="Linked_AllFolders">All folders</string>
 
@@ -9454,8 +9451,11 @@
     <!-- Folder picker of a linked storage account: shown beside a turning record while a folder is read. {0} is the folder's name, or the provider's name (OneDrive) for the whole drive. -->
     <string name="Linked_ReadingFolder">Reading %1$s</string>
 
-    <!-- Folder picker of a linked storage account: at the bottom when a folder inside a selected folder is deselected and rpm cannot select all the others in its place. {0} is the name of the selected folder around it. -->
+    <!-- Folder picker of a linked storage account: at the bottom when a folder inside a selected folder is deselected and the rpm server is too old to leave a folder out. {0} is the name of the selected folder around it. -->
     <string name="Linked_CannotLeaveOut">rpm can\'t leave out just this folder. Deselect %1$s, then select the folders you want.</string>
+
+    <!-- Folder picker of a linked storage account: at the bottom when one more folder inside a selected folder is deselected than rpm can leave out. {0} is a number. -->
+    <string name="Linked_LeaveOutLimit">You can leave out up to %1$s folders.</string>
 
     <!-- Settings, linked storage card: under a turning record while the list of linked accounts is read. -->
     <string name="Linked_Loading">Loading your linked storage</string>
@@ -9478,20 +9478,14 @@
     <!-- Folder picker of a linked storage account: the total at the bottom when a ticked folder could not be counted. -->
     <string name="Linked_CountFailed">The tracks could not be counted.</string>
 
-    <!-- Folder picker of a linked storage account: the total at the bottom when no folder is selected. -->
-    <string name="Linked_ReadsAll">No folder selected. rpm reads all folders.</string>
+    <!-- Folder picker of a linked storage account: at the bottom when no folder is selected, in place of the total. -->
+    <string name="Linked_ReadsNone">No folder selected, so rpm adds no music from here.</string>
 
     <!-- Folder picker of a linked storage account: the right pane when the chosen folder holds no audio files and no folders. -->
     <string name="Linked_FolderEmpty">No music in this folder.</string>
 
     <!-- Folder picker of a linked storage account: the right pane when the chosen folder could not be read. Shown with Linked_Retry. -->
     <string name="Linked_FolderFailed">This folder could not be read.</string>
-
-    <!-- Folder picker of a linked storage account: shown while the suggestions load (up to 10 seconds). -->
-    <string name="Linked_Looking">Looking for folders with music</string>
-
-    <!-- Folder picker of a linked storage account: the suggestions came back empty. -->
-    <string name="Linked_NoSuggestions">No folders with music found. Choose them below.</string>
 
     <!-- Folder picker of a linked storage account: a folder list could not be read. -->
     <string name="Linked_FoldersFailed">The folders could not be loaded.</string>
