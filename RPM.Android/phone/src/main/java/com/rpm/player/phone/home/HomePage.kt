@@ -492,13 +492,14 @@ private suspend fun readStationPicture(context: Context, images: ImageLoader, ad
 
 /**
  * A wide picture made into a card's photograph [width] by [height] pixels without losing its sides: the picture whole
- * across the width, [top] pixels from the top, on a field of one colour that fills the rest of the card. The colour is
+ * across the width from the card's top, under the status bar as a photograph on any other card is, on a field of one
+ * colour that fills the rest of the card. The colour is
  * the average of the picture's edge, where a banner picture has its background, so the picture seems to go on into it.
  * The picture's foot fades into the field, and the card's blur toward its foot then runs on from there. A station
  * group's page draws its banner picture so: cut to fill a card this shape, a picture with the group's name written
  * across it would lose the ends of the name. Null where it could not be read.
  */
-private suspend fun readWholePicture(context: Context, images: ImageLoader, address: String, width: Int, height: Int, top: Int): Bitmap? {
+private suspend fun readWholePicture(context: Context, images: ImageLoader, address: String, width: Int, height: Int): Bitmap? {
     if (width <= 0 || height <= 0) return null
     val request = ImageRequest.Builder(context).data(address).size(width, height).scale(Scale.FIT).allowHardware(false).build()
     val picture = (images.execute(request) as? SuccessResult)?.image?.toBitmap() ?: return null
@@ -509,8 +510,8 @@ private suspend fun readWholePicture(context: Context, images: ImageLoader, addr
         val canvas = android.graphics.Canvas(made)
         canvas.drawColor(field)
         val tall = picture.height * width / picture.width
-        val foot = top + tall
-        canvas.drawBitmap(picture, null, android.graphics.Rect(0, top, width, foot), android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG))
+        val foot = tall
+        canvas.drawBitmap(picture, null, android.graphics.Rect(0, 0, width, foot), android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG))
         // The field's colour over the picture's foot, from nothing to whole, so the picture has no hard lower edge.
         val fadeFrom = foot - (tall * PICTURE_FADE).toInt()
         val fade = android.graphics.Paint().apply {
@@ -598,7 +599,7 @@ private const val DWELL_MS = 7_000L
  * Cards across the top of the page, one screen wide. They are swiped one card at a time, with a dot under them
  * for each card. The card in front sets the page's colours.
  *
- * @param wholePicture draws a station's card picture whole across the card under the status bar, over a field of its
+ * @param wholePicture draws a station's card picture whole across the card from its top, over a field of its
  * colours ([readWholePicture]), instead of cut to fill the card. A station group's page asks for this for its banner.
  */
 @Composable
@@ -718,7 +719,7 @@ internal fun Banner(
                     onRoom = { room, here -> if (here) rooms[card] = room else if (rooms[card] === room) rooms.remove(card) },
                     onDress = onDress, onReady = onReady, actions = actions, stationWords = stationWords,
                     cardPicture = (cards[card] as? BannerCard.OfStation)?.station?.let { stationPicture?.invoke(it) },
-                    wholeFrom = if (wholePicture) statusBar else null,
+                    whole = wholePicture,
                 )
             }
             BannerReflections(pager, cards.size, runOffs, rooms, plate, mirror, pull, platePx)
@@ -786,7 +787,7 @@ private fun BannerCardView(
     actions: HomeActions,
     stationWords: ((RadioStation) -> BannerWords)?,
     cardPicture: String?,
-    wholeFrom: Dp? = null,
+    whole: Boolean = false,
 ) {
     val album = (card as? BannerCard.OfAlbum)?.album
     val list = (card as? BannerCard.OfList)?.list
@@ -805,8 +806,8 @@ private fun BannerCardView(
             // Read once the frame is known, as a photograph is cut, at the size the banner reads it ahead.
             if (scene == null) return@produceState
             value = with(density) {
-                if (wholeFrom != null) {
-                    readWholePicture(context, images, cardPicture, width.roundToPx(), plate.roundToPx(), wholeFrom.roundToPx())
+                if (whole) {
+                    readWholePicture(context, images, cardPicture, width.roundToPx(), plate.roundToPx())
                 } else {
                     readStationPicture(context, images, cardPicture, width.roundToPx(), plate.roundToPx())
                 }
