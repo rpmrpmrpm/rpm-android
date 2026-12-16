@@ -4000,16 +4000,16 @@
     <!-- Settings > Collection: hint under the import-action picker. -->
     <string name="Settings_ImportActionHint">Was mit deinen Originaldateien passiert, wenn die Import-Warteschlange zu deiner Sammlung hinzukommt. Eine Änderung gilt nur für Musik, die danach hinzukommt.</string>
 
-    <!-- Settings > Collection: import-action option, the default. -->
+    <!-- Settings > Collection: import-action option. The files are moved into the collection folder. -->
     <string name="Settings_ImportActionMove">In den Ordner der Sammlung verschieben</string>
 
-    <!-- Settings > Collection: import-action option for read-only sources. -->
+    <!-- Settings > Collection: import-action option, the default. Also the right choice for read-only sources. -->
     <string name="Settings_ImportActionCopy">Kopieren und die Originale an Ort und Stelle lassen</string>
 
     <!-- Settings > Collection: import-action option. The files are added to the collection where they are and are never moved. -->
     <string name="Settings_ImportActionKeep">An ihrem aktuellen Ort lassen</string>
 
-    <!-- Settings > Collection: checkbox under 'Keep them in their current location'. On by default. -->
+    <!-- Settings > Collection: checkbox under 'Keep them in their current location'. Off by default. -->
     <string name="Settings_ImportActionKeepTags">Tags in diese Dateien schreiben</string>
 
     <!-- Settings > Collection: hint under 'Write tags into these files'. -->

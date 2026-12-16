@@ -4000,16 +4000,16 @@
     <!-- Settings > Collection: hint under the import-action picker. -->
     <string name="Settings_ImportActionHint">What happens to your original files when the import queue is added to your collection. A change applies only to music added after it.</string>
 
-    <!-- Settings > Collection: import-action option, the default. -->
+    <!-- Settings > Collection: import-action option. The files are moved into the collection folder. -->
     <string name="Settings_ImportActionMove">Move them into the collection folder</string>
 
-    <!-- Settings > Collection: import-action option for read-only sources. -->
+    <!-- Settings > Collection: import-action option, the default. Also the right choice for read-only sources. -->
     <string name="Settings_ImportActionCopy">Copy them, leaving the originals where they are</string>
 
     <!-- Settings > Collection: import-action option. The files are added to the collection where they are and are never moved. -->
     <string name="Settings_ImportActionKeep">Keep them in their current location</string>
 
-    <!-- Settings > Collection: checkbox under 'Keep them in their current location'. On by default. -->
+    <!-- Settings > Collection: checkbox under 'Keep them in their current location'. Off by default. -->
     <string name="Settings_ImportActionKeepTags">Write tags into these files</string>
 
     <!-- Settings > Collection: hint under 'Write tags into these files'. -->
