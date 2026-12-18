@@ -8209,6 +8209,15 @@
     <!-- Setup wizard step 5, under the Data table picture. -->
     <string name="Wizard_LayoutTableDesc">Tous les titres en lignes et en colonnes, à trier et à modifier.</string>
 
+    <!-- Setup wizard, the cloud step heading. The step after the import, shown only to a signed-in account: the sync mode and linked storage. -->
+    <string name="Wizard_CloudTitle">Votre musique dans le cloud</string>
+
+    <!-- Setup wizard, the cloud step: the line under the heading, over the rpm cloud card and the Linked storage card. -->
+    <string name="Wizard_CloudBody">Envoyez votre musique sur le cloud rpm pour l\'écouter sur votre téléphone, votre téléviseur et dans votre navigateur. La musique que vous gardez dans Dropbox ou OneDrive peut être liée, et rpm la lit là où elle se trouve. Vous pouvez changer cela à tout moment dans les Réglages.</string>
+
+    <!-- Setup wizard, the cloud step: the line under the rpm cloud storage heading, over the three sync choices (Cloud_ModeNone, Cloud_ModeSelected, Cloud_ModeAll). -->
+    <string name="Wizard_CloudSyncHint">Choisissez la musique que rpm envoie depuis cet ordinateur.</string>
+
     <!-- Pegasus's Original room animation, one line under its name (setup wizard and Display settings). -->
     <string name="Wizard_RoomOriginalDesc">Des lumières douces qui dérivent et battent au rythme de la musique.</string>
 
@@ -8481,6 +8490,21 @@
 
     <!-- Web app, Settings, Sound: under Streaming quality, what the choices do. -->
     <string name="Web_QualityDetail">L’original est exactement tel qu’il a été envoyé. Un débit plus faible consomme moins de données.</string>
+
+    <!-- Web app setup, the phone step after the import: heading. -->
+    <string name="Web_SetupPhonesTitle">Installez rpm sur votre téléphone</string>
+
+    <!-- Web app setup, the phone step: the line under the heading, over the App Store and Google Play codes. -->
+    <string name="Web_SetupPhonesBody">Installez l\'app rpm sur votre iPhone ou votre téléphone Android et connectez-vous avec ce compte. La musique que vous envoyez ici s\'écoute aussi là-bas.</string>
+
+    <!-- Web app setup, the phone step: under the App Store button. -->
+    <string name="Web_SetupPhonesIos">Pour iPhone</string>
+
+    <!-- Web app setup, the phone step: under the Google Play button. -->
+    <string name="Web_SetupPhonesAndroid">Pour Android</string>
+
+    <!-- Web app setup, the phone step: under the two QR codes. Hidden on a phone screen, where only the store buttons show. -->
+    <string name="Web_SetupPhonesScan">Scannez un code avec l\'appareil photo de votre téléphone pour ouvrir la boutique d\'applications.</string>
 
     <!-- Add music window: the tile that imports a library from another music app. -->
     <string name="AddMusic_OtherApp">Depuis une autre app</string>

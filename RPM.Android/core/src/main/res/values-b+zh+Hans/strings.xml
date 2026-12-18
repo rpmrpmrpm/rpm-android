@@ -8209,6 +8209,15 @@
     <!-- Setup wizard step 5, under the Data table picture. -->
     <string name="Wizard_LayoutTableDesc">所有歌曲以行列呈现，便于排序和编辑。</string>
 
+    <!-- Setup wizard, the cloud step heading. The step after the import, shown only to a signed-in account: the sync mode and linked storage. -->
+    <string name="Wizard_CloudTitle">把音乐放到云端</string>
+
+    <!-- Setup wizard, the cloud step: the line under the heading, over the rpm cloud card and the Linked storage card. -->
+    <string name="Wizard_CloudBody">把音乐上传到 rpm 云端，就能在手机、电视和浏览器上播放。存放在 Dropbox 或 OneDrive 中的音乐可以关联，rpm 会直接从原处播放。你可以随时在设置中更改。</string>
+
+    <!-- Setup wizard, the cloud step: the line under the rpm cloud storage heading, over the three sync choices (Cloud_ModeNone, Cloud_ModeSelected, Cloud_ModeAll). -->
+    <string name="Wizard_CloudSyncHint">选择 rpm 从这台电脑上传哪些音乐。</string>
+
     <!-- Pegasus's Original room animation, one line under its name (setup wizard and Display settings). -->
     <string name="Wizard_RoomOriginalDesc">柔和的光随音乐飘动、律动。</string>
 
@@ -8481,6 +8490,21 @@
 
     <!-- Web app, Settings, Sound: under Streaming quality, what the choices do. -->
     <string name="Web_QualityDetail">原始文件与上传时完全相同。较低的比特率使用更少的数据。</string>
+
+    <!-- Web app setup, the phone step after the import: heading. -->
+    <string name="Web_SetupPhonesTitle">在手机上安装 rpm</string>
+
+    <!-- Web app setup, the phone step: the line under the heading, over the App Store and Google Play codes. -->
+    <string name="Web_SetupPhonesBody">在 iPhone 或安卓手机上安装 rpm 应用，并用这个账户登录。你在这里上传的音乐，在手机上也能播放。</string>
+
+    <!-- Web app setup, the phone step: under the App Store button. -->
+    <string name="Web_SetupPhonesIos">适用于 iPhone</string>
+
+    <!-- Web app setup, the phone step: under the Google Play button. -->
+    <string name="Web_SetupPhonesAndroid">适用于安卓</string>
+
+    <!-- Web app setup, the phone step: under the two QR codes. Hidden on a phone screen, where only the store buttons show. -->
+    <string name="Web_SetupPhonesScan">用手机相机扫描二维码，即可打开应用商店。</string>
 
     <!-- Add music window: the tile that imports a library from another music app. -->
     <string name="AddMusic_OtherApp">从其他应用导入</string>
