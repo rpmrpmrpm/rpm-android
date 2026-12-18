@@ -4,6 +4,7 @@ import com.rpm.player.core.net.Scripted
 import com.rpm.player.core.net.Scripted.Companion.partial
 import com.rpm.player.core.net.Scripted.Companion.whole
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
@@ -29,7 +30,9 @@ class ArtworkTest {
         val file = createTempDirectory("art").toFile().resolve("artist-artwork.json")
         val waited = mutableListOf<Long>()
         val artwork = Artwork(api.http, file, scope) { waited += it }
-        val told = async { withTimeout(5_000) { artwork.arrivals.first() } }
+        // Undispatched, so it subscribes now: arrivals has no replay, and the read below can finish
+        // without suspending, which would start a plain async only after the arrival was sent.
+        val told = async(start = CoroutineStart.UNDISPATCHED) { withTimeout(5_000) { artwork.arrivals.first() } }
 
         val first = artwork.said("Adele", "21")
         assertEquals(listOf("a"), first?.art?.backgrounds)

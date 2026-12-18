@@ -9,6 +9,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
@@ -77,7 +78,9 @@ class WorldPlaysTest {
     @Test fun aWholeReAskIsKeptAndTold() = runBlocking {
         val second = CompletableDeferred<Reply<RecordPlays>?>()
         val store = WorldPlays(scope) { Reply(answer, whole = false, later = second) }
-        val told = async { withTimeout(5_000) { store.arrivals.first() } }
+        // Undispatched, so it subscribes now: arrivals has no replay, and the read below can finish
+        // without suspending, which would start a plain async only after the arrival was sent.
+        val told = async(start = CoroutineStart.UNDISPATCHED) { withTimeout(5_000) { store.arrivals.first() } }
 
         assertEquals(first, store.plays(twentyOne))
         second.complete(Reply(more, whole = true, later = null))

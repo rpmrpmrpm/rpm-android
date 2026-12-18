@@ -5,6 +5,7 @@ import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
@@ -87,7 +88,9 @@ class DossiersTest {
         val dossiers = store(null, wait = {}) { _, _ ->
             if (asked.incrementAndGet() == 1) DossierAnswer(found, partial = true) else DossierAnswer(more, partial = false)
         }
-        val told = async { withTimeout(5_000) { dossiers.arrivals.first() } }
+        // Undispatched, so it subscribes now: arrivals has no replay, and the read below can finish
+        // without suspending, which would start a plain async only after the arrival was sent.
+        val told = async(start = CoroutineStart.UNDISPATCHED) { withTimeout(5_000) { dossiers.arrivals.first() } }
 
         assertEquals(found, dossiers.read(record) {})
         assertEquals(record.id, told.await())
