@@ -7336,6 +7336,21 @@
     <!-- Sign-in dialog error: Google or Apple sign-in was opened in the browser and not finished within 3 minutes. -->
     <string name="Login_BrowserTimedOut">Die Anmeldung im Browser wurde nicht abgeschlossen. Bitte erneut versuchen.</string>
 
+    <!-- Web sign-in card: the line over the Create account button. -->
+    <string name="Login_New">Neu bei rpm?</string>
+
+    <!-- Web sign-in and sign-up cards: the button in the password field that shows the password as text. -->
+    <string name="Login_Show">Anzeigen</string>
+
+    <!-- Web sign-in and sign-up cards: the same button while the password is shown; it hides it again. -->
+    <string name="Login_Hide">Ausblenden</string>
+
+    <!-- Web sign-in and sign-up cards: what a screen reader says for the Show button in the password field. -->
+    <string name="Login_ShowPassword">Passwort anzeigen</string>
+
+    <!-- Web sign-in and sign-up cards: what a screen reader says for the Hide button in the password field. -->
+    <string name="Login_HidePassword">Passwort ausblenden</string>
+
     <!-- Cloud settings status line. {0} is the reason, one of the Fault_ sentences. -->
     <string name="Cloud_SyncStopped">Synchronisierung angehalten. %1$s</string>
 
@@ -8376,6 +8391,51 @@
 
     <!-- Sign-up window: any other failure. -->
     <string name="SignUp_Failed">Das Konto konnte nicht erstellt werden. Bitte versuch es noch mal.</string>
+
+    <!-- Web sign-up card: the line under the title. -->
+    <string name="SignUp_Intro">Ein Konto für rpm auf deinem Computer, Telefon, Fernseher und im Web.</string>
+
+    <!-- Web sign-up card: the divider between the Apple and Google buttons and the email form. -->
+    <string name="SignUp_OrEmail">oder mit deiner E-Mail</string>
+
+    <!-- Web sign-up card: one rule of the password checklist under the password field. It is ticked while the password meets it. -->
+    <string name="SignUp_RuleLength">Mindestens 8 Zeichen</string>
+
+    <!-- Web sign-up card: one rule of the password checklist. -->
+    <string name="SignUp_RuleUpper">Ein Großbuchstabe</string>
+
+    <!-- Web sign-up card: one rule of the password checklist. -->
+    <string name="SignUp_RuleLower">Ein Kleinbuchstabe</string>
+
+    <!-- Web sign-up card: one rule of the password checklist. -->
+    <string name="SignUp_RuleNumber">Eine Ziffer</string>
+
+    <!-- Web sign-up card: read by screen readers after a checklist rule the password meets. -->
+    <string name="SignUp_RuleDone">(erfüllt)</string>
+
+    <!-- Web sign-up card: read by screen readers after a checklist rule the password does not meet yet. -->
+    <string name="SignUp_RuleNotYet">(noch nicht)</string>
+
+    <!-- Web sign-up card, under the Create account button. {0} is the link Shell_Terms, {1} is the link Shell_Privacy. -->
+    <string name="SignUp_Agree">Mit dem Erstellen eines Kontos stimmst du den %1$s und der %2$s zu.</string>
+
+    <!-- Web sign-up card, at the bottom, before the Sign in link. -->
+    <string name="SignUp_HaveAccount">Du hast schon ein Konto?</string>
+
+    <!-- Web sign-up card, the code step: the heading. -->
+    <string name="SignUp_CheckEmail">Schau in dein Postfach</string>
+
+    <!-- Web sign-up card, the code step, under the heading. {0} is the email address, shown in bold. -->
+    <string name="SignUp_CodeSentTo">Wir haben einen 6-stelligen Code an %1$s geschickt.</string>
+
+    <!-- Web sign-up card, the code step: the words before the Change email link. -->
+    <string name="SignUp_WrongAddress">Falsche Adresse?</string>
+
+    <!-- Web sign-up card, the code step: the link back to the form, with what was typed kept, to correct the address. -->
+    <string name="SignUp_ChangeEmail">E-Mail ändern</string>
+
+    <!-- Web sign-up card, the code step: the line over the Send a new code link. -->
+    <string name="SignUp_NoEmail">Keine E-Mail? Schau im Spam-Ordner nach.</string>
 
     <!-- Setup wizard step 2: opens the sign-up window. -->
     <string name="Wizard_AccountSignUp">Bei rpm registrieren</string>
