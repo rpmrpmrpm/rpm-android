@@ -15,7 +15,7 @@
 #
 # Media3 1.11.1's CMakeLists.txt for the FFmpeg extension, changed for rpm: the FFmpeg libraries and
 # headers are read from FFMPEG_ROOT/<abi> (what scripts/build-android-ffmpeg.sh installs, outside the
-# repo), not from an ffmpeg folder inside the source tree.
+# repo), not from an ffmpeg folder inside the source tree, and the library is linked for 16 KB pages.
 
 cmake_minimum_required(VERSION 3.21.0 FATAL_ERROR)
 
@@ -48,6 +48,10 @@ target_link_libraries(ffmpegJNI
                       PRIVATE avcodec
                       PRIVATE avutil
                       PRIVATE ${android_log_lib})
+
+# The NDK this repo uses (r27) aligns LOAD segments to 4 KB unless told otherwise. A library aligned to
+# 4 KB does not load on a device with 16 KB pages, and Google Play requires 16 KB for 64-bit libraries.
+target_link_options(ffmpegJNI PRIVATE "-Wl,-z,max-page-size=16384")
 
 # Needed for arm64-v8a from NDK 23.1.7779620 on (google/ExoPlayer#9933).
 if(ANDROID_ABI STREQUAL "arm64-v8a")
