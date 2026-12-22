@@ -9623,7 +9623,7 @@
     <string name="Upload_BackgroundTitle">Subiendo a la nube de rpm</string>
 
     <!-- iPhone: line under Upload_BackgroundTitle in the system progress notice. {0} tracks done, {1} in total. -->
-    <string name="Upload_BackgroundCount">%1$s de %2$s canciones</string>
+    <string name="Upload_BackgroundCount">%1$s de %2$s pistas</string>
 
     <!-- Phone apps: added in parentheses after the name of a playlist uploaded from the phone when rpm cloud already has a playlist with that name, for example 'Road trip (this phone)'. Lowercase, because it follows the name. -->
     <string name="Upload_PlaylistLabel">este teléfono</string>
