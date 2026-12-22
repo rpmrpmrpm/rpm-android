@@ -9640,6 +9640,24 @@
     <!-- Phone apps: line under Upload_LibraryTile, saying what the music library holds. -->
     <string name="Upload_LibraryTileLine">Titres achetés et titres synchronisés depuis un ordinateur</string>
 
+    <!-- Phone apps: on Upload_LibraryTile and in the upload picker when reading the phone's music library failed. Shown with Rpm_Library_Retry in the picker. -->
+    <string name="Upload_LibraryUnreadable">La bibliothèque musicale n\'a pas pu être lue.</string>
+
+    <!-- Phone apps, upload picker: the Albums and Songs tabs when the phone's music library has no songs at all. -->
+    <string name="Upload_LibraryNoSongs">La bibliothèque musicale de ce téléphone ne contient aucun titre.</string>
+
+    <!-- Phone apps, upload picker: the Playlists tab when the music library has no playlists. -->
+    <string name="Upload_NoPlaylists">La bibliothèque musicale de ce téléphone ne contient aucune playlist.</string>
+
+    <!-- Phone apps, upload picker: the Playlists tab when reading the music library's playlists failed. -->
+    <string name="Upload_PlaylistsUnreadable">Les playlists n\'ont pas pu être lues.</string>
+
+    <!-- Phone apps, Add music sheet: on Upload_FilesTile when the files or folders picked with the system's file picker could not be opened. -->
+    <string name="Upload_FilesUnreadable">Les fichiers choisis n\'ont pas pu être ouverts.</string>
+
+    <!-- Phone apps, Add music sheet: on Upload_FilesTile when the picked files and folders hold no audio that rpm cloud can store. -->
+    <string name="Upload_FilesNone">Aucun des fichiers choisis ne peut être envoyé.</string>
+
     <!-- Phone apps: on Upload_LibraryTile before the person has allowed access to the music library. -->
     <string name="Upload_LibraryAccess">rpm a besoin d\'accéder à votre bibliothèque musicale pour voir ce qui peut être envoyé.</string>
 
