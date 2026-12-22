@@ -196,7 +196,8 @@ class MediaModuleTest {
     fun pictureIsTheCover() = forEach(names { !it.isNull("picture_mime") }) { name ->
         val picture = media.tags(fixture(name)).picture ?: throw AssertionError("no picture")
         assertEquals(file(name).getString("picture_mime"), picture.mime)
-        assertArrayEquals(fixture("cover.png").readBytes(), picture.bytes)
+        val cover = if (picture.mime == "image/webp") "cover.webp" else "cover.png"
+        assertArrayEquals(fixture(cover).readBytes(), picture.bytes)
     }
 
     @Test
