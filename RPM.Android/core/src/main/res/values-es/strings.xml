@@ -9625,6 +9625,9 @@
     <!-- iPhone: line under Upload_BackgroundTitle in the system progress notice. {0} tracks done, {1} in total. -->
     <string name="Upload_BackgroundCount">%1$s de %2$s pistas</string>
 
+    <!-- iPhone, the system's background task for the upload: its subtitle when the phone is locked and the task ends. The upload goes on when rpm is opened. -->
+    <string name="Upload_BackgroundLocked">Continúa cuando abras rpm</string>
+
     <!-- Phone apps: added in parentheses after the name of a playlist uploaded from the phone when rpm cloud already has a playlist with that name, for example 'Road trip (this phone)'. Lowercase, because it follows the name. -->
     <string name="Upload_PlaylistLabel">este teléfono</string>
 
@@ -9777,9 +9780,6 @@
 
     <!-- Phone apps, upload strip: rpm cloud failed on every try; the upload asks again by itself. -->
     <string name="Upload_WaitingService">La nube de rpm no responde. La subida continuará cuando responda.</string>
-
-    <!-- Phone apps, upload strip: the app was opened again and the upload goes on from the track it stopped at. -->
-    <string name="Upload_Continuing">Continuando donde se detuvo</string>
 
     <!-- Phone apps, upload strip: first line when the next track does not fit in rpm cloud. -->
     <string name="Upload_StorageFullShort">El almacenamiento en la nube de rpm está lleno</string>
