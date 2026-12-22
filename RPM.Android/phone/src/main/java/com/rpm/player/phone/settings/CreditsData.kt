@@ -15,6 +15,7 @@ internal object CreditsData {
         "CC-BY-SA-4.0" to CreditLicense(name = "Creative Commons Attribution-ShareAlike 4.0", file = "CC-BY-SA-4.0.txt", url = "https://creativecommons.org/licenses/by-sa/4.0/", isNotices = false),
         "CC0-1.0" to CreditLicense(name = "Creative Commons Zero 1.0", file = "CC0-1.0.txt", url = "https://creativecommons.org/publicdomain/zero/1.0/", isNotices = false),
         "FontAwesomePro" to CreditLicense(name = "Font Awesome Pro License", file = null, url = "https://fontawesome.com/license", isNotices = false),
+        "LGPL-2.1-only" to CreditLicense(name = "GNU Lesser General Public License v2.1", file = "LGPL-2.1-only.txt", url = "https://spdx.org/licenses/LGPL-2.1-only.html", isNotices = false),
         "LGPL-2.1-or-later" to CreditLicense(name = "GNU Lesser General Public License v2.1 or later", file = "LGPL-2.1-or-later.txt", url = "https://spdx.org/licenses/LGPL-2.1-or-later.html", isNotices = false),
         "MPL-2.0" to CreditLicense(name = "Mozilla Public License 2.0", file = "MPL-2.0.txt", url = "https://spdx.org/licenses/MPL-2.0.html", isNotices = false),
         "OFL-1.1" to CreditLicense(name = "SIL Open Font License 1.1", file = "OFL-1.1.txt", url = "https://openfontlicense.org", isNotices = false),
@@ -42,9 +43,11 @@ internal object CreditsData {
             CreditEntry(name = "javax.inject", version = "1", detail = null, copyright = "Copyright (C) 2009 The JSR-330 Expert Group", url = "https://github.com/javax-inject/javax-inject", source = null, use = R.string.Credits_MlKitParts_Use, termsUrl = null, licenses = listOf("Apache-2.0")),
         )),
         CreditSection(title = R.string.Credits_Section_Speakers, note = null, entries = listOf(
+            CreditEntry(name = "Chromaprint", version = "1.6.0", detail = null, copyright = "Copyright (C) 2010-2016 Lukas Lalinsky", url = "https://acoustid.org/chromaprint", source = "https://github.com/acoustid/chromaprint/tree/v1.6.0", use = R.string.Credits_Chromaprint_Use, termsUrl = null, licenses = listOf("LGPL-2.1-only")),
             CreditEntry(name = "AndroidX Media3", version = "1.11.1", detail = null, copyright = "Copyright The Android Open Source Project", url = "https://developer.android.com/media/media3", source = null, use = R.string.Credits_Media3_Use, termsUrl = null, licenses = listOf("Apache-2.0")),
             CreditEntry(name = "Media3 FFmpeg decoder", version = "1.11.1", detail = null, copyright = "Copyright The Android Open Source Project", url = "https://github.com/androidx/media/tree/release/libraries/decoder_ffmpeg", source = null, use = R.string.Credits_Media3Ffmpeg_Use, termsUrl = null, licenses = listOf("Apache-2.0")),
             CreditEntry(name = "FFmpeg", version = "8.1.3", detail = "inside the Media3 FFmpeg decoder", copyright = "Copyright (c) 2000-2026 the FFmpeg developers", url = "https://ffmpeg.org", source = "https://ffmpeg.org/releases/ffmpeg-8.1.3.tar.xz", use = R.string.Credits_FfmpegAndroid_Use, termsUrl = null, licenses = listOf("LGPL-2.1-or-later")),
+            CreditEntry(name = "FFmpeg", version = "8.1.3", detail = "inside rpm's media module", copyright = "Copyright (c) 2000-2026 the FFmpeg developers", url = "https://ffmpeg.org", source = "https://ffmpeg.org/releases/ffmpeg-8.1.3.tar.xz", use = R.string.Credits_FfmpegUpload_Use, termsUrl = null, licenses = listOf("LGPL-2.1-or-later")),
             CreditEntry(name = "Guava", version = "33.3.1-android", detail = null, copyright = "Copyright (C) The Guava Authors", url = "https://github.com/google/guava", source = null, use = R.string.Credits_Guava_Use, termsUrl = null, licenses = listOf("Apache-2.0")),
         )),
         CreditSection(title = R.string.Credits_Section_Lettering, note = null, entries = listOf(
