@@ -7,7 +7,9 @@
 # bundle and stops when one of these is missing from it:
 #   - the signature of the upload key,
 #   - the official API key,
-#   - the FFmpeg library for armeabi-v7a and arm64-v8a.
+#   - the FFmpeg library for armeabi-v7a and arm64-v8a,
+#   - in the phone bundle, the media module library for both, which uploads
+#     the music on the phone and links its own FFmpeg.
 # A bundle without them still builds and installs, and the release build must
 # also work from source with none of them. So the checks are here, not in Gradle.
 #
@@ -30,9 +32,10 @@
 #
 # Send feedback is in both. A feedback report always carries the log, the
 # screenshot and the reply address, because it asks for an answer.
-#   --no-ffmpeg  Build without the FFmpeg decoders. ALAC, AC-3 and E-AC-3 tracks
-#                then play from the cloud's AAC copy, never from a computer on
-#                the home network. For a test build on your own device only.
+#   --no-ffmpeg  Build without the FFmpeg decoders and the media module. ALAC,
+#                AC-3 and E-AC-3 tracks then play from the cloud's AAC copy,
+#                never from a computer on the home network, and the phone
+#                cannot upload its music. For a test build on your own device only.
 #
 # What the build needs besides this checkout:
 #   RPM_APP_KEY           the official API key. When it is not set, it is read from
@@ -89,6 +92,8 @@ if $FFMPEG; then
         || { echo "FATAL: RPM_FFMPEG_ROOT is not set. Build it with scripts/build-android-ffmpeg.sh, or pass --no-ffmpeg."; exit 1; }
     for abi in armeabi-v7a arm64-v8a; do
         [ -d "$RPM_FFMPEG_ROOT/$abi/lib" ] || { echo "FATAL: $RPM_FFMPEG_ROOT has no $abi/lib."; exit 1; }
+        [ -f "$RPM_FFMPEG_ROOT/media/$abi/lib/libchromaprint.a" ] \
+            || { echo "FATAL: $RPM_FFMPEG_ROOT has no media/$abi. Build it again with scripts/build-android-ffmpeg.sh."; exit 1; }
     done
     GRADLE_ARGS+=("-Prpm.ffmpegRoot=$RPM_FFMPEG_ROOT")
 fi
@@ -130,6 +135,11 @@ for module in phone tv; do
         for abi in armeabi-v7a arm64-v8a; do
             grep -q -x -F "base/lib/$abi/libffmpegJNI.so" <<<"$files" \
                 || { echo "FATAL: $aab has no FFmpeg library for $abi."; exit 1; }
+            # Only the phone uploads music, so only the phone has the media module.
+            if [ "$module" = phone ]; then
+                grep -q -x -F "base/lib/$abi/librpmmedia.so" <<<"$files" \
+                    || { echo "FATAL: $aab has no media module library for $abi."; exit 1; }
+            fi
         done
     fi
 

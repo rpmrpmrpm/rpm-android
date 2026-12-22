@@ -1,0 +1,5 @@
+# The native functions are found by their JNI names (Java_com_rpm_player_media_MediaModule_<method>), so
+# R8 must keep the class name and the names of its native methods.
+-keepclasseswithmembernames class com.rpm.player.media.MediaModule {
+    native <methods>;
+}

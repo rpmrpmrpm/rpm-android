@@ -79,6 +79,9 @@ android {
 
 dependencies {
     implementation(project(":core"))
+    // Reads the music on this phone for uploading to rpm cloud: the canonical copy, the fingerprint, the
+    // rendition, the loudness and the tags (see media/build.gradle.kts). The TV app uploads nothing.
+    implementation(project(":media"))
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.activity.compose)
