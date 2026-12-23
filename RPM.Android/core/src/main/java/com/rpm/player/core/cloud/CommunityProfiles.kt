@@ -577,6 +577,19 @@ private fun postPath(ownerId: String, postId: String) = "profiles/${escapeSegmen
 suspend fun CommunityClient.vote(post: Post, value: Int): Post =
     send("POST", postPath(post.ownerId, post.postId) + "/vote", WireJson.encodeToString(ValueBody.serializer(), ValueBody(value)), Post.serializer())!!
 
+/**
+ * One post by its ids, on anybody's page and however old: the post a notification names.
+ *
+ * Null when the post is gone: deleted, on another owner's page, or hidden because the reader and the owner block each
+ * other. Any other answer is thrown, so a failure is never read as a post that is gone.
+ */
+suspend fun CommunityClient.post(ownerId: String, postId: String): Post? =
+    try {
+        get(postPath(ownerId, postId), Post.serializer())
+    } catch (_: ApiException.NotFound) {
+        null
+    }
+
 /** Every reply under a post, oldest first. See [ReplyTree]. */
 suspend fun CommunityClient.replies(ownerId: String, postId: String): List<Reply> =
     get(postPath(ownerId, postId) + "/replies", RepliesWire.serializer()).items

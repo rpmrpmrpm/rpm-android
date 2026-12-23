@@ -56,14 +56,14 @@ class ProfilePageClientTest {
 
     private val asked = mutableListOf<Request>()
 
-    private fun community(json: String = "{}"): CommunityClient {
+    private fun community(json: String = "{}", code: Int = 200): CommunityClient {
         val http = OkHttpClient.Builder()
             .addInterceptor { chain ->
                 asked += chain.request()
                 Response.Builder()
                     .request(chain.request())
                     .protocol(Protocol.HTTP_1_1)
-                    .code(200)
+                    .code(code)
                     .message("")
                     .body(json.toResponseBody("application/json".toMediaType()))
                     .build()
@@ -384,5 +384,27 @@ class ProfilePageClientTest {
         advanceTimeBy(Presence.EVERY_MS * 3)
         runCurrent()
         assertEquals(3, stamps)
+    }
+
+    // ── one post ──
+
+    /** A notification names a post by its ids, and the post is read from its own route. */
+    @Test fun onePostIsReadByItsIds() = runTest {
+        val post = community(fixture("profile-post")).post("u-ana", "1790000300000-0a1b2c3d")
+        assertEquals("GET", asked.single().method)
+        assertEquals("/profiles/u-ana/posts/1790000300000-0a1b2c3d", asked.single().url.encodedPath)
+        assertEquals("1790000300000-0a1b2c3d", post?.postId)
+        assertEquals(1, post?.myVote)
+    }
+
+    /** A post that is gone (deleted, or hidden by a block) is null, not a failure. */
+    @Test fun aMissingPostIsNull() = runTest {
+        assertNull(community(code = 404).post("u-ana", "p1"))
+    }
+
+    /** A failure is thrown, so a caller never reads it as a post that is gone. */
+    @Test fun aFailureThrows() = runTest {
+        val thrown = runCatching { community(code = 500).post("u-ana", "p1") }.exceptionOrNull()
+        assertTrue(thrown is ApiException.Status)
     }
 }
