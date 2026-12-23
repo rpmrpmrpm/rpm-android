@@ -129,6 +129,10 @@ class PersonPage(
     @get:StringRes
     var trouble by mutableStateOf<Int?>(null)
         private set
+
+    /** Whether a read of the page has finished, whether it found the page ([answered]) or failed ([trouble]). */
+    val readFinished: Boolean get() = answered || trouble != null
+
     var sending by mutableStateOf(false)
         private set
     var draft by mutableStateOf("")

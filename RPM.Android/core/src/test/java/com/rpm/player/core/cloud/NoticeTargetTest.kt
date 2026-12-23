@@ -1,5 +1,6 @@
 package com.rpm.player.core.cloud
 
+import java.io.IOException
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -47,5 +48,43 @@ class NoticeTargetTest {
     @Test fun nobodyToOpenIsNothing() {
         assertEquals(NoticeTarget.Nothing, note(Notice.FRIEND_REQUEST, from = "").target(me))
         assertEquals(NoticeTarget.Nothing, note("somethingNew").target(me))
+    }
+
+    @Test fun withoutAPostAReplyOpensTheSender() {
+        assertEquals(NoticeTarget.Person("u-ben"), note(Notice.REPLY).target(me))
+    }
+
+    @Test fun anEmptyOwnerIsReadAsNoOwner() {
+        assertEquals(NoticeTarget.OfPost(me, "p1", "u-ben"), note(Notice.REPLY, owner = "", post = "p1").target(me))
+    }
+
+    // ── once the post was asked for ──
+
+    private fun opening(read: Result<Post?>, owner: String, loaded: Post? = null) =
+        PostOpening.of(read, ownerId = owner, otherwise = "u-ben", me = me, loaded = loaded)
+
+    @Test fun aPostThatWasReadOpens() {
+        val post = Post(ownerId = "u-ana", postId = "p1")
+        assertEquals(PostOpening.Open(post), opening(Result.success(post), owner = "u-ana"))
+    }
+
+    @Test fun aPostThatIsGoneOpensThePersonWhoCausedIt() {
+        assertEquals(PostOpening.Person("u-ben"), opening(Result.success(null), owner = "u-ana"))
+    }
+
+    /** Someone else's page is read fresh when it opens, so it shows its own trouble line. */
+    @Test fun aFailedReadOfSomeoneElsesPostOpensTheirPage() {
+        assertEquals(PostOpening.Person("u-ana"), opening(Result.failure(IOException()), owner = "u-ana"))
+    }
+
+    /** The reader's own page is already open and is not read again, so opening it would show nothing. The copy it
+     *  holds opens instead, and its thread shows its own trouble line. */
+    @Test fun aFailedReadOfMyOwnPostOpensTheCopyThePageHolds() {
+        val loaded = Post(ownerId = me, postId = "p1")
+        assertEquals(PostOpening.Open(loaded), opening(Result.failure(IOException()), owner = me, loaded = loaded))
+    }
+
+    @Test fun aFailedReadOfMyOwnPostThePageDoesNotHoldOpensNothing() {
+        assertEquals(PostOpening.Nothing, opening(Result.failure(IOException()), owner = me))
     }
 }

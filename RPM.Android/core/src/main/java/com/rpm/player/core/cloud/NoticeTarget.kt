@@ -16,6 +16,35 @@ sealed interface NoticeTarget {
     data object Nothing : NoticeTarget
 }
 
+/** What a [NoticeTarget.OfPost] target opens once its post has been asked for. */
+sealed interface PostOpening {
+    /** The post, on its owner's page. */
+    data class Open(val post: Post) : PostOpening
+
+    /** A person's page. */
+    data class Person(val userId: String) : PostOpening
+
+    /** Nothing to open. */
+    data object Nothing : PostOpening
+
+    companion object {
+        /**
+         * [read] is the answer to [post]; a null post means the post is gone, and then [otherwise] opens. [ownerId] is
+         * the owner of the post that was asked for, [me] the reader's user id, and [loaded] the copy of the post that
+         * the open page already holds, if it holds one.
+         *
+         * When the read fails, someone else's page opens: it is read fresh when it opens and shows its own trouble
+         * line. The reader's own page is already open and is not read again, so opening it would show nothing. The
+         * copy it holds opens instead, or nothing when it holds none.
+         */
+        fun of(read: Result<Post?>, ownerId: String, otherwise: String, me: String, loaded: Post?): PostOpening =
+            read.fold(
+                onSuccess = { post -> if (post != null) Open(post) else Person(otherwise) },
+                onFailure = { if (ownerId != me) Person(ownerId) else loaded?.let(::Open) ?: Nothing },
+            )
+    }
+}
+
 /**
  * What a tap on this notification opens.
  *

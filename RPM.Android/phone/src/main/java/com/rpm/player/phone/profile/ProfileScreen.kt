@@ -100,6 +100,7 @@ import com.rpm.player.core.R
 import com.rpm.player.core.cloud.CommunityClient
 import com.rpm.player.core.cloud.FeedItem
 import com.rpm.player.core.cloud.NoticeTarget
+import com.rpm.player.core.cloud.PostOpening
 import com.rpm.player.core.cloud.target
 import com.rpm.player.core.cloud.FavoriteKind
 import com.rpm.player.phone.design.PageTabsMotion
@@ -207,7 +208,7 @@ fun ProfileScreen(
     /** The cover of a record the reader does not have, by artist and title, for the reviews. */
     albumCover: (suspend (artist: String, title: String) -> String?)? = null,
     /** Opens a post on another person's page with its replies: a reply on the Replies tab under someone else's post. */
-    onOpenPost: (Post) -> Unit = {},
+    onOpenPost: (Post) -> Unit,
     /** Opens the recommendation picker, from the key on the reader's own Recommendations tab; null hides the key. */
     onRecommend: (() -> Unit)? = null,
     /** Sends what this phone has hearted once the reader turns their favourites on (the first publish). */
@@ -229,7 +230,8 @@ fun ProfileScreen(
     var confirmingBlock by remember { mutableStateOf(false) }
     var showingNotices by remember { mutableStateOf(false) }
     var editing by remember { mutableStateOf(false) }
-    // Raised on every tap on a notification, so only the latest tap's answer opens anything.
+    // Raised on every tap on a notification and when the notifications open, so only the latest tap's answer opens
+    // anything, and never over the notifications.
     var noteTicket by remember { mutableIntStateOf(0) }
     // The review open in full, by its key in the feed, so its votes stay current.
     var readingReview by remember { mutableStateOf<String?>(null) }
@@ -250,10 +252,12 @@ fun ProfileScreen(
             page.open(post)
         }
     }
-    // A post handed to a page already open (a reply on another person's Replies tab under one of this person's posts).
-    LaunchedEffect(page.pendingPost) {
+    // A post handed to a page already open (a reply on another person's Replies tab under one of this person's posts,
+    // or a notification's post). It opens once the page's read has finished, also when that read failed, as it does
+    // on a page that has just opened.
+    LaunchedEffect(page.pendingPost, page.readFinished) {
         val post = page.pendingPost ?: return@LaunchedEffect
-        if (!page.answered) return@LaunchedEffect
+        if (!page.readFinished) return@LaunchedEffect
         page.pendingPost = null
         page.open(post)
     }
@@ -446,7 +450,10 @@ fun ProfileScreen(
         }
 
         menuAt?.let { at ->
-            val items = menuItems(page, onNotices = { showingNotices = true }, onEdit = { editing = true },
+            val items = menuItems(page, onNotices = {
+                    noteTicket++
+                    showingNotices = true
+                }, onEdit = { editing = true },
                 onFriend = { step -> scope.launch { page.friend(step) } }, onBlock = { confirmingBlock = true },
                 onUnblock = { scope.launch { page.unblock() } },
                 onReport = {
@@ -536,17 +543,19 @@ fun ProfileScreen(
             }
             if (notices != null) {
                 AnimatedVisibility(showingNotices, enter = slideInVertically(tween(320)) { it }, exit = slideOutVertically(tween(260)) { it }) {
-                    // A reply, a vote or a mention opens its post, read by its ids, on whoever's page it is. A post that
-                    // is gone opens the person who caused the notification; a read that fails opens the owner's page,
-                    // where the post lives. Each tap takes a ticket, and only the latest tap's answer opens anything.
+                    // A reply, a vote or a mention opens its post, read by its ids, on whoever's page it is. What opens
+                    // after the read, also when it fails, is decided by PostOpening. Each tap takes a ticket, and only
+                    // the latest tap's answer opens anything.
                     NoticesPage(notices, images, onClose = { showingNotices = false }, onOpen = { note ->
                         showingNotices = false
                         val ticket = ++noteTicket
-                        when (val target = note.target(me ?: page.userId)) {
+                        val reader = me ?: page.userId
+                        // The post with this id, when the part of this page that has been read holds it.
+                        fun held(postId: String) = page.feed.firstNotNullOfOrNull { (it as? FeedItem.OfPost)?.post?.takeIf { p -> p.postId == postId } }
+                        when (val target = note.target(reader)) {
                             is NoticeTarget.OfPost -> if (page.isSample) {
                                 // The sample page's notifications name sample posts, which only the sample page holds.
-                                val found = page.feed.firstNotNullOfOrNull { (it as? FeedItem.OfPost)?.post?.takeIf { p -> p.postId == target.postId } }
-                                if (found != null) scope.launch { page.open(found) }
+                                held(target.postId)?.let { found -> scope.launch { page.open(found) } }
                             } else scope.launch {
                                 val read = try {
                                     Result.success(notices.readPost(target.ownerId, target.postId))
@@ -556,10 +565,11 @@ fun ProfileScreen(
                                     Result.failure(failed)
                                 }
                                 if (ticket != noteTicket) return@launch
-                                read.fold(
-                                    onSuccess = { post -> if (post != null) onOpenPost(post) else onOpenPerson(target.otherwise) },
-                                    onFailure = { onOpenPerson(target.ownerId) },
-                                )
+                                when (val opening = PostOpening.of(read, target.ownerId, target.otherwise, reader, held(target.postId))) {
+                                    is PostOpening.Open -> onOpenPost(opening.post)
+                                    is PostOpening.Person -> onOpenPerson(opening.userId)
+                                    PostOpening.Nothing -> Unit
+                                }
                             }
                             NoticeTarget.EditPage -> editing = true
                             is NoticeTarget.Person -> onOpenPerson(target.userId)
