@@ -64,6 +64,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.graphicsLayer
@@ -98,6 +99,8 @@ import coil3.compose.AsyncImage
 import com.rpm.player.core.R
 import com.rpm.player.core.cloud.CommunityClient
 import com.rpm.player.core.cloud.FeedItem
+import com.rpm.player.core.cloud.NoticeTarget
+import com.rpm.player.core.cloud.target
 import com.rpm.player.core.cloud.FavoriteKind
 import com.rpm.player.phone.design.PageTabsMotion
 import com.rpm.player.core.cloud.FeedReview
@@ -140,6 +143,7 @@ import java.io.ByteArrayOutputStream
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -225,6 +229,8 @@ fun ProfileScreen(
     var confirmingBlock by remember { mutableStateOf(false) }
     var showingNotices by remember { mutableStateOf(false) }
     var editing by remember { mutableStateOf(false) }
+    // Raised on every tap on a notification, so only the latest tap's answer opens anything.
+    var noteTicket by remember { mutableIntStateOf(0) }
     // The review open in full, by its key in the feed, so its votes stay current.
     var readingReview by remember { mutableStateOf<String?>(null) }
     // The reader's own post waiting on "Delete this post?", and the bar that says it went.
@@ -530,14 +536,34 @@ fun ProfileScreen(
             }
             if (notices != null) {
                 AnimatedVisibility(showingNotices, enter = slideInVertically(tween(320)) { it }, exit = slideOutVertically(tween(260)) { it }) {
+                    // A reply, a vote or a mention opens its post, read by its ids, on whoever's page it is. A post that
+                    // is gone opens the person who caused the notification; a read that fails opens the owner's page,
+                    // where the post lives. Each tap takes a ticket, and only the latest tap's answer opens anything.
                     NoticesPage(notices, images, onClose = { showingNotices = false }, onOpen = { note ->
                         showingNotices = false
-                        when (note.kind) {
-                            com.rpm.player.core.cloud.Notice.REPLY, com.rpm.player.core.cloud.Notice.VOTE -> {
-                                val found = page.feed.firstNotNullOfOrNull { (it as? FeedItem.OfPost)?.post?.takeIf { p -> p.postId == note.postId } }
+                        val ticket = ++noteTicket
+                        when (val target = note.target(me ?: page.userId)) {
+                            is NoticeTarget.OfPost -> if (page.isSample) {
+                                // The sample page's notifications name sample posts, which only the sample page holds.
+                                val found = page.feed.firstNotNullOfOrNull { (it as? FeedItem.OfPost)?.post?.takeIf { p -> p.postId == target.postId } }
                                 if (found != null) scope.launch { page.open(found) }
+                            } else scope.launch {
+                                val read = try {
+                                    Result.success(notices.readPost(target.ownerId, target.postId))
+                                } catch (stopped: CancellationException) {
+                                    throw stopped
+                                } catch (failed: Exception) {
+                                    Result.failure(failed)
+                                }
+                                if (ticket != noteTicket) return@launch
+                                read.fold(
+                                    onSuccess = { post -> if (post != null) onOpenPost(post) else onOpenPerson(target.otherwise) },
+                                    onFailure = { onOpenPerson(target.ownerId) },
+                                )
                             }
-                            else -> if (note.fromUserId.isNotEmpty()) onOpenPerson(note.fromUserId)
+                            NoticeTarget.EditPage -> editing = true
+                            is NoticeTarget.Person -> onOpenPerson(target.userId)
+                            NoticeTarget.Nothing -> Unit
                         }
                     })
                 }

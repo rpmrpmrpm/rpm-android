@@ -778,6 +778,9 @@ class Notices(private val community: CommunityClient, private val sample: (() ->
     /** Whether the sample's notifications were shown: its count then stays read, as real ones do. */
     private var sampleSeen = false
 
+    /** One post by its ids, for a notification that names it: null when it is gone, thrown on a failure. */
+    suspend fun readPost(ownerId: String, postId: String): Post? = community.post(ownerId, postId)
+
     /** Reads the count for the badge. A failure keeps the last count. */
     suspend fun readUnread() {
         try {
