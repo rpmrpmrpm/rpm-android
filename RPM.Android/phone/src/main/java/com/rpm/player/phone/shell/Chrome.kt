@@ -194,6 +194,23 @@ fun SideChrome(backdrop: Backdrop, showing: Tab, onShow: (Tab) -> Unit, miniPlay
     }
 }
 
+/**
+ * Where what floats over the pages above the chrome stands ([com.rpm.player.phone.upload.AboveChrome]): 8 dp above the
+ * mini player, as wide as it, on a phone upright and on its side.
+ *
+ * @param chrome the room the chrome takes from the foot of the pages, as [Chrome] and [SideChrome] report it. The side's
+ *   has the gap in it already.
+ */
+@Composable
+internal fun Modifier.aboveChrome(sideways: Boolean, chrome: Dp): Modifier {
+    if (!sideways) return padding(horizontal = EDGE).padding(bottom = chrome + 8.dp).fillMaxWidth()
+    val direction = LocalLayoutDirection.current
+    val room = sideRoom()
+    return padding(start = room.calculateStartPadding(direction) + EDGE, end = room.calculateEndPadding(direction) + EDGE, bottom = chrome)
+        .widthIn(max = MINI_MOST)
+        .fillMaxWidth()
+}
+
 /** The widest the mini player is drawn on a phone on its side: a strip across the whole page would be hard to read. */
 private val MINI_MOST = 560.dp
 

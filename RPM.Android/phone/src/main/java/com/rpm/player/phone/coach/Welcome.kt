@@ -1,5 +1,21 @@
 package com.rpm.player.phone.coach
 
+import androidx.compose.runtime.derivedStateOf
+import com.rpm.player.core.cloud.CloudQuota
+import com.rpm.player.phone.PhoneApplication
+import com.rpm.player.phone.design.backdropSource
+import com.rpm.player.phone.design.rememberBackdrop
+import kotlinx.coroutines.launch
+import com.rpm.player.phone.upload.FileQuestion
+import com.rpm.player.phone.upload.MusicAccess
+import com.rpm.player.phone.upload.SetupText
+import com.rpm.player.phone.upload.UploadDesk
+import com.rpm.player.phone.upload.UploadStrip
+import com.rpm.player.phone.upload.WelcomeWait
+import com.rpm.player.phone.upload.queued
+import com.rpm.player.phone.upload.rememberFilePicking
+import com.rpm.player.phone.upload.rememberUploadShows
+import com.rpm.player.phone.upload.rememberWords
 import android.content.Context
 import android.content.res.Configuration
 import androidx.activity.compose.BackHandler
@@ -105,22 +121,29 @@ import java.util.Locale
  * - **Hello**: "Welcome to rpm!" on black, the drifting room coming up behind it, the greeting turning through the app's
  *   languages every five seconds, as the desktop's does.
  * - **Language**: the app's language ([AppLanguages]). The one tapped is used at once, on this step.
+ * - **Music**: the music on the phone, to upload to rpm cloud ([WelcomeMusic]). After Upload the welcome goes on at
+ *   once, and the upload strip stays at the foot of every later step.
  * - **Look**: the backdrops, how much they are dimmed and blurred, and how round the covers are. Each change shows
  *   behind the step at once.
  * - **Layout**: how the records open in the collection: the grid of covers, or the list with the songs.
  * - **Support**: for an account that does not support rpm, the desktop's supporter ask (its last setup step): why to
  *   support rpm, what supporters get, and the key that opens the subscription sheet ([SupporterSheet]).
- * - **Spin**: a song from the collection ([sample]), and the key that plays it and opens the player.
+ * - **Spin**: a song from the collection ([sample]), and the key that plays it and opens the player. While the
+ *   person's first song is still being uploaded, the step waits for it with its progress ([WelcomeWaiting]).
  *
  * The steps carry the desktop's "Step 1 of 3" and its row of dots. Which steps there are is worked out on every draw
  * ([WelcomeSteps]): the account's standing can arrive after the welcome has opened, and a purchase on the support step
  * ends the ask while that step is on screen.
  *
- * @param sample the song the last step plays; null leaves that step out, and the step before it ends the welcome.
+ * @param sample the song the last step would play now. The first one it gives is kept, so the song does not change as
+ *   the collection does. Null leaves the step out while no song of the person's is on its way, and the step before it
+ *   ends the welcome.
+ * @param desk uploads from this phone, for the music step.
  * @param support the supporter ask; null leaves the support step out: for an account that already supports rpm, and
  *   while the account's standing is not known, because asking a supporter to support rpm tells them something that is
  *   not true.
- * @param onPlay plays [sample] and opens the player. The welcome is over then.
+ * @param onOpenUpload opens the upload sheet over the welcome.
+ * @param onPlay plays the song and opens the player. The welcome is over then.
  * @param onDone ends the welcome without playing.
  */
 @Composable
@@ -130,12 +153,34 @@ fun Welcome(
     settings: PhoneSettings,
     sample: CloudTrack?,
     support: WelcomeSupport?,
+    desk: UploadDesk,
+    quota: CloudQuota?,
+    onOpenUpload: () -> Unit,
     onPlay: (CloudTrack) -> Unit,
     onDone: () -> Unit,
 ) {
     // Saved state, so a new language on Android 9 to 12, which makes the activity again, opens on the same step.
     var page by rememberSaveable { mutableStateOf(WelcomePage.HELLO) }
-    val steps = WelcomeSteps(asks = support != null, hasSong = sample != null)
+    val centre = desk.centre
+    val music = desk.music
+    // The person tapped the music library away on the music step: only the files picked are uploaded.
+    var leavesLibraryOut by rememberSaveable { mutableStateOf(false) }
+    // Upload was pressed on the music step. A starter track is not the song of the last step then: the starter tracks
+    // leave the wall once an upload from the phone exists.
+    var startedUpload by rememberSaveable { mutableStateOf(false) }
+    // Upload was pressed and the tracks are being put together. The upload has no tracks yet, but a song is on its way:
+    // without this the last step would be left out until the queue exists.
+    var queueing by remember { mutableStateOf(false) }
+    // Through a derived state, because the snapshot changes many times a second while a track is sent.
+    val songComing by remember(centre) { derivedStateOf { centre != null && WelcomeWait.songComing(centre.snapshot) } }
+    var song by remember { mutableStateOf<CloudTrack?>(null) }
+    LaunchedEffect(sample, startedUpload) {
+        if (song == null && sample != null && !(startedUpload && StarterTracks.isStarter(sample.rpmId))) song = sample
+    }
+    val files = rememberFilePicking(fresh = false)
+    val scope = (LocalContext.current.applicationContext as PhoneApplication).services.scope
+    val glass = rememberBackdrop()
+    val steps = WelcomeSteps(asks = support != null, offersMusic = centre != null, song = WelcomeSteps.song(song != null, songComing || queueing))
     // The page on screen; null when no step is left after the one asked for, for the moment before the welcome ends.
     val shown = steps.shown(page)
     var subscribing by remember { mutableStateOf(false) }
@@ -157,8 +202,16 @@ fun Welcome(
             .clickable(remember { MutableInteractionSource() }, indication = null) {},
     ) {
         // The ground: the drifting room for the greeting, the chosen backdrop for the steps after it.
-        Crossfade(shown == WelcomePage.HELLO, animationSpec = tween(700), label = "welcome ground") { hello ->
-            if (hello) HelloRoom() else VinylGround()
+        Box(Modifier.fillMaxSize().backdropSource(glass)) {
+            Crossfade(shown == WelcomePage.HELLO, animationSpec = tween(700), label = "welcome ground") { hello ->
+                if (hello) HelloRoom() else VinylGround()
+            }
+        }
+        // The upload strip over the keys of the steps after the music step, while an upload has something to show.
+        val strip = @Composable {
+            if (centre != null && rememberUploadShows(centre)) {
+                Box(Modifier.padding(bottom = 14.dp)) { UploadStrip(centre, glass, onOpenUpload) }
+            }
         }
         AnimatedContent(
             shown,
@@ -171,7 +224,51 @@ fun Welcome(
                 WelcomePage.LANGUAGE -> Step(steps.number(on), count, stringResource(R.string.Wizard_Phone_LanguageTitle), stringResource(R.string.Wizard_Phone_LanguageHint), next = { forward(on) }) {
                     Languages()
                 }
-                WelcomePage.LOOK -> Step(steps.number(on), count, stringResource(R.string.Wizard_LookTitle), stringResource(R.string.Wizard_Phone_LookAllHint), next = { forward(on) }) {
+                WelcomePage.MUSIC -> {
+                    val includesLibrary = music.access == MusicAccess.Granted && !leavesLibraryOut
+                    val tracks = (if (includesLibrary) music.count?.songs ?: 0 else 0) + music.files?.tracks.orEmpty().size
+                    Step(
+                        steps.number(on),
+                        count,
+                        stringResource(R.string.Upload_SetupTitle),
+                        stringResource(R.string.Upload_SetupLine),
+                        // The welcome goes on at once, and the tracks are put together and queued meanwhile.
+                        next = {
+                            startedUpload = true
+                            queueing = true
+                            // A starter track picked for the last step is let go: the person's own song is waited for.
+                            if (song?.let { StarterTracks.isStarter(it.rpmId) } == true) song = null
+                            // Noted and taken before anything waits: the welcome can end while the library is put
+                            // together, and the check for new music must not offer these songs then.
+                            val picked = music.files?.tracks.orEmpty()
+                            val items = music.items.orEmpty()
+                            music.forgetFiles()
+                            desk.noteSeen(items)
+                            forward(on)
+                            scope.launch {
+                                try {
+                                    val library = if (includesLibrary) queued(items) else emptyList()
+                                    val playlists = if (library.isEmpty()) emptyList() else music.playlists(library)
+                                    desk.upload(library + picked, playlists)
+                                } finally {
+                                    queueing = false
+                                }
+                            }
+                        },
+                        nextLabel = SetupText.uploadKey(tracks, rememberWords()),
+                        nextGlyph = Glyph.cloudUpload,
+                        nextEnabled = tracks > 0,
+                        // The songs it showed are not offered as new music right after the welcome.
+                        skip = {
+                            desk.noteSeen(music.items.orEmpty())
+                            music.forgetFiles()
+                            forward(on)
+                        },
+                    ) {
+                        WelcomeMusic(music, files, quota, leavesLibraryOut, onLeaveLibraryOut = { leavesLibraryOut = it })
+                    }
+                }
+                WelcomePage.LOOK -> Step(steps.number(on), count, stringResource(R.string.Wizard_LookTitle), stringResource(R.string.Wizard_Phone_LookAllHint), next = { forward(on) }, strip = strip) {
                     Column(verticalArrangement = Arrangement.spacedBy(18.dp)) {
                         Backdrops(settings)
                         BackdropVeilSliders()
@@ -190,6 +287,7 @@ fun Welcome(
                     stringResource(R.string.Wizard_Phone_LayoutBody),
                     next = { forward(on) },
                     nextLabel = if (steps.after(on) != null) null else stringResource(R.string.Wizard_Finish),
+                    strip = strip,
                 ) {
                     Layouts(settings)
                 }
@@ -203,20 +301,25 @@ fun Welcome(
                     nextGlyph = Glyph.heart,
                     skip = { forward(on) },
                     skipLabel = stringResource(R.string.Supporter_Later),
+                    strip = strip,
                 ) {
                     Perks()
                 }
-                WelcomePage.SPIN -> sample?.let { song ->
+                WelcomePage.SPIN -> {
+                    val ready = song
+                    // While the first song is still on its way, the key that plays waits for it.
                     Step(
                         steps.number(on),
                         count,
                         stringResource(R.string.Wizard_Phone_PlayerTitle),
-                        stringResource(R.string.Wizard_Phone_PlayerBody),
-                        next = { onPlay(song) },
+                        stringResource(if (ready != null) R.string.Wizard_Phone_PlayerBody else R.string.Upload_SpinWaitingLine),
+                        next = { ready?.let(onPlay) },
                         nextLabel = stringResource(R.string.Wizard_Phone_PlayerGo),
+                        nextEnabled = ready != null,
                         skip = onDone,
+                        strip = strip,
                     ) {
-                        Sample(song, collection, images)
+                        if (ready != null) Sample(ready, collection, images) else if (centre != null) WelcomeWaiting(centre)
                     }
                 }
                 null -> Box(Modifier.fillMaxSize())
@@ -225,6 +328,7 @@ fun Welcome(
         if (subscribing && support != null) {
             SupporterSheet(support.billing, support.accountId, onClose = { subscribing = false })
         }
+        FileQuestion(files, glass)
     }
 }
 
@@ -265,7 +369,7 @@ private fun Perks() {
         BasicText(stringResource(R.string.Supporter_OfferTitle).uppercase(), style = kicker())
         for (perk in SupporterPerk.ALL) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                BasicText(perk.glyph, Modifier.width(30.dp), style = icon(15f).copy(color = if (perk.gold) Ink.gold else ACCENT))
+                BasicText(perk.glyph, Modifier.width(30.dp), style = icon(15f).copy(color = if (perk.gold) Ink.gold else WELCOME_ACCENT))
                 BasicText(stringResource(perk.words), style = display(15f).copy(color = Ink.white(0xCC)))
             }
         }
@@ -346,11 +450,11 @@ private fun Hello(onContinue: () -> Unit) {
 }
 
 /** The desktop's step colours: the lit dots, the picked tile's edge. */
-private val ACCENT = Color(0xFF04C8FF)
+internal val WELCOME_ACCENT = Color(0xFF04C8FF)
 
 /**
  * One step: "Step 2 of 3", the title and the line under it, the step's own choices, and at the foot the row of dots
- * with the key that goes on. [skip] adds "Skip for now" beside it.
+ * with the key that goes on. [skip] adds "Skip for now" beside it. [strip] stands over them.
  *
  * On a phone on its side ([rememberSideLayout]) the words and the keys stand in a column at the start, and the choices
  * have the rest of the width and the whole height to scroll in: under the words they would have a strip of the screen.
@@ -364,8 +468,10 @@ private fun Step(
     next: () -> Unit,
     nextLabel: String? = null,
     nextGlyph: String? = null,
+    nextEnabled: Boolean = true,
     skip: (() -> Unit)? = null,
     skipLabel: String? = null,
+    strip: @Composable () -> Unit = {},
     content: @Composable () -> Unit,
 ) {
     val heading = @Composable {
@@ -376,11 +482,11 @@ private fun Step(
     // The desktop's dots: lit up to the step showing.
     val dots = @Composable { modifier: Modifier ->
         Row(modifier, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-            for (dot in 1..of) Box(Modifier.size(9.dp).clip(CircleShape).background(if (dot <= at) ACCENT else Color(0x38FFFFFF)))
+            for (dot in 1..of) Box(Modifier.size(9.dp).clip(CircleShape).background(if (dot <= at) WELCOME_ACCENT else Color(0x38FFFFFF)))
         }
     }
     val nextKey = @Composable { stretches: Boolean ->
-        GlassButton(onClick = next, weight = Weight.Primary, stretches = stretches, inset = 22.dp) { style ->
+        GlassButton(onClick = next, weight = Weight.Primary, enabled = nextEnabled, stretches = stretches, inset = 22.dp) { style ->
             nextGlyph?.let {
                 BasicText(it, style = icon(12f).copy(color = style.color))
                 Spacer(Modifier.width(8.dp))
@@ -394,6 +500,7 @@ private fun Step(
             // for both beside the dots, and the words would wrap onto three lines. So the dots stand on their own row,
             // the key that goes on takes the width, and the skip key is under it.
             Column(modifier) {
+                strip()
                 dots(Modifier)
                 Spacer(Modifier.height(14.dp))
                 nextKey(true)
@@ -407,9 +514,12 @@ private fun Step(
                 ) { BasicText(skipLabel ?: stringResource(R.string.Wizard_SkipForNow), style = system(14f).copy(color = Ink.white(0xB3))) }
             }
         } else {
-            Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                dots(Modifier.weight(1f))
-                nextKey(false)
+            Column(modifier) {
+                strip()
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    dots(Modifier.weight(1f))
+                    nextKey(false)
+                }
             }
         }
     }
@@ -504,7 +614,7 @@ private fun Layouts(settings: PhoneSettings) {
         for ((layout, said) in listOf(LibraryLayout.Grid to R.string.Wizard_LayoutWallDesc, LibraryLayout.List to R.string.Wizard_LayoutListDesc)) {
             Choice(picked = settings.libraryLayout == layout, onClick = { settings.changeLibraryLayout(layout) }, Modifier.fillMaxWidth()) {
                 Row(Modifier.fillMaxWidth().padding(10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                    BasicText(layout.mark, style = icon(30f).copy(color = ACCENT))
+                    BasicText(layout.mark, style = icon(30f).copy(color = WELCOME_ACCENT))
                     Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                         BasicText(stringResource(layout.label), style = system(16f, FontWeight.SemiBold).copy(color = Color.White))
                         BasicText(stringResource(said), style = system(12.5f).copy(color = Color(0x8CFFFFFF)))
@@ -523,7 +633,7 @@ private fun Choice(picked: Boolean, onClick: () -> Unit, modifier: Modifier = Mo
         modifier
             .clip(shape)
             .background(Color(0x13FFFFFF))
-            .border(2.dp, if (picked) ACCENT else Color(0x2BFFFFFF), shape)
+            .border(2.dp, if (picked) WELCOME_ACCENT else Color(0x2BFFFFFF), shape)
             .clickable(remember { MutableInteractionSource() }, indication = null, role = Role.RadioButton, onClick = onClick)
             .padding(6.dp),
         horizontalAlignment = Alignment.CenterHorizontally,

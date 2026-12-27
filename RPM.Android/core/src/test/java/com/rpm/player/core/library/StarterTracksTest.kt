@@ -28,6 +28,12 @@ class StarterTracksTest {
         assertSame(mine, StarterTracks.shown(Shelf.Own, mine, starters))
     }
 
+    @Test fun anUploadFromThisPhoneTakesThemAway() {
+        assertEquals(emptyList<CloudTrack>(), StarterTracks.shown(Shelf.Own, emptyList(), starters, standIn = false))
+        // The debug preview still shows them.
+        assertEquals(starters, StarterTracks.shown(Shelf.Own, emptyList(), starters, force = true, standIn = false))
+    }
+
     /** Another account's collection is theirs to fill: an empty one stays empty. */
     @Test fun aBorrowedShelfNeverShowsThem() {
         assertTrue(StarterTracks.shown(Shelf.Borrowed("owner"), emptyList(), starters).isEmpty())

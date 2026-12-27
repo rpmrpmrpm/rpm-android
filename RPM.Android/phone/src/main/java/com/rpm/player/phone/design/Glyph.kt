@@ -103,6 +103,16 @@ object Glyph {
 
     const val cloud = "\uF0C2"
 
+    // The upload from this phone: its arrow, the cloud key that starts it, and what it waits for or met. The clock is
+    // the one of [decades], under its own name.
+    const val upload = "\uF0EE"
+    const val cloudUpload = "\uF382"
+    const val wifi = "\uF1EB"
+    const val warning = "\uF071"
+    const val again = "\uF01E"
+    const val desktop = "\uF108"
+    const val clock = "\uF017"
+
     // The glyphs of what supporters get that are not used elsewhere. See SupporterPerk.
     const val waveform = "\uF8F1"
     const val fingerprint = "\uF577"

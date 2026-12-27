@@ -87,6 +87,9 @@ class Services(
     starters: List<com.rpm.player.core.cloud.CloudTrack> = emptyList(),
     /** Shows [starters] over the person's music as well, as on a new account. Only a debuggable build sets it. */
     forceStarters: Boolean = false,
+    /** Whether [starters] may stand in for the empty collection of an account
+     * ([com.rpm.player.core.library.LibraryRepository]). */
+    startersStandIn: (String) -> Boolean = { true },
 ) {
     /**
      * The settled network reading of an app that keeps downloads, which the player follows offline
@@ -180,7 +183,7 @@ class Services(
     )
 
     /** The cloud library with the paired computers' tracks merged in by rpmId. */
-    val library = LibraryRepository(cloud, auth, homeCatalogs, LibraryCache(context.cacheDir), scope, clock, dayPartPlays, starters, forceStarters, listPlays) {
+    val library = LibraryRepository(cloud, auth, homeCatalogs, LibraryCache(context.cacheDir), scope, clock, dayPartPlays, starters, forceStarters, startersStandIn, listPlays) {
         AppLanguage.of(context.resources.configuration.locales[0])
     }
 

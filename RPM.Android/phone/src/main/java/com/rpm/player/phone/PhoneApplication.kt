@@ -81,6 +81,7 @@ class PhoneApplication : RpmApplication() {
         // The player follows the same reading as the offline bar: offline, only what is on the phone plays. Set here,
         // before the playback service can start.
         services.line = line
+        uploads.begin()
         // The equaliser follows the speakers even while no screen is open, as the playback service plays on without one.
         EqOutputs(this, services.casting.state, services.scope, settings::useEqOutput).start()
     }
@@ -136,6 +137,9 @@ class PhoneApplication : RpmApplication() {
         Downloads.make(services, settings, account.reach, downloadBook).also { Downloads.keepGoing(this, services, settings, line, it) }
     }
 
+    /** Uploads from this phone to rpm cloud ([com.rpm.player.phone.upload.UploadDesk]). */
+    val uploads: com.rpm.player.phone.upload.UploadDesk by lazy { com.rpm.player.phone.upload.UploadDesk(this) }
+
     override fun makeServices(): Services {
         settings = PhoneSettings(this)
         downloadBook = Downloads.book(this)
@@ -148,6 +152,7 @@ class PhoneApplication : RpmApplication() {
             equalizing = settings.equalizing,
             starters = StarterTracks.tracks,
             forceStarters = previewsStarters(),
+            startersStandIn = { user -> !com.rpm.player.core.upload.UploadStore.exists(filesDir, user) },
         )
             .also { it.dossiers.languages = settings.articleLanguages() }
     }

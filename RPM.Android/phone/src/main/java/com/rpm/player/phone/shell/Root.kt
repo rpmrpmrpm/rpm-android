@@ -1,5 +1,14 @@
 package com.rpm.player.phone.shell
 
+import com.rpm.player.core.upload.UploadAlbums
+import com.rpm.player.phone.upload.AboveChrome
+import com.rpm.player.phone.upload.LibraryUpload
+import com.rpm.player.phone.upload.LocalUploadAlbums
+import com.rpm.player.phone.upload.NewMusicDim
+import com.rpm.player.phone.upload.UploadLayer
+import com.rpm.player.phone.upload.UploadStrip
+import com.rpm.player.phone.upload.rememberUploadSheets
+import com.rpm.player.phone.upload.rememberUploadShows
 import com.rpm.player.phone.coach.CoachTargets
 import com.rpm.player.phone.coach.LocalCoachTargets
 import com.rpm.player.phone.coach.coachTarget
@@ -396,6 +405,10 @@ private fun Shell(services: Services, settings: PhoneSettings, ready: LibrarySta
     // The supporter pop-up ([SupporterNudgeCard]), and the subscription sheet opened from it.
     var nudging by rememberSaveable { mutableStateOf(false) }
     var supportingFromNudge by rememberSaveable { mutableStateOf(false) }
+    // Uploads from this phone: the strip, the ring and the card over the chrome, and their sheets ([UploadLayer]).
+    val uploads = (shellContext.applicationContext as com.rpm.player.phone.PhoneApplication).uploads
+    val uploadSheets = rememberUploadSheets()
+    val uploadAlbums = uploads.centre?.albums?.takeIf { collection.shelf == Shelf.Own } ?: UploadAlbums.NONE
 
     // ── profiles ──
 
@@ -946,7 +959,7 @@ private fun Shell(services: Services, settings: PhoneSettings, ready: LibrarySta
     // What has the playing mark in every list, and the download marks of songs shown outside a record or a playlist.
     val playingNow = rememberUpdatedState(PlayingNow(playing, now?.station?.logo?.uuid))
     val songDownloads = remember(downloads, collection.shelf) { downloads.songs(collection.shelf) }
-    CompositionLocalProvider(LocalPlayable provides downloads.playable, LocalOverChrome provides overChrome, LocalSongCovers provides services.songCovers, LocalCoachTargets provides coachTargets, LocalProfileMusic provides profileMusic, LocalPlaybackMoving provides moving, LocalPlayingNow provides playingNow, LocalSongDownloads provides songDownloads) {
+    CompositionLocalProvider(LocalPlayable provides downloads.playable, LocalOverChrome provides overChrome, LocalSongCovers provides services.songCovers, LocalCoachTargets provides coachTargets, LocalProfileMusic provides profileMusic, LocalPlaybackMoving provides moving, LocalPlayingNow provides playingNow, LocalSongDownloads provides songDownloads, LocalUploadAlbums provides uploadAlbums) {
     Box(Modifier.fillMaxSize()) {
         // On its side, the page's ground runs on under the rail of tabs. It reads the page's drawing, so it stays out of
         // the box that records it.
@@ -999,6 +1012,7 @@ private fun Shell(services: Services, settings: PhoneSettings, ready: LibrarySta
                                         // account's sign-in name on its own collection before its profile is read.
                                         owner = shelfRows.firstOrNull { it.isOpen }?.face?.name
                                             ?: session?.displayName?.takeIf { collection.shelf == Shelf.Own && it.isNotBlank() },
+                                        upload = uploads.centre?.takeIf { collection.shelf == Shelf.Own }?.let { LibraryUpload(it) { uploadSheets.adding = true } },
                                     ),
                                     history = history,
                                     onOpenHistory = { opened = opened.pushed(Step.History) },
@@ -1132,6 +1146,7 @@ private fun Shell(services: Services, settings: PhoneSettings, ready: LibrarySta
             }
           }
         }
+        NewMusicDim(uploads)
         // A tap on the tab that is showing takes its page back to the top.
         val showTab = { shown: Tab -> if (shown == tab) topTaps.getValue(shown).tap() else tab = shown }
         val miniPlayer: (@Composable () -> Unit)? = if (now != null && controller != null) {
@@ -1143,7 +1158,8 @@ private fun Shell(services: Services, settings: PhoneSettings, ready: LibrarySta
                 }
             }
         } else {
-            null
+            // The upload strip has the mini player's place while nothing plays.
+            uploads.centre?.takeIf { rememberUploadShows(it) }?.let { centre -> { UploadStrip(centre, backdrop) { uploadSheets.upload = true } } }
         }
         if (pagesSideways) {
             SideChrome(backdrop, showing = tab, onShow = showTab, miniPlayer = miniPlayer, onBottomRoom = { chrome = it })
@@ -1158,6 +1174,13 @@ private fun Shell(services: Services, settings: PhoneSettings, ready: LibrarySta
                     .onSizeChanged { chrome = with(density) { it.height.toDp() } },
             )
         }
+        AboveChrome(
+            uploads,
+            playing = now != null && controller != null,
+            backdrop,
+            onOpen = { uploadSheets.upload = true },
+            modifier = Modifier.align(Alignment.BottomCenter).aboveChrome(pagesSideways, chrome),
+        )
         // The wait cover stays over the first frames, then until home has drawn what it opens on, so the app shows a
         // finished page and not one filling in. Taps are held back while it is up.
         WaitCover(covering, words = collection.shelf == Shelf.Own)
@@ -1428,6 +1451,9 @@ private fun Shell(services: Services, settings: PhoneSettings, ready: LibrarySta
                 settings,
                 welcomeSong,
                 welcomeSupport(services),
+                desk = uploads,
+                quota = ownQuota,
+                onOpenUpload = { uploadSheets.upload = true },
                 onPlay = { song ->
                     settings.finishWelcome()
                     val album = collection.albumOf[song.rpmId]
@@ -1443,12 +1469,25 @@ private fun Shell(services: Services, settings: PhoneSettings, ready: LibrarySta
                 onDone = settings::finishWelcome,
             )
         }
+        UploadLayer(
+            services,
+            uploads,
+            uploadSheets,
+            backdrop,
+            solid = !settings.welcomed,
+            onStorage = { supportingFromNudge = true },
+            onCollection = {
+                tab = Tab.Library
+                if (settings.welcomed) opened = emptyList()
+            },
+        )
         // The supporter pop-up, on every 50th launch for an account that does not pay ([SupporterNudge]). It waits until
         // the app is up with nothing over it: not over the welcome, the wait cover, the player, the stage, a picker, a
         // menu or a sheet.
         val nudgeIdle = settings.welcomed && !covering && !picking && !playerUp && !sideways && filing == null &&
             queueQuestion == null && songMenus.open == null && holdMenus.open == null && overChrome.shown.isEmpty() &&
-            !showingMe && people.isEmpty() && !showingDownloads && feedbackShot == null && !supportingFromNudge
+            !showingMe && people.isEmpty() && !showingDownloads && feedbackShot == null && !supportingFromNudge &&
+            !uploadSheets.anyOpen && uploads.newMusic.isEmpty()
         SupporterNudgeWatch(services, settings, nudgeIdle, onDue = { nudging = true })
         if (nudging) {
             SupporterNudgeCard(

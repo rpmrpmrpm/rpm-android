@@ -8,7 +8,8 @@ import com.rpm.player.core.cloud.Shelf
  * The three records that ship inside the phone app, the desktop's starter tracks (`StarterMusic` there): Connect by
  * Northern Palaces, Satie's first Gymnopédie, and the first movement of the Moonlight Sonata played by Paul Pitman for
  * Musopen. A person whose own collection holds no music sees them in its place ([shown]), so a new account has
- * something to play, and the first-launch welcome has a song to spin.
+ * something to play, and the first-launch welcome has a song to spin. They leave once the person uploads from this
+ * phone.
  *
  * **The cloud never sees them.** They are not in the cloud's catalogue, so every write that names a track or a record
  * would fail or store an id nobody can resolve. Their ids all start with [PREFIX], and each write that could reach them
@@ -120,9 +121,10 @@ object StarterTracks {
      * The tracks the library is built from: [tracks] as read, or the starter tracks in their place when [shelf] is the
      * person's own and holds nothing. [starters] is what the app ships, empty on the TV. [force] shows them over a
      * collection that has music, which only a debuggable build can ask for, to look at a new account's screens.
+     * [standIn] is false once this phone has uploaded for the account: the person's own music is on its way then.
      */
-    fun shown(shelf: Shelf, tracks: List<CloudTrack>, starters: List<CloudTrack>, force: Boolean = false): List<CloudTrack> =
-        if (shelf == Shelf.Own && starters.isNotEmpty() && (tracks.isEmpty() || force)) starters else tracks
+    fun shown(shelf: Shelf, tracks: List<CloudTrack>, starters: List<CloudTrack>, force: Boolean = false, standIn: Boolean = true): List<CloudTrack> =
+        if (shelf == Shelf.Own && starters.isNotEmpty() && ((tracks.isEmpty() && standIn) || force)) starters else tracks
 
     /** The asset path of the starter track [rpmId], as `asset:///` addresses name it, or null for any other track. */
     fun assetOf(rpmId: String): String? = byId[rpmId]?.let { "$FOLDER/${it.name}.ogg" }

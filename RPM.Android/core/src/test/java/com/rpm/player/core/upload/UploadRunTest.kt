@@ -352,12 +352,30 @@ class UploadRunTest {
         }
         started(engine)
         for (drop in 1..3) {
-            until(engine) { it.phase == Phase.WaitingNetwork && drops.get() == drop }
+            // The drop first: a snapshot from the wait before it would pass for this one's.
+            waitUntil { drops.get() == drop }
+            until(engine) { it.phase == Phase.WaitingNetwork }
             rig.reach.value = FREELY
         }
         engine.settled()
         assertTrue(allDone())
         assertTrue(rig.sleeps.isEmpty())
+    }
+
+    @Test fun aTrackInTheCloudIsNoLongerInProgressWhileItWaitsForTheTails() = onThreads {
+        val songs = (1L..6L).map { rig.song(it) }
+        rig.queue(*songs.toTypedArray())
+        val release = AtomicBoolean()
+        rig.media.onRendition = { while (!release.get()) delay(2) }
+        val engine = started()
+        // The first track's renditions are held, so the third is done and waits to hand its own over.
+        val stuck = until(engine) { it.uploaded == TAILS_KEPT + 1 && it.current == null }
+        delay(50)
+        assertEquals(stuck.uploaded, engine.snapshot().uploaded)
+        assertEquals(stuck.uploaded * 1000L, engine.snapshot().units.first)
+        release.set(true)
+        engine.settled()
+        assertTrue(allDone())
     }
 
     @Test fun finishesTheCurrentTrackWithoutAPermitButStartsNoOther() = onThreads {

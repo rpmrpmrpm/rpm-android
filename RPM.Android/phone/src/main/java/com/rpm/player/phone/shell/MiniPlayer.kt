@@ -48,6 +48,7 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -74,10 +75,10 @@ import com.rpm.player.phone.ui.coverSquare
  * The height of the strip. The row of controls is 40 dp high and starts 9 dp from the top. The rest is the gap above
  * the progress bar.
  */
-private val STRIP = 62.dp
-private val ROW = 40.dp
-private val ABOVE_ROW = 9.dp
-private val BAR = 2.dp
+internal val STRIP = 62.dp
+internal val ROW = 40.dp
+internal val ABOVE_ROW = 9.dp
+internal val BAR = 2.dp
 
 /**
  * What is playing, on a glass capsule above the tabs: the iPhone's `MiniPlayer` (RPMUI/MiniPlayer.swift). It shows the
@@ -219,21 +220,35 @@ private fun Progress(now: NowPlaying, ink: Color) {
     val position = rememberPosition(now)
     Canvas(Modifier.fillMaxWidth().height(BAR).padding(horizontal = STRIP / 2)) {
         val through = if (now.durationMs > 0) (position.value.toFloat() / now.durationMs).coerceIn(0f, 1f) else 0f
-        val played = size.width * through
-        if (played <= 0f) return@Canvas
-        val fade = 16.dp.toPx()
-        val brush = { alpha: Float ->
-            Brush.horizontalGradient(
-                0f to ink.copy(alpha = 0f),
-                (fade / played).coerceAtMost(0.5f) to ink.copy(alpha = alpha),
-                1f to ink.copy(alpha = alpha),
-                startX = 0f,
-                endX = played,
-            )
-        }
-        // The spill: a wider, faint band under the line, where the iPhone draws a three point shadow.
+        drawBand(size.width * through, ink)
+    }
+}
+
+/** How solid a band is drawn: a little short of it, so the strip's border shows through. */
+internal const val BAND_LIT = 0.92f
+
+/**
+ * The lit part of a strip's bottom border, [played] pixels long: the mini player's progress, and the upload strip's.
+ *
+ * @param lit how solid the line is.
+ * @param glows whether its colour spills into the glass round it.
+ */
+internal fun DrawScope.drawBand(played: Float, ink: Color, lit: Float = BAND_LIT, glows: Boolean = true) {
+    if (played <= 0f) return
+    val fade = 16.dp.toPx()
+    val brush = { alpha: Float ->
+        Brush.horizontalGradient(
+            0f to ink.copy(alpha = 0f),
+            (fade / played).coerceAtMost(0.5f) to ink.copy(alpha = alpha),
+            1f to ink.copy(alpha = alpha),
+            startX = 0f,
+            endX = played,
+        )
+    }
+    // The spill: a wider, faint band under the line, where the iPhone draws a three point shadow.
+    if (glows) {
         val spill = 3.dp.toPx()
         drawRoundRect(brush(0.55f * 0.35f), topLeft = Offset(0f, -spill), size = Size(played, size.height + 2 * spill), cornerRadius = CornerRadius(size.height / 2 + spill))
-        drawRoundRect(brush(0.92f), size = Size(played, size.height), cornerRadius = CornerRadius(size.height / 2))
     }
+    drawRoundRect(brush(lit), size = Size(played, size.height), cornerRadius = CornerRadius(size.height / 2))
 }

@@ -1,5 +1,11 @@
 package com.rpm.player.phone.library
 
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import com.rpm.player.core.upload.UploadSnapshot
+import com.rpm.player.phone.design.Weight
+import com.rpm.player.phone.upload.LibraryUpload
 import com.rpm.player.core.library.CollectionSearch
 import com.rpm.player.core.library.listName
 import androidx.compose.ui.platform.LocalContext
@@ -267,6 +273,7 @@ private fun AlbumsPage(
                 Box(Modifier.padding(start = 20.dp, end = 16.dp, bottom = 10.dp)) {
                     PageHeading(stringResource(R.string.Settings_Library), lent(reading.lender, counts(ready.albums))) {
                         KeyGroup(ground) {
+                            reading.upload?.let { upload -> HeaderKey(Glyph.plus, stringResource(R.string.Upload_AddMusic), upload.onAdd) }
                             HeaderKey(Glyph.search) { if (searching) closeSearch() else { searching = true; raise = true } }
                             // The view key is the one the playlists tab has, in the same place beside search.
                             HeaderKey(settings.libraryLayout.mark) { choosingLayout = true }
@@ -313,7 +320,7 @@ private fun AlbumsPage(
                         }
                         standing == WallStanding.Reading -> Box(below) { Reading() }
                         standing == WallStanding.Trouble -> Box(below) { Failed(onRetry) }
-                        ready.albums.isEmpty() -> Box(below) { Empty(reading.lender != null) }
+                        ready.albums.isEmpty() -> Box(below) { Empty(reading.lender != null, reading.upload) }
                         settings.libraryLayout == LibraryLayout.List -> PullToRefresh(reading.refreshing, reading.onRefresh, top = top) {
                             AlbumListHost(
                                 ready.collection, ready.albums, settings.listOrder, images, playing, hold,
@@ -385,9 +392,16 @@ internal fun KeyGroup(backdrop: Backdrop, keys: @Composable () -> Unit) {
 
 /** One plain key in a [KeyGroup]. */
 @Composable
-internal fun HeaderKey(glyph: String, onClick: () -> Unit) {
+internal fun HeaderKey(glyph: String, onClick: () -> Unit) = HeaderKey(glyph, null, onClick)
+
+/** The same, with what it does for a screen reader. */
+@Composable
+internal fun HeaderKey(glyph: String, label: String?, onClick: () -> Unit) {
     Box(
-        Modifier.size(40.dp).clickable(remember { MutableInteractionSource() }, indication = null, role = Role.Button, onClick = onClick),
+        Modifier
+            .size(40.dp)
+            .clickable(remember { MutableInteractionSource() }, indication = null, role = Role.Button, onClick = onClick)
+            .then(if (label == null) Modifier else Modifier.semantics { contentDescription = label }),
         contentAlignment = Alignment.Center,
     ) {
         BasicText(glyph, style = icon(16f).copy(color = Ink.white(0xB8)))
@@ -497,14 +511,33 @@ private fun Failed(onRetry: () -> Unit) {
  * whose it is: telling a person to upload their library about a collection someone else lent them is no help.
  */
 @Composable
-private fun Empty(lent: Boolean) {
+private fun Empty(lent: Boolean, upload: LibraryUpload?) {
+    // A pick runs and is not finished. A pick that finished with every track failed shows Add music. Read through a
+    // derived state, because the snapshot changes many times a second while a track is sent.
+    val arriving by remember(upload) {
+        derivedStateOf { upload != null && upload.centre.snapshot.let { it.total > 0 && it.phase != UploadSnapshot.Phase.Finished } }
+    }
     Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterVertically), horizontalAlignment = Alignment.CenterHorizontally) {
-        BasicText(Glyph.record, style = icon(44f).copy(color = Ink.white(0x3A)))
+        BasicText(if (arriving) Glyph.cloudUpload else Glyph.record, style = icon(44f).copy(color = Ink.white(0x3A)))
         BasicText(
-            stringResource(if (lent) R.string.Rpm_Share_EmptyShelf else R.string.Rpm_Library_Empty),
+            stringResource(
+                when {
+                    lent -> R.string.Rpm_Share_EmptyShelf
+                    upload == null -> R.string.Rpm_Library_Empty
+                    arriving -> R.string.Upload_Arriving
+                    else -> R.string.Upload_EmptyPhone
+                },
+            ),
             Modifier.widthIn(max = 300.dp),
             style = display(14f).copy(color = Ink.white(0x88), textAlign = TextAlign.Center),
         )
+        if (upload != null && !arriving) {
+            GlassButton(onClick = upload.onAdd, modifier = Modifier.padding(top = 8.dp), weight = Weight.Primary, stretches = false, inset = 22.dp) { style ->
+                BasicText(Glyph.plus, style = icon(12f).copy(color = style.color))
+                Spacer(Modifier.width(8.dp))
+                BasicText(stringResource(R.string.Upload_AddMusic), maxLines = 1, style = style)
+            }
+        }
     }
 }
 

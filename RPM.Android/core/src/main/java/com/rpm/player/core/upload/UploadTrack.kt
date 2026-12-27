@@ -143,6 +143,8 @@ private suspend fun UploadEngine.send(queued: QueuedTrack, ready: ReadyTrack): B
 
     fun finish(rpmId: String, known: Boolean): StoredCopy {
         val copy = here.copy(rpmId = rpmId)
+        // No longer in progress: the hand-over below can wait for an earlier tail, and the track would count twice.
+        current = null
         val done = DoneTrack(rpmId, canonical.sha256, known, copy, song, plays = ready.source.plays)
         change(id) { it.copy(state = TrackState.Done(done)) }
         return copy

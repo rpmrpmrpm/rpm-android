@@ -83,6 +83,21 @@ class OwnFace(private val cloud: CloudClient, private val auth: AuthClient, priv
         if (current.value == null || held.value == null) scope.launch { read(user) }
     }
 
+    /** Reads only the quota again, after an upload has changed what the account stores. A read that fails keeps the one
+     * before it. */
+    suspend fun readQuota() {
+        val user = auth.session.value?.userId ?: return
+        val read = try {
+            withContext(Dispatchers.IO) { cloud.quota() }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Diag.w(TAG, "quota not read: $e")
+            return
+        }
+        if (auth.session.value?.userId == user) held.value = read
+    }
+
     private suspend fun read(user: String) {
         val (face, quota) = try {
             withContext(Dispatchers.IO) {

@@ -79,12 +79,21 @@ class MainActivity : ComponentActivity() {
         // own ground over the whole window, so after that it is one more full-screen fill on every frame that
         // nobody sees.
         window.decorView.post { window.setBackgroundDrawable(null) }
-        if (savedInstanceState == null) takeSignInLink(intent)
+        if (savedInstanceState == null) {
+            takeSignInLink(intent)
+            takeUploadKey(intent)
+        }
     }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         takeSignInLink(intent)
+        takeUploadKey(intent)
+    }
+
+    /** A tap on one of the upload's notifications, or on a key of it. */
+    private fun takeUploadKey(intent: Intent?) {
+        intent?.getStringExtra(EXTRA_UPLOAD)?.let { app.uploads.asked = it }
     }
 
     /** The browser's way back after a sign-in with Apple or Google, `rpm://auth?sessionId=…&code=…` (the intent
@@ -104,6 +113,7 @@ class MainActivity : ComponentActivity() {
         services.radio.listensSync.pass()
         // Home built again for this hour and what was played while the app was away, if either moved on.
         services.library.freshenHome()
+        app.uploads.cameToScreen()
         val future = MediaController.Builder(this, SessionToken(this, ComponentName(this, PlaybackService::class.java)))
             .setListener(
                 object : MediaController.Listener {
@@ -128,6 +138,8 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onStop() {
+        // A change that makes the activity again does not leave the screen.
+        if (!isChangingConfigurations) app.uploads.leftScreen()
         controller.value = null
         connecting?.let(MediaController::releaseFuture)
         connecting = null
@@ -163,5 +175,12 @@ class MainActivity : ComponentActivity() {
     companion object {
         /** Set on the intent the media session opens: show the player (`RpmApplication.sessionOpening`). */
         const val EXTRA_SHOW_PLAYER = "rpm.showPlayer"
+
+        /** Set on the intents of the upload's notifications: one of the values below. */
+        const val EXTRA_UPLOAD = "rpm.upload"
+        const val SHOW_UPLOAD = "sheet"
+        const val ASK_STOP_UPLOAD = "stop"
+        const val SHOW_NEW_MUSIC = "new"
+        const val UPLOAD_NEW_MUSIC = "new.upload"
     }
 }

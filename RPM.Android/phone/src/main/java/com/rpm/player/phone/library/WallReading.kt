@@ -1,5 +1,6 @@
 package com.rpm.player.phone.library
 
+import com.rpm.player.phone.upload.LibraryUpload
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.stringResource
 import com.rpm.player.core.R
@@ -13,6 +14,7 @@ import com.rpm.player.core.R
  * [owner] is the name of the person whose collection it is, on their own collection too: the account's own profile
  * name, or the lender's. Null when no name is known: unlike [lender], it has no word for an unknown person. The
  * playlists view names it under each list somebody made (`ownerName` on iPhone).
+ * @property upload uploads from this phone, on the own collection ([LibraryUpload]).
  */
 class WallReading(
     val refreshing: Boolean,
@@ -20,6 +22,7 @@ class WallReading(
     val lender: String?,
     val onReread: suspend () -> Unit,
     val owner: String? = null,
+    val upload: LibraryUpload? = null,
 )
 
 /** The smallest a pinch makes the album wall's covers, and the largest it makes any wall's (`bounded` on iPhone). */

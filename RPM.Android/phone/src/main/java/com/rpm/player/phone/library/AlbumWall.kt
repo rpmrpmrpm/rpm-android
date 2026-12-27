@@ -1,5 +1,10 @@
 package com.rpm.player.phone.library
 
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.res.stringResource
+import com.rpm.player.core.R
 import com.rpm.player.phone.design.holdPress
 import com.rpm.player.core.library.isExplicit
 import com.rpm.player.phone.design.MarkedTitle
@@ -156,6 +161,8 @@ fun AlbumTile(album: CloudAlbum, cover: Cover?, caption: AlbumCaption, images: I
     // Offline, a record with nothing on the phone is greyed: still there to look at, not there to play.
     val playable = LocalPlayable.current.canPlay(album.key)
     val holds = com.rpm.player.phone.home.LocalHolds.current
+    // An album still being uploaded from this phone says how many of its picked tracks are in, in place of the artist.
+    val arriving = com.rpm.player.phone.upload.LocalUploadAlbums.current.progress(album)
     Column(
         Modifier
             .width(art)
@@ -165,14 +172,36 @@ fun AlbumTile(album: CloudAlbum, cover: Cover?, caption: AlbumCaption, images: I
             .holdPress(remember { MutableInteractionSource() }, onOpen, holds?.let { { it.album(album) } }),
     ) {
         // The rounding every cover has, from its size (CoverCorner).
-        SleeveSquare(cover, art, images, radius = CoverCorner.radius(art), glyphSize = min(max(caption.art * 0.2, 16.0), 52.0).toFloat())
+        Box {
+            SleeveSquare(cover, art, images, radius = CoverCorner.radius(art), glyphSize = min(max(caption.art * 0.2, 16.0), 52.0).toFloat())
+            // The same as a line along the bottom of the cover, clipped by its rounding.
+            if (arriving != null) {
+                val (done, total) = arriving
+                Box(
+                    Modifier.size(art).clip(RoundedCornerShape(CoverCorner.radius(art))).drawBehind {
+                        val wide = size.width * done / total.coerceAtLeast(1)
+                        val line = 2.dp.toPx()
+                        val spill = 3.dp.toPx()
+                        if (wide > 0f) {
+                            drawRect(Ink.cyan.copy(alpha = 0.25f), Offset(0f, size.height - line - spill), Size(wide, line + spill))
+                            drawRect(Ink.cyan, Offset(0f, size.height - line), Size(wide, line))
+                        }
+                    },
+                )
+            }
+        }
         Spacer(Modifier.height(AlbumCaption.ART_GAP.dp))
         Box(Modifier.height(caption.albumLine.dp), contentAlignment = Alignment.CenterStart) {
             MarkedTitle(album.album, album.isExplicit, system(caption.album, FontWeight.Medium).copy(color = Color.White), edge = caption.badge.dp)
         }
         Spacer(Modifier.height(AlbumCaption.LINE_GAP.dp))
         Box(Modifier.height(caption.artistLine.dp), contentAlignment = Alignment.CenterStart) {
-            BasicText(album.artist, maxLines = 1, overflow = TextOverflow.Ellipsis, style = system(caption.artist).copy(color = Ink.secondary))
+            val line = when {
+                arriving == null -> album.artist
+                arriving.second == 1 -> stringResource(R.string.Upload_AlbumProgressOne, arriving.first.toString())
+                else -> stringResource(R.string.Upload_AlbumProgress, arriving.first.toString(), arriving.second.toString())
+            }
+            BasicText(line, maxLines = 1, overflow = TextOverflow.Ellipsis, style = system(caption.artist).copy(color = if (arriving == null) Ink.secondary else Ink.cyan))
         }
     }
 }

@@ -102,6 +102,9 @@ class LibraryRepository(
     private val starters: List<com.rpm.player.core.cloud.CloudTrack> = emptyList(),
     /** Shows [starters] over a collection that has music too: a debuggable build's way to look at a new account. */
     private val forceStarters: Boolean = false,
+    /** Whether [starters] may stand in for the empty collection of an account ([StarterTracks.shown]). Asked at each
+     * build, off the main thread; [startersChanged] says that the answer may have changed. */
+    private val startersStandIn: (String) -> Boolean = { true },
     /** How often each list was started on every device, which Quick selection on the own shelf is ranked by; null
      * deals its lists as they come. */
     private val listPlays: ListPlays? = null,
@@ -116,6 +119,9 @@ class LibraryRepository(
 
     /** Advanced by [refresh]: the same collection read again from the cloud while the one on screen stays. */
     private val refreshes = MutableStateFlow(0)
+
+    /** Advanced by [startersChanged]. */
+    private val starterAsks = MutableStateFlow(0)
 
     private val reading = MutableStateFlow(false)
 
@@ -363,6 +369,12 @@ class LibraryRepository(
         refreshes.value += 1
     }
 
+    /** Builds the collection on screen again from what is read already, because whether the starter tracks stand in may
+     * have changed. */
+    fun startersChanged() {
+        starterAsks.value += 1
+    }
+
     /**
      * Notes that the person left with Exit rpm. Android keeps the process after it, and the library loads once per
      * process, so the next start would show the collection read before. [refreshIfExited] reads it again then, so
@@ -459,6 +471,7 @@ class LibraryRepository(
         // the same: a list read again, written or stepped to its next selection builds only the lists and home.
         var base: Base? = null
         combine(held.filterNotNull(), catalogs, own, readings, listsRead) { library, here, edited, chosen, lists -> Built(library, here, edited, chosen, lists) }
+            .combine(starterAsks) { built, _ -> built }
             .collectLatest { (library, here, edited, chosen, lists) ->
                 val mine = if (edited.user == user) edited else OwnEdits.NONE
                 // Lists read again after this library was read replace its lists; an older read is left out.
@@ -469,8 +482,9 @@ class LibraryRepository(
                         val laid = mine.over(fresh)
                         // Keyed on the tracks as read and the marks laid over them: laying marks makes a new list of
                         // tracks on every build, though nothing in it changed.
-                        val reused = base?.takeIf { it.tracks === fresh.tracks && it.marks == mine.marks && it.here === here }
-                        val parts = reused ?: base(laid, here, shelf, ::took).copy(tracks = fresh.tracks, marks = mine.marks).also { base = it }
+                        val standIn = startersStandIn(user)
+                        val reused = base?.takeIf { it.tracks === fresh.tracks && it.marks == mine.marks && it.here === here && it.standIn == standIn }
+                        val parts = reused ?: base(laid, here, shelf, standIn, ::took).copy(tracks = fresh.tracks, marks = mine.marks).also { base = it }
                         builtLists = laid.playlists to laid.moods
                         laid to build(laid, parts, seed, shelf, chosen, user, library.library.readAt, ::took)
                     }
@@ -556,19 +570,20 @@ class LibraryRepository(
         val tracks: List<com.rpm.player.core.cloud.CloudTrack>,
         val marks: Map<String, OwnEdits.Mark>,
         val here: Map<String, HeldCatalog>,
+        val standIn: Boolean,
         val byId: Map<String, com.rpm.player.core.cloud.CloudTrack>,
         val albums: List<CloudAlbum>,
         val walls: Walls,
     )
 
-    private fun base(library: CloudLibrary, here: Map<String, HeldCatalog>, shelf: Shelf, took: (String) -> Unit): Base {
-        val all = StarterTracks.shown(shelf, HomeMerge.merge(library.tracks, here.values), starters, forceStarters)
+    private fun base(library: CloudLibrary, here: Map<String, HeldCatalog>, shelf: Shelf, standIn: Boolean, took: (String) -> Unit): Base {
+        val all = StarterTracks.shown(shelf, HomeMerge.merge(library.tracks, here.values), starters, forceStarters, standIn)
         val byId = all.associateBy { it.rpmId }
         val albums = AlbumWall.group(all)
         took("${albums.size} albums grouped from ${all.size} tracks, ${here.size} computers")
         val walls = Walls.of(albums)
         took("${walls.artists.size} artists, ${walls.genres.size} genres")
-        return Base(library.tracks, emptyMap(), here, byId, albums, walls)
+        return Base(library.tracks, emptyMap(), here, standIn, byId, albums, walls)
     }
 
     /** [playsReadAt]: when the plays in [library] were read (unix ms), before any lists read again since. */

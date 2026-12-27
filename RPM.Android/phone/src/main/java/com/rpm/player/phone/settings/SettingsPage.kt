@@ -1,5 +1,7 @@
 package com.rpm.player.phone.settings
 
+import androidx.compose.runtime.derivedStateOf
+import com.rpm.player.phone.upload.UploadDesk
 import androidx.annotation.StringRes
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
@@ -236,6 +238,7 @@ fun SettingsPage(
     onLandscapePlayer: (LandscapeStyle) -> Unit = {},
     onReplayHints: () -> Unit = {},
     equalizer: EqControls? = null,
+    upload: UploadDesk? = null,
 ) {
     val page = rememberBackdrop()
     // What the header's glass frosts: the background and the cards that scroll under it.
@@ -289,7 +292,7 @@ fun SettingsPage(
                             if (sharesListening != null) {
                                 cards.Sharing(sharesListening, onSharesListening, sharesPresence, onSharesPresence, glow, onGlow)
                             }
-                            cards.Storage(quota)
+                            cards.Storage(quota, upload)
                             if (quota != null) cards.Plan(quota)
                         }
                     }
@@ -419,10 +422,10 @@ private class Cards(
     // ── cloud storage ──
 
     @Composable
-    fun Storage(quota: CloudQuota?) {
+    fun Storage(quota: CloudQuota?, upload: UploadDesk?) {
         Card(Glyph.cloud, stringResource(R.string.Cloud_Heading)) {
             if (quota != null) {
-                BasicText(said(quota), style = display(17f).copy(color = Color.White))
+                BasicText(storageSaid(quota), style = display(17f).copy(color = Color.White))
                 if (!quota.unlimited && quota.quotaBytes > 0) Meter(quota.usedBytes.toDouble() / quota.quotaBytes)
                 BasicText(
                     if (quota.fileCount == 1) stringResource(R.string.Rpm_Profile_TracksOne) else stringResource(R.string.Rpm_Queue_Count, quota.fileCount),
@@ -430,6 +433,12 @@ private class Cards(
                 )
             } else {
                 BasicText(stringResource(R.string.Rpm_Profile_QuotaUnknown), style = display(13f).copy(color = Ink.white(0x88)))
+            }
+            // The upload's switches, for an account that can upload from this phone.
+            upload?.centre?.let { centre ->
+                val overMobileData by remember(centre) { derivedStateOf { centre.snapshot.overMobileData } }
+                Toggle(stringResource(R.string.Upload_MobileData), overMobileData, centre::changeOverMobileData)
+                Toggle(stringResource(R.string.Upload_NewWithoutAsking), upload.withoutAsking, upload::changeWithoutAsking)
             }
         }
     }
@@ -1025,18 +1034,18 @@ private class Cards(
     }
 
     // ── the words ──
+}
 
-    @Composable
-    private fun said(quota: CloudQuota): String {
-        if (quota.unlimited || quota.quotaBytes <= 0) return stringResource(R.string.Cloud_UsageUnlimited, bytes(quota.usedBytes))
-        val full = quota.usedBytes.toDouble() / quota.quotaBytes
-        val key = when {
-            full > 0.95 -> R.string.Cloud_UsageFull
-            full > 0.8 -> R.string.Cloud_UsageAlmostFull
-            else -> R.string.Cloud_Usage
-        }
-        return stringResource(key, bytes(quota.usedBytes), bytes(quota.quotaBytes))
+@Composable
+internal fun storageSaid(quota: CloudQuota): String {
+    if (quota.unlimited || quota.quotaBytes <= 0) return stringResource(R.string.Cloud_UsageUnlimited, bytes(quota.usedBytes))
+    val full = quota.usedBytes.toDouble() / quota.quotaBytes
+    val key = when {
+        full > 0.95 -> R.string.Cloud_UsageFull
+        full > 0.8 -> R.string.Cloud_UsageAlmostFull
+        else -> R.string.Cloud_Usage
     }
+    return stringResource(key, bytes(quota.usedBytes), bytes(quota.quotaBytes))
 }
 
 // ── the shape of every card ──

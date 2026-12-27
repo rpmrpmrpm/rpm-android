@@ -146,6 +146,8 @@ class Account(
         services.images.memoryCache?.clear()
         cachedBytes = 0
         settings.adoptSupporter(false)
+        // Before the session ends: a transfer in progress needs no token, so the sign-out would not stop it.
+        (context.applicationContext as com.rpm.player.phone.PhoneApplication).uploads.end()
         // The downloaded files are this account's music, and the next person who signs in on this phone must not find them.
         (context.applicationContext as com.rpm.player.phone.PhoneApplication).downloads.forgetEverything()
         // The online dot goes grey now, while the session can still say so. Best effort: never more than two seconds.

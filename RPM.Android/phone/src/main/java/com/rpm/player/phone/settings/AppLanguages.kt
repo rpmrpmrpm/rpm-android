@@ -78,6 +78,10 @@ object AppLanguages {
         return if (code.isEmpty()) null else Configuration().apply { setLocale(locale) }
     }
 
+    /** The app's texts in the language chosen, for text drawn outside the activity: a notification. */
+    fun resources(context: Context): Resources =
+        overrideFor(context)?.let { context.createConfigurationContext(it).resources } ?: context.resources
+
     /** A language's name in that language, as a language picker shows it: "Deutsch", "Français". */
     fun name(code: String): String {
         val locale = Locale.forLanguageTag(code)
