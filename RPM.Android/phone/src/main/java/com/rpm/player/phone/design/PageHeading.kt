@@ -18,6 +18,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
+import com.rpm.player.phone.shell.rememberSideLayout
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
@@ -35,7 +36,8 @@ private val BESIDE_DESCENDER = 6.dp
  * same `PageHeading` (RPMUI/PageTitle.swift). The title is laid out as if it had no descender, and the line sits
  * level with the descenders. A line short enough to end before the first letter that goes below the baseline is set
  * at the left, under the title. A longer line starts just to the right of the last such letter, so it never runs into
- * one. So every header is the same height, whatever the title. The keys are centred on the title's line.
+ * one. So every header is the same height, whatever the title. The keys are centred on the title's line, and on a phone
+ * on its side they do not start above the back key ([TitleKeys]).
  */
 @Composable
 fun PageHeading(title: String, line: String, keys: @Composable () -> Unit) {
@@ -45,6 +47,7 @@ fun PageHeading(title: String, line: String, keys: @Composable () -> Unit) {
     val sizePx = with(density) { size.dp.toPx() }
     val shown = remember(title, sizePx) { TitleText.of(context, title, sizePx) }
     val metrics = remember(shown) { TitleMetrics.of(context, shown) }
+    val sideways = rememberSideLayout()
 
     // Placed by baselines, not stacked: the line's baseline is SUBTITLE_GAP plus the iPhone's ascent for the line's
     // 11 points under the title's baseline, which is where the iPhone's stack puts it (the title trimmed to its
@@ -66,15 +69,22 @@ fun PageHeading(title: String, line: String, keys: @Composable () -> Unit) {
         val gap = BESIDE_DESCENDER.toPx()
         val natural = lineText.maxIntrinsicWidth(Constraints.Infinity)
         val lineStart = if (metrics.descenderEnd > 0 && natural + gap > metrics.descenderStart) (metrics.descenderEnd + gap).roundToInt() else 0
-        val room = if (loose.hasBoundedWidth) (loose.maxWidth - lineStart).coerceAtLeast(0) else Constraints.Infinity
-        val shownLine = lineText.measure(loose.copy(maxWidth = room))
         val titleBase = shownTitle[FirstBaseline].takeIf { it != AlignmentLine.Unspecified } ?: shownTitle.height
+        val keysTop = TitleKeys.top(shownKeys.height, titleBase, sideways, BACK_INSET.roundToPx())
+        // The top of the line's letters, which is known before the line is measured.
+        val lettersTop = titleBase + SUBTITLE_GAP.roundToPx()
+        val room = if (loose.hasBoundedWidth) {
+            val end = TitleKeys.lineEnd(loose.maxWidth, shownKeys.width, keysTop + shownKeys.height, lettersTop, gap.roundToInt())
+            (end - lineStart).coerceAtLeast(0)
+        } else {
+            Constraints.Infinity
+        }
+        val shownLine = lineText.measure(loose.copy(maxWidth = room))
         val lineBase = shownLine[FirstBaseline].takeIf { it != AlignmentLine.Unspecified } ?: 0
         val lineTop = titleBase + (SUBTITLE_GAP + LINE_ASCENT).roundToPx() - lineBase
-        // The keys are centred on the title's line, from its top to its baseline (the title is laid out as if it had no
-        // descender), not hung from its top. They are taller than the letters, and hung from the top they reached down
-        // into the line under the title, which on a borrowed collection is long enough to run under them.
-        val keysTop = (titleBase - shownKeys.height) / 2
+        // Upright the keys are centred on the title's line, from its top to its baseline (the title is laid out as if
+        // it had no descender), not hung from its top. They are taller than the letters, and hung from the top they
+        // would reach down into the line under the title, which on a borrowed collection is long enough to run under them.
         val width = constraints.maxWidth
         val height = max(lineTop + shownLine.height, keysTop + shownKeys.height)
         layout(width, height) {
@@ -83,6 +93,30 @@ fun PageHeading(title: String, line: String, keys: @Composable () -> Unit) {
             shownLine.place(lineStart, lineTop)
         }
     }
+}
+
+/** How far below the top of its row the back key starts: 40 dp, centred in 44 (AlbumPage's `BACK_ROW`). The rail of tabs
+ * and the back key of a pushed page start near this line, under the status bar. */
+private val BACK_INSET = 2.dp
+
+/**
+ * Where the keys on a heading go, and where the line under the title has to end: the iPhone's `TitleKeys` (RPMDesign).
+ *
+ * Upright, the keys are centred on the title's line. They are taller than the letters, so they reach above its top. On a
+ * phone on its side they would then start above the rail of tabs and the back key, so there they start on the back key's
+ * line. All in pixels.
+ */
+internal object TitleKeys {
+    /** How far below the top of the title the keys start; negative when they start above it. */
+    fun top(keys: Int, line: Int, sideways: Boolean, backInset: Int): Int {
+        val centred = (line - keys) / 2
+        return if (sideways) max(centred, backInset) else centred
+    }
+
+    /** Where the line has to end, from the heading's left. When the keys reach down to the line's top, a long line would
+     * run under them, so it ends a [gap] before them. */
+    fun lineEnd(width: Int, keysWidth: Int, keysBottom: Int, lineTop: Int, gap: Int): Int =
+        if (keysWidth == 0 || keysBottom <= lineTop) max(0, width) else max(0, width - keysWidth - gap)
 }
 
 /** How far the iPhone's 11-point line rises above its baseline: SF Pro's ascent, 0.952 of the em. */
