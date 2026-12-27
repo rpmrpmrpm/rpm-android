@@ -12,6 +12,7 @@ import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import com.rpm.player.core.diag.Diag
 import android.view.KeyEvent
 import androidx.annotation.OptIn
@@ -44,7 +45,11 @@ import com.rpm.player.core.radio.StationCounter
 import com.rpm.player.core.RpmApplication
 import com.rpm.player.core.services
 import com.rpm.player.core.library.StarterTracks
+import com.rpm.player.core.net.OutsideReach
+import com.rpm.player.core.net.StreamHealth
+import com.rpm.player.core.net.SystemPages
 import java.io.File
+import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
@@ -77,6 +82,9 @@ class PlaybackService : MediaSessionService() {
 
     /** What plays without a network, on a device that keeps downloads; null on the TV ([com.rpm.player.core.Services.line]). */
     private var offline: OfflinePlayback? = null
+
+    /** What brings a record that failed back, on the phone; null on the TV, whose player stands with its error. */
+    private var recovery: RecordRecovery? = null
 
     /** What the player does with a linked track that does not play here, on the phone and the TV. */
     private var linked: LinkedPassing? = null
@@ -130,7 +138,17 @@ class PlaybackService : MediaSessionService() {
         val network = OkHttpDataSource.Factory(services.peerHttp).setUserAgent(RadioBrowser.USER_AGENT)
         // Files are a download's (file://) or a starter track's in the app's assets (asset:///), which DefaultDataSource
         // tells apart by the address.
-        val opened = SourcedDataSource.Factory(network, sources, DefaultDataSource.Factory(this, FileDataSource.Factory()))
+        val line = services.line
+        val outside = if (line == null) null else OutsideReach(SystemPages(services.http), scope, SystemClock::elapsedRealtime)
+        // A stored object answers at once, so on the phone a connection that carries nothing is given up after Media3's
+        // own 8 seconds. A live encode, a computer and a station keep the longer limit.
+        val stored = if (line == null) network else OkHttpDataSource.Factory(
+            services.peerHttp.newBuilder()
+                .connectTimeout(STORED_TIMEOUT_MS, TimeUnit.MILLISECONDS)
+                .readTimeout(STORED_TIMEOUT_MS, TimeUnit.MILLISECONDS)
+                .build(),
+        ).setUserAgent(RadioBrowser.USER_AGENT)
+        val opened = SourcedDataSource.Factory(network, stored, sources, DefaultDataSource.Factory(this, FileDataSource.Factory()))
 
         // The sink is wrapped so the room can read what is being heard, at the moment it is heard, and so the
         // audio can go to a Cast device instead of the TV.
@@ -167,13 +185,20 @@ class PlaybackService : MediaSessionService() {
             setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON)
         }
 
+        // A track that is not on the phone waits for the network instead of failing (OfflineRetries). On the TV, which has
+        // no reading, it is never offline, and nothing follows a failure (RecoveryRetries, RecordRecovery).
+        val patient = OfflineRetries(
+            LiveStreamRetries(),
+            offline = { line?.value?.isOnline == false || outside?.isSilent == true },
+            services.copies,
+        )
+        val recovering = outside?.let { RecoveryRetries(patient, it, trying = { recovery?.trying == true }) }
+
         val player = ExoPlayer.Builder(this, renderers)
             .setMediaSourceFactory(
                 // A live encode whose length the server states can be seeked in (LiveExtractors).
                 DefaultMediaSourceFactory(opened, LiveExtractors()).setLoadErrorHandlingPolicy(
-                    // A track that is not on the phone waits for the network instead of failing (OfflineRetries). On the
-                    // TV, which has no reading, it is never offline.
-                    LinkedRetries(OfflineRetries(LiveStreamRetries(), offline = { services.line?.value?.isOnline == false }, services.copies)),
+                    LinkedRetries(recovering ?: patient),
                 ),
             )
             .setAudioAttributes(
@@ -198,7 +223,21 @@ class PlaybackService : MediaSessionService() {
             SessionOpening.LauncherEntry -> Unit
         }
         session = builder.build()
-        offline = services.line?.let { line -> OfflinePlayback(player, line, services.copies, scope, ::publishExtras).also { it.attach() } }
+        if (line != null && outside != null) {
+            val made = RecordRecovery(
+                PlayerDeck(player),
+                hasNetwork = { line.value.isOnline },
+                outside,
+                StreamHealth(services.http),
+                scope,
+                awake = RecordRecovery.wakeLock(this),
+                othersPlay = RecordRecovery.othersPlay(this),
+                said = ::publishExtras,
+            )
+            recovery = made
+            player.addListener(RecoveryListener(player, made))
+            offline = OfflinePlayback(player, line, services.copies, scope, outside, made).also { it.attach() }
+        }
         linked = LinkedPassing(player, ::publishExtras).also { it.attach() }
         services.casting.attach(player)
         services.sleep.attach(player)
@@ -222,8 +261,17 @@ class PlaybackService : MediaSessionService() {
                 if (LinkedPassing.notPlayed(error) != null) return
                 val mediaId = player.currentMediaItem?.mediaId?.takeIf { StationItems.uuidOf(it) == null } ?: return
                 val failed = sources.sourceOf(mediaId) ?: return
-                // Offline the cloud cannot have it either; the error stands.
-                if (offline?.isOffline == true) return
+                // Offline the cloud cannot have it now either. A track that failed here or on a computer waits for the
+                // network whatever its error was, and is then opened at the cloud.
+                if (offline?.isOffline == true) {
+                    if (failed is TrackSource.Computer || failed is TrackSource.Local) {
+                        sources.useCloud(mediaId)
+                        if (player.playWhenReady) recovery?.standOffline()
+                    } else {
+                        recovery?.failed(error, placeOf(recovering?.failing))
+                    }
+                    return
+                }
                 // An original this device does not decode (ALAC or Dolby without the FFmpeg extension, a Dolby decoder
                 // that refuses the stream): the cloud's AAC copy of the same track, at once (TrackSources.undecodable).
                 if (TrackSources.refusedHere(error.errorCode) && sources.undecodable(mediaId)) {
@@ -231,9 +279,22 @@ class PlaybackService : MediaSessionService() {
                     return
                 }
                 // A computer that went away, or a download removed while it played: the cloud has the track.
-                if (failed !is TrackSource.Computer && failed !is TrackSource.Local) return
+                if (failed !is TrackSource.Computer && failed !is TrackSource.Local) {
+                    recovery?.failed(error, placeOf(recovering?.failing))
+                    return
+                }
                 sources.useCloud(mediaId)
                 player.prepare()
+            }
+
+            /** Where the track that failed is in the queue: the item after the current one, when the current one has
+             * played to its end and that is the one whose load failed last, else the current one. */
+            private fun placeOf(failing: String?): Int {
+                val current = player.currentMediaItemIndex
+                val next = player.nextMediaItemIndex
+                if (next == C.INDEX_UNSET || next == current || failing == player.currentMediaItem?.mediaId) return current
+                val left = player.duration.takeIf { it != C.TIME_UNSET }?.let { it - player.currentPosition } ?: return current
+                return if (left < AT_THE_END_MS && failing == player.getMediaItemAt(next).mediaId) next else current
             }
 
             /**
@@ -398,9 +459,9 @@ class PlaybackService : MediaSessionService() {
             Bundle().apply {
                 putBoolean(StationReconnect.EXTRA_ATTEMPTING, attempting)
                 putInt(Sitting.EXTRA_FROM, sitting.from)
-                // A linked track's failure is about the item on screen; offline is about the network, and is said when
-                // there is nothing about the item.
-                val failure = linked?.failure?.takeIf { it != PlaybackFailure.None } ?: offline?.failure
+                // A linked track's failure is about the item on screen; the recovery's is about the network or rpm, and is
+                // said when there is nothing about the item.
+                val failure = linked?.failure?.takeIf { it != PlaybackFailure.None } ?: recovery?.failure
                 failure?.let { putString(PlaybackFailure.EXTRA, it.name) }
                 if (failure?.namesProvider == true) linked?.provider?.let { putString(PlaybackFailure.EXTRA_PROVIDER, it) }
             },
@@ -451,6 +512,7 @@ class PlaybackService : MediaSessionService() {
         // The cast ends with the player it was sending from.
         services.casting.detach()
         services.sleep.detach()
+        recovery?.paused()
         scope.cancel()
         session?.run {
             player.release()
@@ -519,7 +581,7 @@ class PlaybackService : MediaSessionService() {
             val asked = if (startIndex == C.INDEX_UNSET) 0 else startIndex
             // Offline, a list starts at the first of its tracks from there that is on the phone (OfflinePlayback).
             val from = offline?.startAt(mediaItems, asked) ?: asked
-            offline?.started()
+            recovery?.startedAnew()
             sitting.handed(mediaItems.map { it.mediaId }, from, idsOf(mediaSession.player))
             if (from != asked) return super.onSetMediaItems(mediaSession, controller, mediaItems, from, 0)
             return super.onSetMediaItems(mediaSession, controller, mediaItems, startIndex, startPositionMs)
@@ -588,6 +650,12 @@ class PlaybackService : MediaSessionService() {
          * inside Android's 5 seconds. */
         private const val SETTLE_MS = 1_500L
         private const val KEEP_EVERY_S = 15
+
+        /** How long a stored object may carry nothing before its connection counts as failed: Media3's own limit. */
+        private const val STORED_TIMEOUT_MS = 8_000L
+
+        /** How close to its end the current track is when the next one's failure stops the player. */
+        private const val AT_THE_END_MS = 1_500L
         private const val IDLE_NOTIFICATION = 7
         private const val IDLE_CHANNEL = "rpm.playback.idle"
     }

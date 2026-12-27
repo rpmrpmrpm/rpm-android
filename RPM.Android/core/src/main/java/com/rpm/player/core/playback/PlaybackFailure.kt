@@ -12,29 +12,37 @@ import java.io.IOException
  * Why the player is standing still when somebody wanted it to play, as the iPhone's `PlaybackFailure` (RPMAudio). The
  * playback service holds it and publishes it in the session's extras ([EXTRA]), so the screens can say it.
  *
- * Only the failures this player can tell apart so far are named. The iPhone's others (a slow line, a store that
- * refused, a file the decoder rejects) are still shown by the screens as the player's error, in one sentence.
+ * Only the failures this player can tell apart are named. The iPhone's others (a file the decoder rejects, a track the
+ * store refuses) are shown by the screens as the player's error, in one sentence.
  *
  * @property said the sentence for it, the iPhone's `said`; null for [None], which is never shown.
- * @property blamesTheNetwork whether the network coming back would undo it, so the player carries on by itself then.
  * @property namesProvider whether [said] has a place for the linked storage provider's name ([EXTRA_PROVIDER]).
  */
-enum class PlaybackFailure(@StringRes val said: Int?, val blamesTheNetwork: Boolean, val namesProvider: Boolean) {
+enum class PlaybackFailure(@StringRes val said: Int?, val namesProvider: Boolean) {
     /** Nothing to say. */
-    None(null, false, namesProvider = false),
+    None(null, namesProvider = false),
 
     /** The phone has no network, and what was asked for is not on the phone. */
-    Offline(R.string.Rpm_Playback_Offline, true, namesProvider = false),
+    Offline(R.string.Rpm_Playback_Offline, namesProvider = false),
+
+    /** The connection broke, and the record is being opened again ([RecordRecovery]). */
+    Dropped(R.string.Rpm_Playback_Dropped, namesProvider = false),
+
+    /** The server failed while the internet works, and the record is tried again. */
+    ServerFault(R.string.Rpm_Playback_Unreachable, namesProvider = false),
+
+    /** The player tried the record for a while and stopped trying. Play tries again. */
+    StoppedTrying(R.string.Rpm_Playback_TryLater, namesProvider = false),
 
     /** A linked file that is no longer at its provider, or whose linked storage was unlinked. */
-    LinkedGone(R.string.Linked_PlayMissing, false, namesProvider = true),
+    LinkedGone(R.string.Linked_PlayMissing, namesProvider = true),
 
     /** The provider of a linked file refused rpm's sign-in. Signing in to the provider again, in rpm on a computer or on
      * the web, fixes it; this app does not link storage. */
-    LinkedNeedsSignin(R.string.Linked_PlayNeedsSigninElsewhere, false, namesProvider = true),
+    LinkedNeedsSignin(R.string.Linked_PlayNeedsSigninElsewhere, namesProvider = true),
 
     /** A linked file in a format this device does not decode. A linked file has no copy made by rpm to play instead. */
-    LinkedNotHere(R.string.Linked_PlayNotHere, false, namesProvider = false),
+    LinkedNotHere(R.string.Linked_PlayNotHere, namesProvider = false),
     ;
 
     /** Whether the queue moves on to the next track when it reaches this failure by itself. Each of these is about one

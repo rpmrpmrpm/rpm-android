@@ -67,7 +67,7 @@ class LinkedPlaybackTest {
     @Test fun onlyTheLinkedFailuresArePassedOver() {
         val over = PlaybackFailure.entries.filter { it.passesOver }
         assertEquals(listOf(PlaybackFailure.LinkedGone, PlaybackFailure.LinkedNeedsSignin, PlaybackFailure.LinkedNotHere), over)
-        assertTrue(over.none { it.blamesTheNetwork })
+        assertTrue(over.none { Recovery.networkCanFix(LinkedNotPlayed("own:l1", it, "dropbox")) })
     }
 
     /** Media3 wraps the error of an open, so the linked failure is found down its causes. */

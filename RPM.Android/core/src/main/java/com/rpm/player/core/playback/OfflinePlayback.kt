@@ -2,7 +2,6 @@ package com.rpm.player.core.playback
 
 import android.os.Handler
 import android.os.Looper
-import android.os.SystemClock
 import androidx.annotation.OptIn
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
@@ -11,31 +10,34 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.upstream.LoadErrorHandlingPolicy
 import com.rpm.player.core.cloud.Shelf
 import com.rpm.player.core.library.StarterTracks
+import com.rpm.player.core.net.OutsideReach
 import com.rpm.player.core.net.Reach
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 
 /**
- * What the player does without a network, as the iPhone's `Player` does it (RPMAudio: `startPlaying`, `playable`,
- * `theLineWentAway`, `theLineCameBack`). Made by the playback service only on a device that keeps downloads (the phone,
- * through [com.rpm.player.core.Services.line]); the TV streams everything and never makes one.
+ * What the player does without a network, as the iPhone's `Player` does it (RPMAudio: `startPlaying`, `playable`).
+ * Made by the playback service only on a device that keeps downloads (the phone, through
+ * [com.rpm.player.core.Services.line]); the TV streams everything and never makes one.
  *
  * - **Offline, only what is on the phone can play.** A start goes to the first track at or after the one asked for
  *   that has a copy here ([startAt], [settle]), and the queue steps over the rest as it moves on. The queue itself is
  *   kept whole, so the records that were stepped over are still there when the network comes back. With nothing on
  *   the phone from there on, nothing starts and the reason is said ([PlaybackFailure.Offline]).
- * - **The network going stops a streamed record at once** ([theLineWentAway]), with its queue and position kept and the
- *   reason on the screen. Left alone it would play the seconds it has read ahead and stop in the middle of a phrase,
- *   which is worse. A record read from the phone plays on, and so does a station: a station is not stepped over or
- *   stopped here, it stops by itself when its stream does and says so ([StationReconnect]).
- * - **The network coming back carries on from where it stopped** ([theLineCameBack]), if that was recent enough that
- *   somebody is still waiting for it.
+ * - **A streamed record plays on from what it has read** when the network goes, and its load is tried again meanwhile
+ *   ([OfflineRetries]), so a short gap is not heard. When what it has runs out, it stands at its place with the reason
+ *   and waits for the network ([RecordRecovery]). A station is not stepped over or stopped here: it stops by itself
+ *   when its stream does and says so ([StationReconnect]).
+ *
+ * "Without a network" is two facts, as on the iPhone: the phone has none, or no host outside rpm answers
+ * ([OutsideReach]).
  *
  * Everything here runs on the main thread, where the player's listeners are called.
  *
  * @param line the settled network reading: the one the offline bar shows, so the screen and the player agree.
- * @param said called whenever [failure] changes, so the service can publish it.
+ * @param outside whether anybody outside rpm answered lately.
+ * @param recovery makes a record that cannot go on wait, and holds the reason.
  */
 @OptIn(UnstableApi::class)
 class OfflinePlayback(
@@ -43,18 +45,11 @@ class OfflinePlayback(
     private val line: StateFlow<Reach>,
     private val copies: LocalCopies,
     private val scope: CoroutineScope,
-    private val said: () -> Unit,
-    private val clock: () -> Long = SystemClock::elapsedRealtime,
+    private val outside: OutsideReach,
+    private val recovery: RecordRecovery,
 ) : Player.Listener {
 
-    /** Why the player stands still, or [PlaybackFailure.None]. Cleared by the next thing that plays. */
-    var failure: PlaybackFailure = PlaybackFailure.None
-        private set
-
-    /** When [failure] began, while it is one the network could undo. */
-    private var failedAt: Long? = null
-
-    val isOffline: Boolean get() = !line.value.isOnline
+    val isOffline: Boolean get() = !line.value.isOnline || outside.isSilent
 
     private val handler = Handler(Looper.getMainLooper())
 
@@ -67,12 +62,12 @@ class OfflinePlayback(
         scope.launch {
             var was = line.value.isOnline
             line.collect { now ->
-                if (was && !now.isOnline) theLineWentAway()
-                if (!was && now.isOnline) theLineCameBack()
+                if (!was && now.isOnline) recovery.askNow()
                 was = now.isOnline
                 settle()
             }
         }
+        scope.launch { outside.sighting.collect { settle() } }
     }
 
     /**
@@ -85,11 +80,7 @@ class OfflinePlayback(
         return (asked until items.size).firstOrNull { holds(items[it]) } ?: asked
     }
 
-    /** A new list was handed over: what was said about the last one is over, as every start clears it on iPhone. */
-    fun started() = say(PlaybackFailure.None)
-
     override fun onEvents(player: Player, events: Player.Events) {
-        if (events.contains(Player.EVENT_IS_PLAYING_CHANGED) && player.isPlaying) say(PlaybackFailure.None)
         if (events.containsAny(
                 Player.EVENT_PLAY_WHEN_READY_CHANGED,
                 Player.EVENT_MEDIA_ITEM_TRANSITION,
@@ -110,16 +101,35 @@ class OfflinePlayback(
      */
     private fun settle() {
         handler.removeCallbacks(edge)
-        if (!isOffline || !player.playWhenReady) return
+        // Standing still already: with a record that waits, or before anything is opened.
+        if (!isOffline || !player.playWhenReady || player.playbackState == Player.STATE_IDLE) return
         val at = player.currentMediaItemIndex
         val item = player.currentMediaItem ?: return
-        if (!holds(item)) return step(at)
+        if (!holds(item)) return streamed(at)
         // The record plays from the phone. The one after it may not, and the player must not be left to open it: it
         // would wait at the end of this one for a network that is not there. The edge is watched instead.
         val next = at + 1
         if (player.repeatMode == Player.REPEAT_MODE_ONE || next >= player.mediaItemCount || holds(player.getMediaItemAt(next))) return
         edgeOf = at
         watchTheEdge()
+    }
+
+    /**
+     * The current record is streamed. It plays what it has read. Once that has run out it stands and waits, or, when it
+     * had not begun, the queue moves to the first record that is on the phone; when it had played to its end, to the
+     * first one after it.
+     */
+    private fun streamed(at: Int) {
+        if (player.playbackState == Player.STATE_READY) return
+        val duration = player.duration
+        val position = player.currentPosition
+        val ended = player.playbackState == Player.STATE_ENDED || (duration != C.TIME_UNSET && duration - position < EDGE_SHORT_MS)
+        when {
+            ended && at + 1 < player.mediaItemCount -> step(at + 1)
+            ended -> Unit
+            position >= BEGUN_MS -> recovery.standOffline()
+            else -> step(at)
+        }
     }
 
     /** Looks again when the record playing should have ended, or in a second when its length is not known yet. */
@@ -158,47 +168,7 @@ class OfflinePlayback(
             return
         }
         if (from < count && from != player.currentMediaItemIndex) player.seekTo(from, 0)
-        halt()
-    }
-
-    /**
-     * Stops what is playing and says why. The source is let go, as the iPhone's engine is emptied, so nothing goes on
-     * asking a network that is not there; the queue and the place in the record are kept for Play, or for the network
-     * coming back. **The reason goes first**, so a controller that hears the pause reads it with the pause.
-     */
-    private fun halt() {
-        say(PlaybackFailure.Offline)
-        player.pause()
-        player.stop()
-    }
-
-    /** The network went away: a streamed record that is playing, or on its way, stops now. */
-    private fun theLineWentAway() {
-        val item = player.currentMediaItem ?: return
-        if (holds(item) || !player.playWhenReady) return
-        halt()
-    }
-
-    /**
-     * The network came back: a record that stopped for want of it plays on from where it stood, as long as that was
-     * recent ([STILL_WAITING_MS]). A train out of a tunnel picks up its music; a phone that has been in a pocket since
-     * the morning does not start playing in a meeting because the Wi-Fi came back. The reason stays on the screen
-     * otherwise, until the next thing plays.
-     */
-    private fun theLineCameBack() {
-        handler.removeCallbacks(edge)
-        if (player.isPlaying || !failure.blamesTheNetwork || player.currentMediaItem == null) return
-        val stopped = failedAt ?: return
-        if (clock() - stopped >= STILL_WAITING_MS) return
-        if (player.playbackState == Player.STATE_IDLE) player.prepare()
-        player.play()
-    }
-
-    private fun say(now: PlaybackFailure) {
-        if (failure == now) return
-        failure = now
-        failedAt = if (now.blamesTheNetwork) clock() else null
-        said()
+        recovery.standOffline()
     }
 
     /** Whether [item] can play without a network: a track on the phone, or anything that is not a track, which this
@@ -206,9 +176,8 @@ class OfflinePlayback(
     private fun holds(item: MediaItem): Boolean = TrackRef.parse(item.mediaId)?.let { holds(copies, it) } ?: true
 
     companion object {
-        /** How long after a record stopped for want of a network it is still the one somebody is waiting for: the
-         * iPhone's `stillWaiting`. */
-        const val STILL_WAITING_MS = 120_000L
+        /** How far into a record it counts as begun, and is waited for instead of stepped over. */
+        private const val BEGUN_MS = 1_000L
 
         /** How close to its declared length a record counts as ended. */
         private const val EDGE_MS = 120L

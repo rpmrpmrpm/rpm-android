@@ -333,6 +333,8 @@ class TrackSources(
 @OptIn(UnstableApi::class)
 class SourcedDataSource(
     private val upstream: DataSource,
+    /** Opens a stored object in the cloud, which answers sooner than anything else [upstream] opens. */
+    private val stored: DataSource,
     private val sources: TrackSources,
     /** Opens a downloaded track's file, and a starter track in the app's assets. The network source opens neither
      * address. */
@@ -372,6 +374,7 @@ class SourcedDataSource(
         reading = when {
             chosen is TrackSource.Local || chosen is TrackSource.Bundled -> files
             address.live -> LiveEncodeSource(upstream, address.url).also { live = ref to it }
+            chosen == TrackSource.Cloud -> stored
             else -> upstream
         }
         return try {
@@ -391,6 +394,7 @@ class SourcedDataSource(
 
     override fun addTransferListener(transferListener: TransferListener) {
         upstream.addTransferListener(transferListener)
+        stored.addTransferListener(transferListener)
         files.addTransferListener(transferListener)
     }
 
@@ -402,9 +406,10 @@ class SourcedDataSource(
 
     class Factory(
         private val upstream: DataSource.Factory,
+        private val stored: DataSource.Factory,
         private val sources: TrackSources,
         private val files: DataSource.Factory,
     ) : DataSource.Factory {
-        override fun createDataSource(): DataSource = SourcedDataSource(upstream.createDataSource(), sources, files.createDataSource())
+        override fun createDataSource(): DataSource = SourcedDataSource(upstream.createDataSource(), stored.createDataSource(), sources, files.createDataSource())
     }
 }

@@ -90,8 +90,8 @@ class Services(
 ) {
     /**
      * The settled network reading of an app that keeps downloads, which the player follows offline
-     * ([com.rpm.player.core.playback.OfflinePlayback]): only what is on the device plays, and a streamed record stops when
-     * the network goes. Set by the phone as it starts, before the playback service can be made; null on the TV, whose
+     * ([com.rpm.player.core.playback.OfflinePlayback]): only what is on the device plays, and a streamed record waits for the
+     * network to come back. Set by the phone as it starts, before the playback service can be made; null on the TV, whose
      * player streams everything and never stands still for want of a network.
      */
     @Volatile var line: kotlinx.coroutines.flow.StateFlow<com.rpm.player.core.net.Reach>? = null
