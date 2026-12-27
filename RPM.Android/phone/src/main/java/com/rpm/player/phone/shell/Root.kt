@@ -967,7 +967,7 @@ private fun Shell(services: Services, settings: PhoneSettings, ready: LibrarySta
                     ) { stack ->
                         val step = stack.lastOrNull()
                         pages.SaveableStateProvider(Step.stateKey("library", stack)) {
-                            page(step, push = { opened = opened.pushed(it) }, onBack = { opened = opened.dropLast(1) }) {
+                            page(step, push = { opened = opened.pushed(it) }, onBack = { opened = opened.backFrom(stack) }) {
                                 LibraryPage(
                                     ready,
                                     images,
@@ -1011,7 +1011,7 @@ private fun Shell(services: Services, settings: PhoneSettings, ready: LibrarySta
                     Tab.Home -> AnimatedContent(targetState = homeOpened, transitionSpec = { pushOrPop() }, label = "home stack") { stack ->
                         val step = stack.lastOrNull()
                         pages.SaveableStateProvider(Step.stateKey("home", stack)) {
-                            page(step, push = { homeOpened = homeOpened.pushed(it) }, onBack = { homeOpened = homeOpened.dropLast(1) }) {
+                            page(step, push = { homeOpened = homeOpened.pushed(it) }, onBack = { homeOpened = homeOpened.backFrom(stack) }) {
                                 HomePage(
                                     ready,
                                     stations,
@@ -1062,10 +1062,10 @@ private fun Shell(services: Services, settings: PhoneSettings, ready: LibrarySta
                                     // The saved stations of a shared collection are its owner's, and are never changed from here.
                                     onSave = { station -> if (services.radio.saved.value.mine) services.radio.favorites.toggle(station) },
                                     onOpenGroup = openGroup,
-                                    onBack = { radioOpened = radioOpened.dropLast(1) },
+                                    onBack = { radioOpened = radioOpened.backFrom(stack) },
                                 )
                             } else {
-                                LaunchedEffect(step) { radioOpened = radioOpened.dropLast(1) }
+                                LaunchedEffect(step) { radioOpened = radioOpened.backFrom(stack) }
                             }
                         } else {
                             RadioPage(
@@ -1077,7 +1077,7 @@ private fun Shell(services: Services, settings: PhoneSettings, ready: LibrarySta
                                 onTune = homeActions.onTune,
                                 // The saved stations of a shared collection are its owner's, and are never changed from here.
                                 onSave = { station -> if (services.radio.saved.value.mine) services.radio.favorites.toggle(station) },
-                                onBack = { radioOpened = radioOpened.dropLast(1) },
+                                onBack = { radioOpened = radioOpened.backFrom(stack) },
                                 layout = settings.radioLayout,
                                 onLayout = settings::changeRadioLayout,
                             )
@@ -1285,7 +1285,7 @@ private fun Shell(services: Services, settings: PhoneSettings, ready: LibrarySta
                                 bottomRoom = 0.dp,
                                 playing = null,
                                 albumOf = ::albumOf,
-                                onBack = { people = people.dropLast(1) },
+                                onBack = { if (people.lastOrNull() === page) people = people.dropLast(1) },
                                 onOpenPerson = { openPerson(it) },
                                 onOpenAlbum = { album -> people = emptyList(); showingMe = false; openAlbum(album) },
                                 artistPhoto = { artist, album -> services.artwork.of(artist, album)?.backgrounds?.firstOrNull() },

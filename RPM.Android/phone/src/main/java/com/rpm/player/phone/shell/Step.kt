@@ -92,3 +92,10 @@ sealed interface Step {
  * during the slide would otherwise open twice, and need two presses of back.
  */
 fun List<Step>.pushed(step: Step): List<Step> = if (lastOrNull() == step) this else this + step
+
+/**
+ * Back from a page of [stack]: the stack without its top page, or the stack as it is when it is no longer [stack]. A
+ * page stays on the screen and takes taps while it slides away, so its back key can be pressed again after the first
+ * press closed it. That second press must not close the page under it.
+ */
+fun <T> List<T>.backFrom(stack: List<T>): List<T> = if (this == stack) dropLast(1) else this

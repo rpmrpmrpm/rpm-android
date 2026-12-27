@@ -42,4 +42,13 @@ class StepTest {
         assertEquals(listOf(record, artist), listOf(record).pushed(artist))
         assertEquals(listOf(record, artist, record), listOf(record, artist).pushed(record))
     }
+
+    @Test
+    fun a_second_back_from_a_page_sliding_away_closes_nothing() {
+        val open = listOf(artist, record)
+        val afterOne = open.backFrom(open)
+        assertEquals(listOf(artist), afterOne)
+        assertEquals(listOf(artist), afterOne.backFrom(open))
+        assertEquals(emptyList<Step>(), emptyList<Step>().backFrom(listOf(record)))
+    }
 }
