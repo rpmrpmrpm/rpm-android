@@ -76,6 +76,20 @@ class AuthClient(
     }
 
     /**
+     * A valid access token of [userId]'s session. Throws [OtherAccount] when that account is not the one signed in,
+     * including after a sign-out. A client built on this cannot send a request under the next account, even if a task
+     * that holds it is still running.
+     */
+    suspend fun accessTokenFor(userId: String): String = lock.withLock {
+        val session = current.value?.takeIf { it.userId == userId } ?: throw OtherAccount()
+        if (session.expiresAtMillis - clock() > REFRESH_MARGIN_MS) return@withLock session.accessToken
+        refreshed(session) ?: throw OtherAccount()
+    }
+
+    /** The signed-in account is not the one a token was asked for. */
+    class OtherAccount : Exception("Another account is signed in, or none.")
+
+    /**
      * Asks for a new access token now, even when the one held is still good. After a purchase the cloud API must read
      * the account again, and it keeps its answer per access token for a minute; a new token is read fresh. A refresh
      * that cannot be sent keeps the session as it is.

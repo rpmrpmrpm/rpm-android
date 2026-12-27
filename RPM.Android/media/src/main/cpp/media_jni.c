@@ -159,6 +159,26 @@ jdouble FUNCTION(nativeTagsDuration)(JNIEnv *env, jobject self, jlong tags) {
 }
 
 // The picture's bytes, or null when the file has none.
+jbyteArray FUNCTION(nativeTagsCodec)(JNIEnv *env, jobject self, jlong tags) {
+    return text_of(env, rm_tags_codec(TAGS(tags)));
+}
+
+jint FUNCTION(nativeTagsChannels)(JNIEnv *env, jobject self, jlong tags) {
+    return rm_tags_channels(TAGS(tags));
+}
+
+jint FUNCTION(nativeTagsSampleRate)(JNIEnv *env, jobject self, jlong tags) {
+    return rm_tags_sample_rate(TAGS(tags));
+}
+
+jint FUNCTION(nativeTagsBitsPerSample)(JNIEnv *env, jobject self, jlong tags) {
+    return rm_tags_bits_per_sample(TAGS(tags));
+}
+
+jlong FUNCTION(nativeTagsBitRate)(JNIEnv *env, jobject self, jlong tags) {
+    return rm_tags_bit_rate(TAGS(tags));
+}
+
 jbyteArray FUNCTION(nativeTagsPicture)(JNIEnv *env, jobject self, jlong tags) {
     const unsigned char *picture = rm_tags_picture(TAGS(tags));
     return picture ? bytes_of(env, picture, rm_tags_picture_size(TAGS(tags))) : NULL;

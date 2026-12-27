@@ -75,7 +75,8 @@ sealed class ApiException(message: String) : IOException(message) {
  * Everything this app requests from `api.rpmrpmrpm.com`. Every call sends the app key and, when signed in,
  * the bearer token. Nothing is cached here. The callers decide what to keep.
  */
-class CloudClient(private val http: OkHttpClient, private val auth: AuthClient) {
+class CloudClient(private val http: OkHttpClient, private val bearer: suspend () -> String?) {
+    constructor(http: OkHttpClient, auth: AuthClient) : this(http, auth::accessToken)
 
     /** Every track on a shelf, following the cursor. [onProgress] receives the row count after each page, on
      * the thread that the page arrived on. A borrowed page that names another owner is refused
@@ -339,7 +340,7 @@ class CloudClient(private val http: OkHttpClient, private val auth: AuthClient) 
      * [PlaylistWrite.ifUnchangedSince]. A refusal (409) is a normal result and not a failure: it carries the copy
      * that is stored. Any other status is thrown. */
     suspend fun putPlaylist(playlistId: String, write: PlaylistWrite): PlaylistPut {
-        val token = auth.accessToken()
+        val token = bearer()
         val request = Request.Builder()
             .url(Hosts.API + "cloud/playlist/" + escapeSegment(playlistId))
             .header(AppKey.HEADER, AppKey.VALUE)
@@ -365,7 +366,7 @@ class CloudClient(private val http: OkHttpClient, private val auth: AuthClient) 
      * other status is thrown.
      */
     suspend fun deletePlaylist(playlistId: String) {
-        val token = auth.accessToken()
+        val token = bearer()
         val request = Request.Builder()
             .url(Hosts.API + "cloud/playlist/" + escapeSegment(playlistId))
             .header(AppKey.HEADER, AppKey.VALUE)
@@ -419,6 +420,47 @@ class CloudClient(private val http: OkHttpClient, private val auth: AuthClient) 
         return runCatching { WireJson.decodeFromString(TagSidecar.serializer(), bytes.decodeToString()) }.getOrNull()
     }
 
+    // The upload routes, in the order one track uses them. The bytes themselves go to presigned addresses in the store,
+    // not through this client: those requests must carry no credential of rpm's.
+
+    /** Asks where to send a track. 402 (no storage), 413 and 507 (over the quota) mean the store has no room. */
+    suspend fun beginUpload(ask: UploadInit): UploadSlot =
+        send("POST", "cloud/upload/init", WireJson.encodeToString(UploadInit.serializer(), ask), UploadSlot.serializer())
+
+    /** Answers a challenge: SHA-256 of the nonce and each range, lower-case hex, in the order given. */
+    suspend fun proveUpload(challengeId: String, answers: List<String>) =
+        tell("POST", "cloud/upload/prove", WireJson.encodeToString(UploadProof.serializer(), UploadProof(challengeId, answers)))
+
+    /** Files the track. The answer is the account's quota after it. */
+    suspend fun completeUpload(done: UploadComplete): CloudQuota =
+        send("POST", "cloud/upload/complete", WireJson.encodeToString(UploadComplete.serializer(), done), CloudQuota.serializer())
+
+    /** Whether the store holds what it takes to rebuild each track: its row, its blob and its sidecar. */
+    suspend fun verify(rpmIds: List<String>): Map<String, Boolean> =
+        send("POST", "cloud/verify", WireJson.encodeToString(VerifyAsk.serializer(), VerifyAsk(rpmIds)), VerifyAnswer.serializer())
+            .files.associate { it.rpmId to it.ok }
+
+    /** Where to send an album's cover or disc picture ([com.rpm.player.core.library.AlbumArtKey]). */
+    suspend fun artSlot(key: String, contentType: String): String =
+        send("POST", "cloud/art/${escapeSegment(key)}?contentType=${escapeSegment(contentType)}", "", SignedUrl.serializer()).url
+
+    /** Where to send a rendition: [rate] is kilobits, or -1 for the head clip. */
+    suspend fun renditionSlot(rpmId: String, rate: Int): String =
+        get("cloud/rendition/${escapeSegment(rpmId)}/upload?rate=$rate", SignedUrl.serializer()).url
+
+    /** Tells the store a rendition sent to its slot is complete. */
+    suspend fun renditionStored(rpmId: String, rate: Int) = tell("POST", "cloud/rendition/${escapeSegment(rpmId)}?rate=$rate", "")
+
+    /** Writes a loudness reading to the catalogue, with no other field. */
+    suspend fun sendLoudness(rpmId: String, lufs: Double, truePeak: Double) {
+        val items = LoudnessItems(listOf(LoudnessItems.Item(rpmId, LoudnessItems.Reading(lufs, truePeak))))
+        tell("POST", "cloud/catalog/tags", WireJson.encodeToString(LoudnessItems.serializer(), items))
+    }
+
+    /** Sends fingerprint reports to rpm's recognition database. */
+    suspend fun reportFingerprints(items: List<FingerprintReport>) =
+        tell("POST", "fingerprints", WireJson.encodeToString(FingerprintReports.serializer(), FingerprintReports(items)))
+
     private suspend fun <T> get(path: String, reader: DeserializationStrategy<T>): T = send("GET", path, null, reader)
 
     private suspend fun <T> send(method: String, path: String, json: String?, reader: DeserializationStrategy<T>): T {
@@ -428,9 +470,16 @@ class CloudClient(private val http: OkHttpClient, private val auth: AuthClient) 
         }
     }
 
+    /** A call whose answer has nothing to read. An empty [json] is a request with an empty body. */
+    private suspend fun tell(method: String, path: String, json: String) {
+        http.newCall(request(method, path, json)).await().use { response ->
+            if (response.code !in 200..299) throw failure(response.code)
+        }
+    }
+
     /** A request to the API, with the app key and, when signed in, the bearer token. */
     private suspend fun request(method: String, path: String, json: String?): Request {
-        val token = auth.accessToken()
+        val token = bearer()
         return Request.Builder()
             .url(Hosts.API + path)
             .header(AppKey.HEADER, AppKey.VALUE)

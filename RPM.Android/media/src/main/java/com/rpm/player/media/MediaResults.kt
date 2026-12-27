@@ -21,8 +21,23 @@ data class Tag(val key: String, val value: String)
 /** The cover picture stored in the file, with its MIME type (image/jpeg or image/png). */
 class Picture(val bytes: ByteArray, val mime: String)
 
-/** A file's tags as FFmpeg reads them (the container's first, then the audio stream's), and its length. */
-data class FileTags(val entries: List<Tag>, val duration: Double, val picture: Picture?) {
+/**
+ * A file's tags as FFmpeg reads them (the container's first, then the audio stream's), and what its audio is.
+ *
+ * @property codec FFmpeg's long name of the codec ("AAC (Advanced Audio Coding)"), empty when it is not known.
+ * @property bitsPerSample the decoded sample size of a lossless or PCM codec; 0 for a lossy one.
+ * @property bitRate bits per second: the audio stream's, or the whole file's when the stream does not say.
+ */
+data class FileTags(
+    val entries: List<Tag>,
+    val duration: Double,
+    val picture: Picture?,
+    val codec: String,
+    val channels: Int,
+    val sampleRate: Int,
+    val bitsPerSample: Int,
+    val bitRate: Long,
+) {
     /** The first value for key. Keys compare without case: formats write TITLE, title and Title. */
     fun first(key: String): String? = entries.firstOrNull { it.key.equals(key, ignoreCase = true) }?.value
 }

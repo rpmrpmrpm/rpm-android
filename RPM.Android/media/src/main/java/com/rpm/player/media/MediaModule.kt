@@ -115,7 +115,16 @@ class MediaModule private constructor() {
             val bytes = nativeTagsPicture(read)
             val mime = nativeTagsPictureMime(read)
             val picture = if (bytes != null && mime != null) Picture(bytes, mime.text()) else null
-            FileTags(entries, nativeTagsDuration(read), picture)
+            FileTags(
+                entries = entries,
+                duration = nativeTagsDuration(read),
+                picture = picture,
+                codec = nativeTagsCodec(read).text(),
+                channels = nativeTagsChannels(read),
+                sampleRate = nativeTagsSampleRate(read),
+                bitsPerSample = nativeTagsBitsPerSample(read),
+                bitRate = nativeTagsBitRate(read),
+            )
         } finally {
             nativeTagsClose(read)
         }
@@ -157,6 +166,11 @@ class MediaModule private constructor() {
     private external fun nativeTagsKey(tags: Long, index: Int): ByteArray
     private external fun nativeTagsValue(tags: Long, index: Int): ByteArray
     private external fun nativeTagsDuration(tags: Long): Double
+    private external fun nativeTagsCodec(tags: Long): ByteArray
+    private external fun nativeTagsChannels(tags: Long): Int
+    private external fun nativeTagsSampleRate(tags: Long): Int
+    private external fun nativeTagsBitsPerSample(tags: Long): Int
+    private external fun nativeTagsBitRate(tags: Long): Long
     private external fun nativeTagsPicture(tags: Long): ByteArray?
     private external fun nativeTagsPictureMime(tags: Long): ByteArray?
     private external fun nativeTagsClose(tags: Long)
