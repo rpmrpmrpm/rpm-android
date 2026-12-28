@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
@@ -274,6 +275,7 @@ fun RecommendPicker(sources: RecommendSources, backdrop: Backdrop, images: Image
     var songs by remember { mutableStateOf<List<CloudTrack>>(emptyList()) }
     var albums by remember { mutableStateOf<List<CloudAlbum>>(emptyList()) }
     var stations by remember { mutableStateOf<List<RadioStation>>(emptyList()) }
+    val list = rememberLazyListState()
     // The typing settles before a search; a new keystroke or kind cancels the one under way.
     LaunchedEffect(asked, kind) {
         if (asked.isNotBlank()) delay(250)
@@ -282,6 +284,9 @@ fun RecommendPicker(sources: RecommendSources, backdrop: Backdrop, images: Image
             PickKind.Albums -> albums = sources.albums(asked.trim())
             PickKind.Stations -> stations = sources.stations(asked.trim())
         }
+        // New results start at the top. A lazy list keeps its first visible item in place, and on an empty list that is
+        // the space under the rows.
+        list.requestScrollToItem(0)
     }
     Box(Modifier.fillMaxSize()) {
         VinylGround()
@@ -296,7 +301,7 @@ fun RecommendPicker(sources: RecommendSources, backdrop: Backdrop, images: Image
                 BasicText(choice.mark, style = icon(13f).copy(color = colour))
             }
             SearchField(asked, Modifier.padding(horizontal = MARGIN)) { asked = it }
-            LazyColumn(Modifier.weight(1f).padding(top = 8.dp)) {
+            LazyColumn(Modifier.weight(1f).padding(top = 8.dp), list) {
                 sources.playing?.takeIf { asked.isBlank() }?.let { now ->
                     item(key = "playing") {
                         Column(Modifier.padding(horizontal = MARGIN).padding(top = 8.dp, bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {

@@ -28,11 +28,13 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -379,6 +381,15 @@ internal fun NoticesPage(notices: Notices, images: ImageLoader, onClose: () -> U
         onPauseOrDispose { notices.onScreen = false }
     }
     val shown = notices.items.filter { it.known }
+    // A list at its top stays at its top when rows come in above the first one: the first read, and a notification that
+    // arrives while the list is open. A lazy list keeps its first visible item in place, which would hide those rows.
+    // A disposable effect runs before the new rows are laid out; a launched one can run after it.
+    val list = rememberLazyListState()
+    val newest = shown.firstOrNull()?.id
+    DisposableEffect(newest) {
+        if (!list.canScrollBackward) list.requestScrollToItem(0)
+        onDispose {}
+    }
 
     Box(Modifier.fillMaxSize()) {
         VinylGround()
@@ -387,7 +398,7 @@ internal fun NoticesPage(notices: Notices, images: ImageLoader, onClose: () -> U
                 PageTitle(stringResource(R.string.Rpm_Notify_Title), Modifier.weight(1f))
                 CloseKey(onClose)
             }
-            LazyColumn(Modifier.weight(1f).padding(horizontal = MARGIN), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            LazyColumn(Modifier.weight(1f).padding(horizontal = MARGIN), list, verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 val trouble = notices.trouble
                 when {
                     trouble != null -> item(key = "trouble") { Quiet(stringResource(trouble)) }

@@ -42,6 +42,7 @@ import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -306,8 +307,10 @@ fun ProfileScreen(
                         Spacer(Modifier.height(20.dp + bottomRoom))
                     }
                 }
+                // The list ends at the top of the keyboard, so the post box stays in view while the person types. The window
+                // draws edge to edge, so the keyboard does not make the window smaller.
                 LazyColumn(
-                    Modifier.weight(1f).fillMaxHeight(),
+                    Modifier.weight(1f).fillMaxHeight().imePadding(),
                     state = list,
                     contentPadding = PaddingValues(top = if (beside) statusBar + 12.dp else 0.dp),
                 ) {
