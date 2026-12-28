@@ -1,7 +1,5 @@
 package com.rpm.player.media
 
-import android.media.MediaExtractor
-import android.media.MediaFormat
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import java.io.File
@@ -32,7 +30,6 @@ class MediaModuleTest {
     companion object {
         private lateinit var folder: File
         private lateinit var files: JSONObject
-        private lateinit var loudness: JSONObject
 
         /** The fixtures are assets of the test APK, and the module reads paths, so they are copied out once. */
         @BeforeClass
@@ -50,7 +47,6 @@ class MediaModuleTest {
             }
             val expected = JSONObject(File(folder, "expected.json").readText())
             files = expected.getJSONObject("files")
-            loudness = expected.getJSONObject("loudness")
         }
     }
 
@@ -124,7 +120,7 @@ class MediaModuleTest {
         assertTrue(refused { media.fingerprint(fixture(name)) }.message.orEmpty().isNotEmpty())
     }
 
-    // Decoding and renditions
+    // Decoding
 
     /**
      * Each fixture was made with an exact length. The decoder removes the encoder's padding, so it returns
@@ -138,42 +134,6 @@ class MediaModuleTest {
     @Test
     fun decodingARefusedFileThrows() = forEach(refusedCases) { name ->
         assertTrue(refused { media.decodedFrames(fixture(name), 44100) }.message.orEmpty().isNotEmpty())
-    }
-
-    /** The head clip rpm cloud plays first: AAC at 128 kbps, the first 3 seconds. Read back by Android itself. */
-    @Test
-    fun renditionIsPlayableAac() = test {
-        val output = temp("head.m4a")
-        media.rendition(fixture("aac.m4a"), output, kilobits = 128, seconds = 3.0)
-        val format = audioFormat(output)
-        assertEquals(MediaFormat.MIMETYPE_AUDIO_AAC, format.getString(MediaFormat.KEY_MIME))
-        assertEquals(3.0, format.getLong(MediaFormat.KEY_DURATION) / 1e6, 0.05)
-    }
-
-    @Test
-    fun wholeTrackRendition() = test {
-        val output = temp("whole.m4a")
-        media.rendition(fixture("plain.flac"), output, kilobits = 128, seconds = 0.0)
-        assertEquals(6.0, audioFormat(output).getLong(MediaFormat.KEY_DURATION) / 1e6, 0.05)
-    }
-
-    // Loudness
-
-    /**
-     * By ITU-R BS.1770 a 1 kHz sine whose peak is at -23 dBFS on both channels measures -23 LUFS, and its
-     * true peak is that amplitude.
-     */
-    @Test
-    fun loudnessOfASine() = forEach(listOf("sine-23.flac", "sine-33.flac")) { name ->
-        val want = loudness.getJSONObject(name)
-        val measured = media.loudness(fixture(name)) ?: throw AssertionError("no signal measured")
-        assertEquals(want.getDouble("lufs"), measured.lufs, 0.1)
-        assertEquals(want.getDouble("true_peak"), measured.truePeak, 0.001)
-    }
-
-    @Test
-    fun loudnessOfARefusedFileThrows() = forEach(refusedCases) { name ->
-        assertTrue(refused { media.loudness(fixture(name)) }.message.orEmpty().isNotEmpty())
     }
 
     // Tags
@@ -261,16 +221,5 @@ class MediaModuleTest {
             return e
         }
         throw AssertionError("the call did not throw MediaException")
-    }
-
-    private fun audioFormat(file: File): MediaFormat {
-        val extractor = MediaExtractor()
-        try {
-            extractor.setDataSource(file.path)
-            assertEquals(1, extractor.trackCount)
-            return extractor.getTrackFormat(0)
-        } finally {
-            extractor.release()
-        }
     }
 }

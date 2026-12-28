@@ -366,9 +366,9 @@ class UploadRunTest {
         val songs = (1L..6L).map { rig.song(it) }
         rig.queue(*songs.toTypedArray())
         val release = AtomicBoolean()
-        rig.media.onRendition = { while (!release.get()) delay(2) }
+        rig.media.onFingerprint = { while (!release.get()) delay(2) }
         val engine = started()
-        // The first track's renditions are held, so the third is done and waits to hand its own over.
+        // The first track's fingerprint is held, so the third is done and waits to hand its own over.
         val stuck = until(engine) { it.uploaded == TAILS_KEPT + 1 && it.current == null }
         delay(50)
         assertEquals(stuck.uploaded, engine.snapshot().uploaded)
@@ -385,7 +385,7 @@ class UploadRunTest {
         started(engine)
         until(engine) { it.phase == Phase.WaitingForeground && !it.finishing }
         assertTrue(rig.done(one) != null)
-        assertTrue("renditionStored 128" in rig.log)
+        assertEquals(1, rig.media.fingerprints.get())
         assertEquals(listOf(one), rig.reader.prepares.toList())
         engine.setPermit(true)
         engine.settled()
@@ -406,24 +406,26 @@ class UploadRunTest {
     @Test fun atMostTwoTailsWaitSoFewWorkFilesAreKept() = onThreads {
         rig.queue(*(1L..5L).map { rig.song(it) }.toTypedArray())
         val open = AtomicBoolean()
-        rig.media.onRendition = { if (it == 128) while (!open.get()) delay(2) }
+        rig.media.onFingerprint = { while (!open.get()) delay(2) }
         val engine = started()
         waitUntil { rig.cloud.completes.size == 3 }
         delay(50)
         assertEquals(3, rig.cloud.inits.size)
-        assertFalse("renditionStored 128" in rig.log)
+        assertEquals(0, rig.media.fingerprints.get())
         assertNotEquals(Phase.Finished, engine.snapshot().phase)
         open.set(true)
         engine.settled()
         assertTrue(allDone())
-        assertEquals(5, rig.log.count { it == "renditionStored 128" })
+        assertEquals(5, rig.media.fingerprints.get())
         assertEquals(emptyList<String>(), rig.workFiles())
     }
 
     @Test fun theRunShowsTheNetworkWaitOfItsLastTail() = onThreads {
-        rig.queue(rig.song(1))
+        val song = rig.song(1)
+        rig.reader.set(song.id) { cover = Picture(byteArrayOf(1, 2), "image/png") }
+        rig.queue(song)
         val open = AtomicBoolean()
-        rig.media.onRendition = { if (it == 128) while (!open.get()) delay(2) }
+        rig.cloud.onArtSlot = { while (!open.get()) delay(2); "https://s/art" }
         val engine = started()
         until(engine) { it.finishing && it.current == null }
         rig.reach.value = AWAY
@@ -431,7 +433,7 @@ class UploadRunTest {
         until(engine) { it.phase == Phase.WaitingNetwork && it.finishing }
         rig.reach.value = FREELY
         engine.settled()
-        assertTrue("renditionStored 128" in rig.log)
+        assertTrue("PUT https://s/art" in rig.log)
         assertEquals(Phase.Finished, engine.snapshot().phase)
     }
 

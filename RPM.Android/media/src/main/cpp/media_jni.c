@@ -84,7 +84,7 @@ void FUNCTION(nativeFingerprintClose)(JNIEnv *env, jobject self, jlong fingerpri
     rm_fingerprint_close(FINGERPRINT(fingerprint));
 }
 
-// Decoding and renditions
+// Decoding
 
 jlong FUNCTION(nativeOpen)(JNIEnv *env, jobject self, jbyteArray path, jint sample_rate) {
     char *file = path_of(env, path);
@@ -106,31 +106,8 @@ jlong FUNCTION(nativeCountFrames)(JNIEnv *env, jobject self, jlong decoder) {
     }
 }
 
-jint FUNCTION(nativeEncode)(JNIEnv *env, jobject self, jlong decoder, jbyteArray output, jint kilobits,
-                            jdouble seconds) {
-    char *out = path_of(env, output);
-    int code = out ? rm_encode(DECODER(decoder), out, kilobits, seconds) : -1;
-    free(out);
-    return code;
-}
-
 void FUNCTION(nativeClose)(JNIEnv *env, jobject self, jlong decoder) {
     rm_close(DECODER(decoder));
-}
-
-// Loudness
-
-// Writes the loudness in LUFS, the true peak, and 1 or 0 for whether there is signal into measured[0..2].
-jint FUNCTION(nativeLoudness)(JNIEnv *env, jobject self, jbyteArray path, jdoubleArray measured) {
-    char *file = path_of(env, path);
-    RmLoudness result = {0};
-    int code = file ? rm_loudness(file, &result) : -1;
-    free(file);
-    if (code >= 0) {
-        jdouble values[3] = {result.lufs, result.true_peak, result.has_signal ? 1.0 : 0.0};
-        (*env)->SetDoubleArrayRegion(env, measured, 0, 3, values);
-    }
-    return code;
 }
 
 // Tags

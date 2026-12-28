@@ -62,7 +62,8 @@ internal data class UploadProof(val challengeId: String, val answers: List<Strin
 
 /**
  * The catalogue fields `complete` writes on the account's row, exactly the web's catalogueTags. Fields that are not
- * listed here (loudness, favourite) are left as the row has them.
+ * listed here (loudness, favourite) are left as the row has them. The server measures the loudness of a track that comes
+ * without one, so none is sent: a zero would be read as a measurement.
  *
  * @property advisory 1 explicit, 2 clean, 0 not known (which the store reads as no answer, not as clean).
  */
@@ -95,6 +96,8 @@ data class CatalogueTags(
  *
  * @property addedAt zero, always. The server reads zero as its own time now, so a track uploaded from the phone shows in
  * Recently added. The date a song came onto the phone is not sent, because it can be years ago.
+ * @property wantsRendition true, always. It asks the server to make the 128 kbit/s rendition that a free account streams,
+ * because the phone sends none.
  */
 @Serializable
 data class UploadComplete(
@@ -106,6 +109,7 @@ data class UploadComplete(
     val album: String?,
     val tags: CatalogueTags,
     val addedAt: Long,
+    val wantsRendition: Boolean,
 )
 
 @Serializable
@@ -131,13 +135,3 @@ data class FingerprintReport(
 
 @Serializable
 internal data class FingerprintReports(val items: List<FingerprintReport>)
-
-/** A loudness reading for the catalogue, with no other field: the route writes every field it is given. */
-@Serializable
-internal data class LoudnessItems(val items: List<Item>) {
-    @Serializable
-    data class Item(val rpmId: String, val tags: Reading)
-
-    @Serializable
-    data class Reading(val loudnessLufs: Double, val truePeak: Double)
-}

@@ -53,7 +53,6 @@ internal class FakeCloud(private val log: MutableList<String>) : UploadCloud {
     @Volatile var onBegin: suspend (UploadInit) -> UploadSlot = { uploadSlot() }
     @Volatile var onComplete: suspend (UploadComplete) -> CloudQuota = { ROOM }
     @Volatile var onArtSlot: suspend () -> String = { "https://s/art" }
-    @Volatile var onRenditionStored: suspend () -> Unit = {}
     @Volatile var onPlays: suspend () -> Unit = {}
     @Volatile var onReports: suspend () -> Unit = {}
     @Volatile var onOwnPlaylists: suspend () -> List<CloudPlaylist> = { emptyList() }
@@ -76,9 +75,6 @@ internal class FakeCloud(private val log: MutableList<String>) : UploadCloud {
     override suspend fun prove(challengeId: String, answers: List<String>) { log += "prove"; proofs += answers }
     override suspend fun completeUpload(request: UploadComplete): CloudQuota { log += "complete"; completes += request; return onComplete(request) }
     override suspend fun artSlot(key: String, contentType: String): String { log += "artSlot"; return onArtSlot() }
-    override suspend fun renditionSlot(rpmId: String, rate: Int): String { log += "renditionSlot $rate"; return "https://s/rendition/$rate" }
-    override suspend fun renditionStored(rpmId: String, rate: Int) { log += "renditionStored $rate"; onRenditionStored() }
-    override suspend fun sendLoudness(rpmId: String, lufs: Double, truePeak: Double) { log += "loudness" }
     override suspend fun reportFingerprints(items: List<FingerprintReport>) { log += "reports ${items.size}"; onReports(); reports += items }
     override suspend fun sendPlays(deviceId: String, rows: List<TrackPlaysEntry>) { log += "plays ${rows.size}"; plays += deviceId to rows; onPlays() }
     override suspend fun ownPlaylists(): List<CloudPlaylist> { log += "ownPlaylists"; return onOwnPlaylists() }
@@ -108,7 +104,12 @@ internal class FakeMedia : UploadMedia {
     val canonicalCalls = AtomicInteger()
     @Volatile var failure: Exception? = null
     @Volatile var print = Fingerprint(emptyList(), 0.0)
-    @Volatile var onRendition: suspend (Int) -> Unit = {}
+
+    /** Runs before each fingerprint, the last part of a track's tail. */
+    @Volatile var onFingerprint: suspend () -> Unit = {}
+
+    /** The fingerprints made. */
+    val fingerprints = AtomicInteger()
 
     override suspend fun canonical(source: File, output: File): CanonicalCopy {
         canonicalCalls.incrementAndGet()
@@ -119,12 +120,11 @@ internal class FakeMedia : UploadMedia {
     }
 
     override suspend fun tags(file: File) = FileTags()
-    override suspend fun fingerprint(file: File) = print
-    override suspend fun rendition(file: File, output: File, kilobits: Int, seconds: Double) {
-        onRendition(kilobits)
-        output.writeBytes(byteArrayOf(kilobits.toByte()))
+    override suspend fun fingerprint(file: File): Fingerprint {
+        onFingerprint()
+        fingerprints.incrementAndGet()
+        return print
     }
-    override suspend fun loudness(file: File) = Loudness(-14.5, 0.9)
     override suspend fun jpeg(picture: Picture): Picture? = if (picture.bytes.size > 1) Picture(byteArrayOf(-1, -40, -1), "image/jpeg") else null
 }
 

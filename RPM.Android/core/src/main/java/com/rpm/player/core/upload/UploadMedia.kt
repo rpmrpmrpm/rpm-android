@@ -12,12 +12,6 @@ interface UploadMedia {
     suspend fun tags(file: File): FileTags
     suspend fun fingerprint(file: File): Fingerprint
 
-    /** An AAC copy at [kilobits]. [seconds] of 0 is the whole track, otherwise its first seconds. */
-    suspend fun rendition(file: File, output: File, kilobits: Int, seconds: Double)
-
-    /** Null when the file holds nothing loud enough to measure. */
-    suspend fun loudness(file: File): Loudness?
-
     /** A picture of another kind (GIF, BMP) as a JPEG, or null when it cannot be read. */
     suspend fun jpeg(picture: Picture): Picture?
 }
@@ -27,9 +21,6 @@ data class CanonicalCopy(val file: File, val sha256: String, val size: Long)
 
 /** Chromaprint's raw values and the length they cover. */
 class Fingerprint(val raw: List<Int>, val seconds: Double)
-
-/** Integrated loudness in LUFS, and the true peak as a linear amplitude. */
-data class Loudness(val lufs: Double, val truePeak: Double)
 
 /** A picture and its MIME type. */
 class Picture(val bytes: ByteArray, val mime: String)

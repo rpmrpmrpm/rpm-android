@@ -65,24 +65,6 @@ class MediaModule private constructor() {
         }
     }
 
-    /**
-     * Writes a rendition of file: AAC-LC at the given rate in a faststart MP4, 44.1 kHz stereo, as rpm
-     * cloud streams it. seconds of 0 means the whole track, otherwise its first seconds.
-     */
-    suspend fun rendition(file: File, output: File, kilobits: Int, seconds: Double): Unit = call {
-        val decoder = open(file, 44100)
-        try {
-            val code = nativeEncode(decoder, output.utf8(), kilobits, seconds)
-            if (code < 0) {
-                val error = lastError(code)
-                output.delete()
-                throw error
-            }
-        } finally {
-            nativeClose(decoder)
-        }
-    }
-
     /** How many stereo frames file decodes to at sampleRate, with the encoder's padding removed. */
     suspend fun decodedFrames(file: File, sampleRate: Int): Long = call {
         val decoder = open(file, sampleRate)
@@ -93,15 +75,6 @@ class MediaModule private constructor() {
         } finally {
             nativeClose(decoder)
         }
-    }
-
-    /** The loudness of file, or null when it holds nothing above the absolute gate (silence, or too short). */
-    suspend fun loudness(file: File): Loudness? = call {
-        // lufs, true peak, and 1 when there is signal.
-        val measured = DoubleArray(3)
-        val code = nativeLoudness(file.utf8(), measured)
-        if (code < 0) throw lastError(code)
-        if (measured[2] == 0.0) null else Loudness(lufs = measured[0], truePeak = measured[1])
     }
 
     /** The tags and the picture of file. */
@@ -158,9 +131,7 @@ class MediaModule private constructor() {
     private external fun nativeFingerprintClose(fingerprint: Long)
     private external fun nativeOpen(path: ByteArray, sampleRate: Int): Long
     private external fun nativeCountFrames(decoder: Long): Long
-    private external fun nativeEncode(decoder: Long, output: ByteArray, kilobits: Int, seconds: Double): Int
     private external fun nativeClose(decoder: Long)
-    private external fun nativeLoudness(path: ByteArray, measured: DoubleArray): Int
     private external fun nativeTags(path: ByteArray): Long
     private external fun nativeTagsCount(tags: Long): Int
     private external fun nativeTagsKey(tags: Long, index: Int): ByteArray

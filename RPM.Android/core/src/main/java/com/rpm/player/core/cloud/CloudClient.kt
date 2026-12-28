@@ -444,19 +444,6 @@ class CloudClient(private val http: OkHttpClient, private val bearer: suspend ()
     suspend fun artSlot(key: String, contentType: String): String =
         send("POST", "cloud/art/${escapeSegment(key)}?contentType=${escapeSegment(contentType)}", "", SignedUrl.serializer()).url
 
-    /** Where to send a rendition: [rate] is kilobits, or -1 for the head clip. */
-    suspend fun renditionSlot(rpmId: String, rate: Int): String =
-        get("cloud/rendition/${escapeSegment(rpmId)}/upload?rate=$rate", SignedUrl.serializer()).url
-
-    /** Tells the store a rendition sent to its slot is complete. */
-    suspend fun renditionStored(rpmId: String, rate: Int) = tell("POST", "cloud/rendition/${escapeSegment(rpmId)}?rate=$rate", "")
-
-    /** Writes a loudness reading to the catalogue, with no other field. */
-    suspend fun sendLoudness(rpmId: String, lufs: Double, truePeak: Double) {
-        val items = LoudnessItems(listOf(LoudnessItems.Item(rpmId, LoudnessItems.Reading(lufs, truePeak))))
-        tell("POST", "cloud/catalog/tags", WireJson.encodeToString(LoudnessItems.serializer(), items))
-    }
-
     /** Sends fingerprint reports to rpm's recognition database. */
     suspend fun reportFingerprints(items: List<FingerprintReport>) =
         tell("POST", "fingerprints", WireJson.encodeToString(FingerprintReports.serializer(), FingerprintReports(items)))

@@ -33,12 +33,12 @@ class UploadTrackTest {
         assertEquals(
             listOf(
                 "begin", "PUT https://s/sidecar", "PUT https://s/blob sum", "complete", "artSlot", "PUT https://s/art",
-                "renditionSlot -1", "PUT https://s/rendition/-1", "renditionStored -1",
-                "renditionSlot 128", "PUT https://s/rendition/128", "renditionStored 128", "loudness",
             ),
             rig.steps(),
         )
         assertTrue(doneAtArt)
+        // The phone encodes nothing, so the server is asked for the 128 kbit/s rendition.
+        assertTrue(rig.cloud.completes.single().wantsRendition)
         assertEquals("new-id-1", rig.done(one)?.rpmId)
         assertFalse(rig.done(one)!!.known)
         assertEquals(1, rig.reader.closes.get())
@@ -142,14 +142,16 @@ class UploadTrackTest {
         assertEquals("kept-id", again.cloud.inits.single().rpmId)
     }
 
-    @Test fun aTrackWhoseCompleteAnsweredBeforeTheAppEndedIsUploadedAndGetsItsRenditions() = onThreads {
-        rig.queue(rig.arrival().copy(rpmId = "mine-1"))
+    @Test fun aTrackWhoseCompleteAnsweredBeforeTheAppEndedIsUploadedAndGetsItsCover() = onThreads {
+        val song = rig.arrival().copy(rpmId = "mine-1")
+        rig.reader.set(song.id) { cover = Picture(byteArrayOf(1, 2), "image/png") }
+        rig.queue(song)
         rig.cloud.onOwnTracks = { listOf(stored("mine-1")) }
         rig.run()
         assertEquals("mine-1", rig.done(one)?.rpmId)
         assertFalse(rig.done(one)!!.known)
         assertTrue(rig.cloud.inits.isEmpty())
-        assertTrue("renditionSlot 128" in rig.log)
+        assertTrue("PUT https://s/art" in rig.log)
     }
 
     // ── storage ──
@@ -269,7 +271,7 @@ class UploadTrackTest {
         rig.reader.set(song.id) { cover = Picture(byteArrayOf(1), "image/jpeg") }
         rig.queue(song)
         rig.cloud.onArtSlot = { throw ApiException.Status(500) }
-        rig.cloud.onRenditionStored = { throw ApiException.Status(500) }
+        rig.media.onFingerprint = { throw MediaFailure("Invalid data found when processing input") }
         rig.run()
         assertTrue(rig.done(one) != null)
         assertEquals(1, rig.cloud.inits.size)

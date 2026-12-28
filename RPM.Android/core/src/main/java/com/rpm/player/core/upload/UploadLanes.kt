@@ -8,8 +8,8 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
 
 // A run has three kinds of work that use different parts of the phone: reading and copying a track (the disk and the
-// processor), sending it (the network), and what follows its `complete` (the processor for the renditions, the loudness
-// and the fingerprint, then the network). Done one after another, the network waits while the processor works. So:
+// processor), sending it (the network), and what follows its `complete` (the network for the cover, the processor for the
+// fingerprint). Done one after another, the network waits while the processor works. So:
 //
 // - while a track sends, the next one is read and copied (startAhead);
 // - what follows a track's `complete` is its tail, which runs in the tail lane while the next track sends (handOff).
@@ -24,8 +24,8 @@ internal class ReadyTrack(val folder: File, val source: PreparedTrack, val copy:
 /** The next track, being read and copied while the current one sends. */
 internal class Ahead(val id: String, val ready: Deferred<ReadyTrack>)
 
-/** What follows the `complete` of a track: its cover, its renditions, its loudness and its report. */
-internal class Tail(val ready: ReadyTrack, val rpmId: String)
+/** What follows the `complete` of a track: its cover and its report. */
+internal class Tail(val ready: ReadyTrack)
 
 /** A tail in the tail lane. */
 internal class TailJob(val tail: Tail) {

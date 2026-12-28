@@ -14,8 +14,8 @@ import com.rpm.player.core.cloud.CloudQuota
  * new run.
  * @property bytesLeft an estimate of the audio still to send for the waiting tracks.
  * @property overMobileData the person allowed uploads over mobile data.
- * @property finishing the work that follows the `complete` of a track in rpm cloud still runs: its cover, its
- * renditions, its loudness. The background time is held for it as for a track in progress.
+ * @property finishing the work that follows the `complete` of a track in rpm cloud still runs: its cover and
+ * its fingerprint. The background time is held for it as for a track in progress.
  */
 data class UploadSnapshot(
     val phase: Phase = Phase.Idle,

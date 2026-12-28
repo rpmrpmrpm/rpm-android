@@ -1,6 +1,6 @@
 // rpm's media module: FFmpeg and Chromaprint behind the small C interface in src/main/cpp/native, which
 // rpm/scripts/sync_media.py copies from rpm-web. It makes the canonical copy of a track (its hash is the
-// key of the blob in rpm cloud), its fingerprint, a rendition, its loudness and its tags, with the same
+// key of the blob in rpm cloud), its fingerprint and its tags, with the same
 // results as the desktop app and the web app. The libraries it links are built by
 // scripts/build-android-ffmpeg.sh into <rpm.ffmpegRoot>/media, outside this repo. Without the
 // rpm.ffmpegRoot property the module builds with no native code and MediaModule.isAvailable is false.

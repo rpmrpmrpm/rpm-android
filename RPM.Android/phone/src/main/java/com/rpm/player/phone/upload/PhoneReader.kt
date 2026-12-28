@@ -9,7 +9,6 @@ import com.rpm.player.core.upload.CanonicalCopy
 import com.rpm.player.core.upload.FileTagReader
 import com.rpm.player.core.upload.FileTags
 import com.rpm.player.core.upload.Fingerprint
-import com.rpm.player.core.upload.Loudness
 import com.rpm.player.core.upload.MediaFailure
 import com.rpm.player.core.upload.Picture
 import com.rpm.player.core.upload.PlayCounter
@@ -50,10 +49,6 @@ class PhoneMedia(private val module: MediaModule = MediaModule.shared) : UploadM
     }
 
     override suspend fun fingerprint(file: File) = said { module.fingerprint(file).let { Fingerprint(it.raw.asList(), it.seconds) } }
-
-    override suspend fun rendition(file: File, output: File, kilobits: Int, seconds: Double) = said { module.rendition(file, output, kilobits, seconds) }
-
-    override suspend fun loudness(file: File) = said { module.loudness(file)?.let { Loudness(it.lufs, it.truePeak) } }
 
     override suspend fun jpeg(picture: Picture): Picture? = withContext(Dispatchers.Default) {
         BitmapFactory.decodeByteArray(picture.bytes, 0, picture.bytes.size)?.let(::jpegOf)

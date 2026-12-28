@@ -29,10 +29,6 @@ private const val TRIES = 3
 
 /** The waits before the second and the third try. */
 private val PAUSES = listOf(5_000L, 15_000L)
-private const val HEAD_KILOBITS = 96
-private const val HEAD_SECONDS = 3.0
-private const val HEAD_RATE = -1
-private const val FREE_KILOBITS = 128
 private const val MAX_COVER_BYTES = 12 * 1024 * 1024
 
 /** About a minute of fingerprint. The store files nothing shorter: it would match too much. */
@@ -160,7 +156,7 @@ private suspend fun UploadEngine.send(queued: QueuedTrack, ready: ReadyTrack): B
         val own = held == queued.rpmId
         val copy = finish(held, known = !own)
         if (holdings.copies(canonical.sha256).none { it.rpmId == held }) holdings.add(canonical.sha256, copy, if (own) song else null)
-        if (own) handOff(Tail(ready, held))
+        if (own) handOff(Tail(ready))
         return own
     }
 
@@ -204,6 +200,7 @@ private suspend fun UploadEngine.send(queued: QueuedTrack, ready: ReadyTrack): B
             album = tags.text(TagField.Album),
             tags = Sidecar.catalogue(tags, ext),
             addedAt = 0,
+            wantsRendition = true,
         ),
     )
 
@@ -211,7 +208,7 @@ private suspend fun UploadEngine.send(queued: QueuedTrack, ready: ReadyTrack): B
     val copy = finish(rpmId, known = false)
     quota = answer
     holdings.add(canonical.sha256, copy, song)
-    handOff(Tail(ready, rpmId))
+    handOff(Tail(ready))
     return true
 }
 
@@ -283,12 +280,17 @@ private suspend fun UploadEngine.sendAudio(canonical: CanonicalCopy, address: St
 
 // ── best effort: none of these fails a track that is in the cloud. A halt skips what is left. ──
 
-/** What follows complete: the cover, the renditions, the loudness and the fingerprint report. It runs in the tail lane
- * ([handOff]), while the next track sends. */
+/**
+ * What follows complete: the cover and the fingerprint report. It runs in the tail lane ([handOff]), while the next track
+ * sends.
+ *
+ * **No encoding here.** The next track waits for the tails ([TAILS_KEPT]) and for the media module, which does one thing
+ * at a time. An encode of a whole song takes longer than sending it, most of all in the background, so it would set the
+ * speed of the upload. The server makes the 128 kbit/s rendition ([UploadComplete.wantsRendition]) and measures the
+ * loudness.
+ */
 internal suspend fun UploadEngine.sendTail(tail: Tail) {
     orNull { sendCover(tail) }
-    orNull { sendRenditions(tail) }
-    orNull { sendLoudness(tail) }
     orNull { addReport(tail) }
 }
 
@@ -312,33 +314,6 @@ private suspend fun UploadEngine.sendCover(tail: Tail) {
 }
 
 private val SIGNED = setOf("image/jpeg", "image/png", "image/webp")
-
-/** The head clip and the 128 kbit/s rendition, which the server would otherwise make itself. The server's own list of
- * missing renditions covers a track whose renditions were not sent. */
-private suspend fun UploadEngine.sendRenditions(tail: Tail) {
-    sendRendition(tail, "head.m4a", HEAD_KILOBITS, HEAD_SECONDS, HEAD_RATE)
-    sendRendition(tail, "rendition.m4a", FREE_KILOBITS, 0.0, FREE_KILOBITS)
-}
-
-private suspend fun UploadEngine.sendRendition(tail: Tail, name: String, kilobits: Int, seconds: Double, rate: Int) {
-    val file = File(tail.ready.folder, name)
-    haltIfWanted()
-    media.rendition(tail.ready.copy.file, file, kilobits, seconds)
-    tailCheckpoint()
-    val address = cloud.renditionSlot(tail.rpmId, rate)
-    transfer(file, address, "audio/mp4", checksum = null, usableUntil = null, Lane.Tail)
-    tailCheckpoint()
-    cloud.renditionStored(tail.rpmId, rate)
-}
-
-/** The loudness, so every app plays the track at the same level. Without it the track plays unlevelled until something
- * measures it. */
-private suspend fun UploadEngine.sendLoudness(tail: Tail) {
-    haltIfWanted()
-    val reading = media.loudness(tail.ready.copy.file) ?: return
-    tailCheckpoint()
-    cloud.sendLoudness(tail.rpmId, reading.lufs, reading.truePeak)
-}
 
 /** A report to rpm's recognition database that this audio is this song, sent in batches. */
 private suspend fun UploadEngine.addReport(tail: Tail) {

@@ -23,9 +23,6 @@ interface UploadCloud {
     suspend fun prove(challengeId: String, answers: List<String>)
     suspend fun completeUpload(request: UploadComplete): CloudQuota
     suspend fun artSlot(key: String, contentType: String): String
-    suspend fun renditionSlot(rpmId: String, rate: Int): String
-    suspend fun renditionStored(rpmId: String, rate: Int)
-    suspend fun sendLoudness(rpmId: String, lufs: Double, truePeak: Double)
     suspend fun reportFingerprints(items: List<FingerprintReport>)
     suspend fun sendPlays(deviceId: String, rows: List<TrackPlaysEntry>)
     suspend fun ownPlaylists(): List<CloudPlaylist>
@@ -42,9 +39,6 @@ class AccountCloud(private val client: CloudClient) : UploadCloud {
     override suspend fun prove(challengeId: String, answers: List<String>) = client.proveUpload(challengeId, answers)
     override suspend fun completeUpload(request: UploadComplete) = client.completeUpload(request)
     override suspend fun artSlot(key: String, contentType: String) = client.artSlot(key, contentType)
-    override suspend fun renditionSlot(rpmId: String, rate: Int) = client.renditionSlot(rpmId, rate)
-    override suspend fun renditionStored(rpmId: String, rate: Int) = client.renditionStored(rpmId, rate)
-    override suspend fun sendLoudness(rpmId: String, lufs: Double, truePeak: Double) = client.sendLoudness(rpmId, lufs, truePeak)
     override suspend fun reportFingerprints(items: List<FingerprintReport>) = client.reportFingerprints(items)
     override suspend fun sendPlays(deviceId: String, rows: List<TrackPlaysEntry>) {
         client.putTrackPlays(TrackPlaysReport(deviceId, rows))

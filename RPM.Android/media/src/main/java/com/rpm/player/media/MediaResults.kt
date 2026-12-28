@@ -13,9 +13,6 @@ data class Fingerprint(val text: String, val raw: IntArray, val seconds: Double)
     override fun hashCode(): Int = (text.hashCode() * 31 + raw.contentHashCode()) * 31 + seconds.hashCode()
 }
 
-/** Integrated loudness by ITU-R BS.1770 in LUFS, and the true peak as a linear amplitude. */
-data class Loudness(val lufs: Double, val truePeak: Double)
-
 data class Tag(val key: String, val value: String)
 
 /** The cover picture stored in the file, with its MIME type (image/jpeg or image/png). */
