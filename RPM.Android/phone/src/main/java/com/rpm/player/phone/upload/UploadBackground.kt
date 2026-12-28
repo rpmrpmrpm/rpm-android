@@ -27,10 +27,9 @@ import com.rpm.player.core.upload.UploadSnapshot
 import com.rpm.player.phone.MainActivity
 import com.rpm.player.phone.PhoneApplication
 import com.rpm.player.phone.settings.AppLanguages
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 /**
@@ -94,25 +93,24 @@ object UploadBackground {
         }
     }
 
-    /** Follows the upload and posts the notification until the upload no longer wants background work, then calls
-     * [ended]. A snapshot comes with every percent of every track; the shade is told at most twice a second. */
-    internal fun follow(context: Context, centre: UploadCentre, scope: CoroutineScope, ended: () -> Unit): Job = scope.launch {
+    /** Posts the notification for the upload until the upload no longer wants background work, then returns. A snapshot
+     * comes with every percent of every track; the shade is told at most twice a second. */
+    internal suspend fun follow(context: Context, centre: UploadCentre) {
         var postedAt = 0L
         var posted: UploadSnapshot? = null
         // After what was asked of the engine before this, so a stored queue has been started and its first snapshot does
         // not look like the end.
         centre.engine.snapshot()
         // The engine's own feed, not the centre's copy: the job can start before the centre has seen the queue.
-        centre.engine.snapshots.collect { s ->
-            if (!s.wantsBackground && !s.finishing) {
-                ended()
-                return@collect
-            }
+        centre.engine.snapshots.first { s ->
+            if (!s.wantsBackground && !s.finishing) return@first true
             val now = SystemClock.elapsedRealtime()
-            if (now - postedAt < POST_EVERY_MS && s.units.second == posted?.units?.second && s.phase == posted?.phase) return@collect
-            postedAt = now
-            posted = s
-            context.getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID, notification(context, s))
+            if (now - postedAt >= POST_EVERY_MS || s.units.second != posted?.units?.second || s.phase != posted?.phase) {
+                postedAt = now
+                posted = s
+                context.getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID, notification(context, s))
+            }
+            false
         }
     }
 
@@ -129,7 +127,8 @@ object UploadBackground {
         return NotificationCompat.Builder(context, CHANNEL)
             .setSmallIcon(android.R.drawable.stat_sys_upload)
             .setContentTitle(title)
-            .setContentText(words.of(R.string.Upload_BackgroundCount, number(s.uploaded + s.known), number(s.total)))
+            // No count while the stored queue is being read.
+            .setContentText(if (s.total > 0) words.of(R.string.Upload_BackgroundCount, number(s.uploaded + s.known), number(s.total)) else null)
             .setSubText(waits?.let { words.of(it) })
             .setProgress(1000, if (all > 0) (through * 1000 / all).toInt() else 0, all == 0L)
             .setOngoing(true)
@@ -173,23 +172,61 @@ class UploadPauseKey : BroadcastReceiver() {
     }
 }
 
+/**
+ * One run of background work, for the job and for the service: it keeps the account's upload going and calls [ended] when
+ * the upload no longer needs it.
+ *
+ * Android can start the process only for this work. The stored queue is then still being read, so the run waits for it.
+ */
+internal class BackgroundRun(private val context: Context, desk: UploadDesk, private val ended: () -> Unit) {
+    private val scope = MainScope()
+
+    /** The upload this run keeps going. Null while the stored queue is being read. */
+    var centre: UploadCentre? = null
+        private set
+
+    init {
+        scope.launch {
+            val found = desk.centreWhenRead(READ_MS)
+            if (found != null) {
+                centre = found
+                found.backgroundBegan()
+                UploadBackground.follow(context, found)
+            } else {
+                Diag.i(UploadBackground.TAG, "no upload for the background work")
+            }
+            leave(cutOff = false)
+            ended()
+        }
+    }
+
+    /** Ends the run. [cutOff]: the system or the person ended it while the upload still wanted it. */
+    fun leave(cutOff: Boolean) {
+        scope.cancel()
+        centre?.backgroundEnded(cutOff)
+        centre = null
+    }
+
+    private companion object {
+        /** The longest wait for the stored queue, so the notification cannot stay for an upload that never comes. */
+        const val READ_MS = 60_000L
+    }
+}
+
 /** The upload's background work on Android 14 and later. */
 @RequiresApi(Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
 class UploadJob : JobService() {
-    private var scope: CoroutineScope? = null
-    private var centre: UploadCentre? = null
+    private var run: BackgroundRun? = null
 
     override fun onStartJob(params: JobParameters): Boolean {
-        val centre = (application as PhoneApplication).uploads.centre ?: return false
-        this.centre = centre
+        val desk = (application as PhoneApplication).uploads
         // A job that shows no notification at once is stopped as not responding.
-        setNotification(params, UploadBackground.NOTIFICATION_ID, UploadBackground.notification(this, centre.engine.snapshots.value), JOB_END_NOTIFICATION_POLICY_REMOVE)
-        centre.backgroundBegan()
-        scope = MainScope().also { scope ->
-            UploadBackground.follow(this, centre, scope) {
-                leave(cutOff = false)
-                jobFinished(params, false)
-            }
+        val first = UploadBackground.notification(this, desk.centre?.engine?.snapshots?.value ?: UploadSnapshot())
+        setNotification(params, UploadBackground.NOTIFICATION_ID, first, JOB_END_NOTIFICATION_POLICY_REMOVE)
+        run?.leave(cutOff = false)
+        run = BackgroundRun(this, desk) {
+            run = null
+            jobFinished(params, false)
         }
         return true
     }
@@ -198,65 +235,47 @@ class UploadJob : JobService() {
      * back: the job runs again when it can. */
     override fun onStopJob(params: JobParameters): Boolean {
         Diag.i(UploadBackground.TAG, "the background job was stopped: ${params.stopReason}")
-        leave(cutOff = true)
+        run?.leave(cutOff = true)
+        run = null
         return params.stopReason != JobParameters.STOP_REASON_USER && params.stopReason != JobParameters.STOP_REASON_CANCELLED_BY_APP
-    }
-
-    private fun leave(cutOff: Boolean) {
-        scope?.cancel()
-        scope = null
-        centre?.backgroundEnded(cutOff)
-        centre = null
     }
 }
 
 /** The upload's background work on Android 9 to 13. A partial wake lock is held while it runs, so a screen that turns
  * off does not stop the upload. */
 class UploadService : Service() {
-    private var scope: CoroutineScope? = null
-    private var centre: UploadCentre? = null
+    private var run: BackgroundRun? = null
     private var lock: PowerManager.WakeLock? = null
 
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        val centre = (application as PhoneApplication).uploads.centre
+        val desk = (application as PhoneApplication).uploads
         // Into the foreground first, whatever happens next: a service started with startForegroundService that does not
         // call this in time ends the app.
-        val first = UploadBackground.notification(this, centre?.engine?.snapshots?.value ?: UploadSnapshot())
+        val first = UploadBackground.notification(this, desk.centre?.engine?.snapshots?.value ?: UploadSnapshot())
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             startForeground(UploadBackground.NOTIFICATION_ID, first, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
         } else {
             startForeground(UploadBackground.NOTIFICATION_ID, first)
         }
-        if (centre == null) {
-            leave(cutOff = false)
-            return START_NOT_STICKY
-        }
-        if (this.centre === centre) return START_NOT_STICKY
-        scope?.cancel()
-        this.centre = centre
+        // A run goes on when it is for the same upload, also when that upload is still being read.
+        run?.let { if (it.centre === desk.centre) return START_NOT_STICKY }
+        run?.leave(cutOff = false)
         if (lock == null) {
             lock = getSystemService(PowerManager::class.java).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "rpm:upload").apply { acquire(LOCK_MS) }
         }
-        centre.backgroundBegan()
-        scope = MainScope().also { UploadBackground.follow(this, centre, it) { leave(cutOff = false) } }
+        run = BackgroundRun(this, desk) {
+            run = null
+            stopForeground(STOP_FOREGROUND_REMOVE)
+            stopSelf()
+        }
         return START_NOT_STICKY
     }
 
-    private fun leave(cutOff: Boolean) {
-        scope?.cancel()
-        scope = null
-        centre?.backgroundEnded(cutOff)
-        centre = null
-        stopForeground(STOP_FOREGROUND_REMOVE)
-        stopSelf()
-    }
-
     override fun onDestroy() {
-        scope?.cancel()
-        centre?.backgroundEnded(cutOff = true)
-        centre = null
+        run?.leave(cutOff = true)
+        run = null
         lock?.takeIf { it.isHeld }?.release()
         lock = null
         super.onDestroy()

@@ -46,6 +46,9 @@ class UploadDesk(private val app: PhoneApplication) {
     var centre by mutableStateOf<UploadCentre?>(null)
         private set
 
+    /** The same upload, for background work, which can start before the stored queue is read ([centreWhenRead]). */
+    private val stored = Awaited<UploadCentre>()
+
     /** The account [centre] belongs to. */
     private var account: String? by mutableStateOf(null)
 
@@ -75,10 +78,12 @@ class UploadDesk(private val app: PhoneApplication) {
 
     private suspend fun make(user: String) {
         if (account == user) return
+        stored.reading()
         // A centre of another account ends, so two engines never share a queue file later.
-        end()
+        close()
         if (!MediaModule.isAvailable) {
             Diag.w(UploadBackground.TAG, "this build has no media module, so it uploads nothing")
+            stored.known(null)
             return
         }
         // Reads the stored queue, which can be several megabytes.
@@ -88,6 +93,7 @@ class UploadDesk(private val app: PhoneApplication) {
         withoutAsking = prefs.getBoolean(WITHOUT_ASKING + user, false)
         val made = UploadCentre(engine, services.scope, { UploadBackground.ask(app, it) }, ::refreshWall)
         centre = made
+        stored.known(made)
         if (onScreen) made.cameToScreen()
         services.ownFace.quota.value?.let(made::quotaChanged)
         services.scope.launch { music.read() }
@@ -118,6 +124,15 @@ class UploadDesk(private val app: PhoneApplication) {
      * account that has left this phone.
      */
     suspend fun end() {
+        stored.known(null)
+        close()
+    }
+
+    /** The signed-in account's upload, for background work. Android can start the process only for that work, and the
+     * stored queue is then still being read, so this waits for it, at most [ms]. Null when no account is signed in. */
+    suspend fun centreWhenRead(ms: Long): UploadCentre? = stored.within(ms)
+
+    private suspend fun close() {
         val ending = centre
         centre = null
         account = null

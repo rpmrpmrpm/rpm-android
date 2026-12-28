@@ -92,8 +92,8 @@ class NewMusicJob : JobService() {
         val desk = app.uploads
         scope = MainScope().also {
             it.launch {
-                // A process started for this job has yet to read the account's collection.
-                val ready = withTimeoutOrNull(COLLECTION_MS) { app.services.library.state.first { state -> state is LibraryState.Ready && desk.centre != null } }
+                // A process started for this job has yet to read the account's upload and its collection.
+                val ready = desk.centreWhenRead(COLLECTION_MS)?.let { withTimeoutOrNull(COLLECTION_MS) { app.services.library.state.first { state -> state is LibraryState.Ready } } }
                 if (ready != null) {
                     desk.music.read()
                     val fresh = desk.fresh()
