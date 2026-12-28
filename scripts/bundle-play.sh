@@ -9,7 +9,9 @@
 #   - the official API key,
 #   - the FFmpeg library for armeabi-v7a and arm64-v8a,
 #   - in the phone bundle, the media module library for both, which uploads
-#     the music on the phone and links its own FFmpeg.
+#     the music on the phone and links its own FFmpeg,
+#   - in the phone bundle, the Firebase values, without which it receives no
+#     push notifications.
 # A bundle without them still builds and installs, and the release build must
 # also work from source with none of them. So the checks are here, not in Gradle.
 #
@@ -43,6 +45,12 @@
 #                         the AWS credentials of the environment.
 #   RPM_FFMPEG_ROOT       the out folder of scripts/build-android-ffmpeg.sh.
 #                         Required unless --no-ffmpeg.
+#   RPM_FIREBASE_PROJECT, RPM_FIREBASE_APP, RPM_FIREBASE_KEY
+#                         the Firebase project that carries the push
+#                         notifications (phone/build.gradle.kts). When one is not
+#                         set, it is read from the Gradle properties of this
+#                         machine: rpm.firebaseProject, rpm.firebaseApp and
+#                         rpm.firebaseKey.
 #   RPM_UPLOAD_KEYSTORE   the upload keystore (PKCS12). Default: ~/Keys/rpm-upload.jks.
 #   RPM_UPLOAD_KEY_ALIAS  the key in it. Default: rpm-upload.
 #   RPM_UPLOAD_PASSWORD   its password. When it is not set on macOS, it is read from
@@ -83,10 +91,23 @@ if [ -z "${RPM_APP_KEY:-}" ]; then
 fi
 [ -n "$RPM_APP_KEY" ] || { echo "FATAL: the API key is empty."; exit 1; }
 
+PROPS="${GRADLE_USER_HOME:-$HOME/.gradle}/gradle.properties"
+# The last value of a key in the machine's Gradle properties, or nothing.
+gradle_property() {
+    if [ -f "$PROPS" ]; then sed -n "s/^${1//./\\.}=//p" "$PROPS" | tail -n 1; fi
+}
+RPM_FIREBASE_PROJECT="${RPM_FIREBASE_PROJECT:-$(gradle_property rpm.firebaseProject)}"
+RPM_FIREBASE_APP="${RPM_FIREBASE_APP:-$(gradle_property rpm.firebaseApp)}"
+RPM_FIREBASE_KEY="${RPM_FIREBASE_KEY:-$(gradle_property rpm.firebaseKey)}"
+for name in RPM_FIREBASE_PROJECT RPM_FIREBASE_APP RPM_FIREBASE_KEY; do
+    [ -n "${!name}" ] || { echo "FATAL: $name is not set, so the phone would receive no push notifications."; exit 1; }
+done
+
 # -P wins over a developer key set as rpm.appKey in the Gradle properties. Without the configuration
 # cache, the passwords and the key are not written into it.
 # rpm.play: the TV bundle requires leanback, which Google Play's Android TV track demands.
-GRADLE_ARGS=(--no-configuration-cache "-Prpm.appKey=$RPM_APP_KEY" "-Prpm.beta=$BETA" "-Prpm.play=true")
+GRADLE_ARGS=(--no-configuration-cache "-Prpm.appKey=$RPM_APP_KEY" "-Prpm.beta=$BETA" "-Prpm.play=true"
+    "-Prpm.firebaseProject=$RPM_FIREBASE_PROJECT" "-Prpm.firebaseApp=$RPM_FIREBASE_APP" "-Prpm.firebaseKey=$RPM_FIREBASE_KEY")
 if $FFMPEG; then
     [ -n "${RPM_FFMPEG_ROOT:-}" ] \
         || { echo "FATAL: RPM_FFMPEG_ROOT is not set. Build it with scripts/build-android-ffmpeg.sh, or pass --no-ffmpeg."; exit 1; }
@@ -101,9 +122,7 @@ fi
 ./gradlew "${GRADLE_ARGS[@]}" :phone:bundleRelease :tv:bundleRelease
 
 # The bundles are under rpm.buildRoot when the machine's Gradle properties set it (see build.gradle.kts).
-PROPS="${GRADLE_USER_HOME:-$HOME/.gradle}/gradle.properties"
-BUILD_ROOT=""
-[ -f "$PROPS" ] && BUILD_ROOT="$(sed -n 's/^rpm\.buildRoot=//p' "$PROPS" | tail -n 1)"
+BUILD_ROOT="$(gradle_property rpm.buildRoot)"
 bundle_path() {
     if [ -n "$BUILD_ROOT" ]; then
         echo "$BUILD_ROOT/$1/outputs/bundle/release/$1-release.aab"
@@ -127,8 +146,14 @@ for module in phone tv; do
     [ "$signed" = "$KEY_SHA256" ] || { echo "FATAL: $aab is not signed with the upload key."; exit 1; }
 
     # grep -c reads all of its input, for the same reason as sha256_of.
-    found="$(unzip -p "$aab" 'base/dex/*' | grep -a -c -F -- "$RPM_APP_KEY" || true)"
-    [ "${found:-0}" -gt 0 ] || { echo "FATAL: $aab does not hold the API key."; exit 1; }
+    holds() { [ "$(unzip -p "$aab" 'base/dex/*' | grep -a -c -F -- "$1" || true)" -gt 0 ]; }
+    holds "$RPM_APP_KEY" || { echo "FATAL: $aab does not hold the API key."; exit 1; }
+    # Only the phone receives push notifications.
+    if [ "$module" = phone ]; then
+        for value in "$RPM_FIREBASE_PROJECT" "$RPM_FIREBASE_APP" "$RPM_FIREBASE_KEY"; do
+            holds "$value" || { echo "FATAL: $aab does not hold the Firebase values."; exit 1; }
+        done
+    fi
 
     if $FFMPEG; then
         files="$(unzip -Z1 "$aab")"

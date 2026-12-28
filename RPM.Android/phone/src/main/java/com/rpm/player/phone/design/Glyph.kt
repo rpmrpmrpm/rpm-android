@@ -27,6 +27,7 @@ object Glyph {
 
     // Stop. It is a deliberate choice, not a transport key, so only the stage shows it, where there is room.
     const val stop = "\uF04D"
+    const val bell = "\uF0F3"
 
     // Back to the portrait layout, from the stage.
     const val compress = "\uF066"

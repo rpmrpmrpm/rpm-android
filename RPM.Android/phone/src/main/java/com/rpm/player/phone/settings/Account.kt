@@ -152,6 +152,9 @@ class Account(
         (context.applicationContext as com.rpm.player.phone.PhoneApplication).downloads.forgetEverything()
         // The online dot goes grey now, while the session can still say so. Best effort: never more than two seconds.
         withTimeoutOrNull(2_000) { runCatching { services.community.clearPresence() } }
+        // The switch belongs to the account, and the person chose to sign out: it is off for whoever signs in next. A
+        // session the server ended keeps it.
+        (context.applicationContext as com.rpm.player.phone.PhoneApplication).push?.turnOff()
         services.auth.signOut()
     }
 

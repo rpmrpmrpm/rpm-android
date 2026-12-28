@@ -64,7 +64,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.graphicsLayer
@@ -99,9 +98,6 @@ import coil3.compose.AsyncImage
 import com.rpm.player.core.R
 import com.rpm.player.core.cloud.CommunityClient
 import com.rpm.player.core.cloud.FeedItem
-import com.rpm.player.core.cloud.NoticeTarget
-import com.rpm.player.core.cloud.PostOpening
-import com.rpm.player.core.cloud.target
 import com.rpm.player.core.cloud.FavoriteKind
 import com.rpm.player.phone.design.PageTabsMotion
 import com.rpm.player.core.cloud.FeedReview
@@ -138,13 +134,13 @@ import com.rpm.player.phone.ui.Ground
 import com.rpm.player.phone.ui.LocalGround
 import com.rpm.player.phone.ui.VinylGround
 import com.rpm.player.core.cloud.PageGround
+import com.rpm.player.core.cloud.Notice
 import com.rpm.player.core.cloud.ProfileBadges
 import androidx.compose.runtime.CompositionLocalProvider
 import java.io.ByteArrayOutputStream
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -209,6 +205,11 @@ fun ProfileScreen(
     albumCover: (suspend (artist: String, title: String) -> String?)? = null,
     /** Opens a post on another person's page with its replies: a reply on the Replies tab under someone else's post. */
     onOpenPost: (Post) -> Unit,
+    /** Opens what a notification is about ([NoticeOpener]); only the reader's own page has notifications. */
+    onOpenNotice: (Notice) -> Unit = {},
+    /** Whether no other page lies over this one. What this page opens over itself is drawn above every page
+     *  ([OverChrome]), so it is hidden while another page is on top, and comes back with this page. */
+    onTop: Boolean = true,
     /** Opens the recommendation picker, from the key on the reader's own Recommendations tab; null hides the key. */
     onRecommend: (() -> Unit)? = null,
     /** Sends what this phone has hearted once the reader turns their favourites on (the first publish). */
@@ -228,11 +229,7 @@ fun ProfileScreen(
     var postMenu by remember { mutableStateOf<Pair<Post, Rect>?>(null) }
     var reporting by remember { mutableStateOf<Post?>(null) }
     var confirmingBlock by remember { mutableStateOf(false) }
-    var showingNotices by remember { mutableStateOf(false) }
     var editing by remember { mutableStateOf(false) }
-    // Raised on every tap on a notification and when the notifications open, so only the latest tap's answer opens
-    // anything, and never over the notifications.
-    var noteTicket by remember { mutableIntStateOf(0) }
     // The review open in full, by its key in the feed, so its votes stay current.
     var readingReview by remember { mutableStateOf<String?>(null) }
     // The reader's own post waiting on "Delete this post?", and the bar that says it went.
@@ -260,6 +257,13 @@ fun ProfileScreen(
         if (!page.readFinished) return@LaunchedEffect
         page.pendingPost = null
         page.open(post)
+    }
+    // A new badge was tapped in the bell or on a push: the edit page, where the badge is chosen, opens once there is a
+    // page to edit.
+    LaunchedEffect(page.pendingEdit, page.answered) {
+        if (!page.pendingEdit || !page.answered) return@LaunchedEffect
+        page.pendingEdit = false
+        editing = true
     }
     // The tab shown is read the first time it is picked, and again after the page was read again. Not while the
     // person is blocked: the page says so on every tab.
@@ -450,10 +454,7 @@ fun ProfileScreen(
         }
 
         menuAt?.let { at ->
-            val items = menuItems(page, onNotices = {
-                    noteTicket++
-                    showingNotices = true
-                }, onEdit = { editing = true },
+            val items = menuItems(page, onNotices = { notices?.showing = true }, onEdit = { editing = true },
                 onFriend = { step -> scope.launch { page.friend(step) } }, onBlock = { confirmingBlock = true },
                 onUnblock = { scope.launch { page.unblock() } },
                 onReport = {
@@ -527,7 +528,7 @@ fun ProfileScreen(
 
         // The sheets that rise over the page and the tab bar, as the iPhone's sheets do.
         OverChrome {
-            AnimatedVisibility(page.openPost != null, enter = slideInVertically(tween(320)) { it }, exit = slideOutVertically(tween(260)) { it }) {
+            AnimatedVisibility(onTop && page.openPost != null, enter = slideInVertically(tween(320)) { it }, exit = slideOutVertically(tween(260)) { it }) {
                 page.openPost?.let { post ->
                     ThreadPage(page, post, images, me, bottomRoom,
                         ownerSupporter = post.authorSupporter || page.profile?.supporter == true || (page.isOwn && ownWearsMark) || page.isSample,
@@ -542,45 +543,13 @@ fun ProfileScreen(
                 }
             }
             if (notices != null) {
-                AnimatedVisibility(showingNotices, enter = slideInVertically(tween(320)) { it }, exit = slideOutVertically(tween(260)) { it }) {
-                    // A reply, a vote or a mention opens its post, read by its ids, on whoever's page it is. What opens
-                    // after the read, also when it fails, is decided by PostOpening. Each tap takes a ticket, and only
-                    // the latest tap's answer opens anything.
-                    NoticesPage(notices, images, onClose = { showingNotices = false }, onOpen = { note ->
-                        showingNotices = false
-                        val ticket = ++noteTicket
-                        val reader = me ?: page.userId
-                        // The post with this id, when the part of this page that has been read holds it.
-                        fun held(postId: String) = page.feed.firstNotNullOfOrNull { (it as? FeedItem.OfPost)?.post?.takeIf { p -> p.postId == postId } }
-                        when (val target = note.target(reader)) {
-                            is NoticeTarget.OfPost -> if (page.isSample) {
-                                // The sample page's notifications name sample posts, which only the sample page holds.
-                                held(target.postId)?.let { found -> scope.launch { page.open(found) } }
-                            } else scope.launch {
-                                val read = try {
-                                    Result.success(notices.readPost(target.ownerId, target.postId))
-                                } catch (stopped: CancellationException) {
-                                    throw stopped
-                                } catch (failed: Exception) {
-                                    Result.failure(failed)
-                                }
-                                if (ticket != noteTicket) return@launch
-                                when (val opening = PostOpening.of(read, target.ownerId, target.otherwise, reader, held(target.postId))) {
-                                    is PostOpening.Open -> onOpenPost(opening.post)
-                                    is PostOpening.Person -> onOpenPerson(opening.userId)
-                                    PostOpening.Nothing -> Unit
-                                }
-                            }
-                            NoticeTarget.EditPage -> editing = true
-                            is NoticeTarget.Person -> onOpenPerson(target.userId)
-                            NoticeTarget.Nothing -> Unit
-                        }
-                    })
+                AnimatedVisibility(notices.showing, enter = slideInVertically(tween(320)) { it }, exit = slideOutVertically(tween(260)) { it }) {
+                    NoticesPage(notices, images, onClose = { notices.showing = false }, onOpen = onOpenNotice)
                 }
             }
             // The review read in full. It is looked up in the feed each time, so a vote on it shows at once.
             val reading = readingReview?.let { key -> (page.feed.firstOrNull { it.key == key } ?: page.reviews.items.firstOrNull { it.key == key }) as? FeedItem.OfReview }
-            AnimatedVisibility(reading != null, enter = slideInVertically(tween(320)) { it }, exit = slideOutVertically(tween(260)) { it }) {
+            AnimatedVisibility(onTop && reading != null, enter = slideInVertically(tween(320)) { it }, exit = slideOutVertically(tween(260)) { it }) {
                 val shown = remember { mutableStateOf<FeedReview?>(null) }
                 reading?.let { shown.value = it.review }
                 shown.value?.let { review ->
@@ -598,7 +567,7 @@ fun ProfileScreen(
                     )
                 }
             }
-            AnimatedVisibility(showingAll != null, enter = slideInVertically(tween(320)) { it }, exit = slideOutVertically(tween(260)) { it }) {
+            AnimatedVisibility(onTop && showingAll != null, enter = slideInVertically(tween(320)) { it }, exit = slideOutVertically(tween(260)) { it }) {
                 val shown = remember { mutableStateOf<FavoriteKind?>(null) }
                 showingAll?.let { shown.value = it }
                 shown.value?.let { kind -> FavoritesAllPage(page, kind, images, onClose = { showingAll = null }) }

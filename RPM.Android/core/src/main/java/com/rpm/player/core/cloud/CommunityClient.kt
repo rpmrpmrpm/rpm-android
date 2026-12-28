@@ -141,14 +141,18 @@ class CommunityClient(private val http: OkHttpClient, private val auth: AuthClie
 
     /** One call. A null [reader] reads nothing back (a delete). */
     internal suspend fun <T> send(method: String, path: String, json: String?, reader: DeserializationStrategy<T>?): T? =
-        call(method, path, json?.toRequestBody("application/json".toMediaType()), reader)
+        call(method, path, auth.accessToken(), json?.toRequestBody("application/json".toMediaType()), reader)
+
+    /** A delete that carries the app's key and never the sign-in, also while somebody is signed in. */
+    internal suspend fun deleteWithoutSignIn(path: String) {
+        call<Unit>("DELETE", path, token = null, given = null, reader = null)
+    }
 
     /** Bytes as the body, for the routes that take an image and not JSON (`profile/avatar`, `profile/banner`). */
     internal suspend fun <T> sendBytes(method: String, path: String, bytes: ByteArray, type: String, reader: DeserializationStrategy<T>): T =
-        call(method, path, bytes.toRequestBody(type.toMediaType()), reader)!!
+        call(method, path, auth.accessToken(), bytes.toRequestBody(type.toMediaType()), reader)!!
 
-    private suspend fun <T> call(method: String, path: String, given: okhttp3.RequestBody?, reader: DeserializationStrategy<T>?): T? {
-        val token = auth.accessToken()
+    private suspend fun <T> call(method: String, path: String, token: String?, given: okhttp3.RequestBody?, reader: DeserializationStrategy<T>?): T? {
         val body = given ?: if (method == "GET") null else ByteArray(0).toRequestBody(null)
         val request = Request.Builder()
             .url(Hosts.API + path)

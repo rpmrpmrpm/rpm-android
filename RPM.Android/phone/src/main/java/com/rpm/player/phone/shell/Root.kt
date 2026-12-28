@@ -30,6 +30,8 @@ import com.rpm.player.core.library.DecadeArticle
 import com.rpm.player.core.library.isExplicit
 import com.rpm.player.core.library.StarterTracks
 import androidx.compose.runtime.produceState
+import com.rpm.player.core.cloud.FeedItem
+import com.rpm.player.core.cloud.Notice
 import com.rpm.player.core.cloud.Post
 import com.rpm.player.phone.profile.LocalSampleFaces
 import com.rpm.player.phone.profile.BadgeUnlocked
@@ -85,7 +87,9 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeoutOrNull
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.snapshotFlow
+import kotlinx.coroutines.flow.drop
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -165,6 +169,7 @@ import com.rpm.player.phone.supporter.SupporterNudgeWatch
 import com.rpm.player.phone.supporter.SupporterSheet
 import com.rpm.player.phone.profile.ListeningShare
 import com.rpm.player.phone.design.LocalSongCovers
+import com.rpm.player.phone.profile.NoticeOpener
 import com.rpm.player.phone.profile.Notices
 import com.rpm.player.phone.profile.PersonPage
 import com.rpm.player.phone.profile.ProfileScreen
@@ -406,7 +411,8 @@ private fun Shell(services: Services, settings: PhoneSettings, ready: LibrarySta
     var nudging by rememberSaveable { mutableStateOf(false) }
     var supportingFromNudge by rememberSaveable { mutableStateOf(false) }
     // Uploads from this phone: the strip, the ring and the card over the chrome, and their sheets ([UploadLayer]).
-    val uploads = (shellContext.applicationContext as com.rpm.player.phone.PhoneApplication).uploads
+    val phoneApp = shellContext.applicationContext as com.rpm.player.phone.PhoneApplication
+    val uploads = phoneApp.uploads
     val uploadSheets = rememberUploadSheets()
     val uploadAlbums = uploads.centre?.albums?.takeIf { collection.shelf == Shelf.Own } ?: UploadAlbums.NONE
 
@@ -455,6 +461,50 @@ private fun Shell(services: Services, settings: PhoneSettings, ready: LibrarySta
             showingMe = true
         } else {
             people = people + PersonPage(services.community, userId, isOwn = false, sample = sample).also { it.pendingPost = post }
+        }
+    }
+    // The bell and a tapped push open the same things ([NoticeOpener]).
+    val noticeOpener = remember(session?.userId) {
+        // The reader's own post with this id, when the part of their page that has been read holds it.
+        fun ownPost(id: String): Post? = me?.feed?.firstNotNullOfOrNull { (it as? FeedItem.OfPost)?.post?.takeIf { post -> post.postId == id } }
+        NoticeOpener(
+            services.scope,
+            // The sample page's notifications name sample posts, which only that page holds.
+            readPost = { owner, id -> if (me?.isSample == true) ownPost(id) else notices.readPost(owner, id) },
+            held = ::ownPost,
+            onPost = { post -> openPerson(post.ownerId, post) },
+            onPerson = { openPerson(it) },
+            onEditPage = {
+                me?.let {
+                    openPerson(it.userId)
+                    it.pendingEdit = true
+                }
+            },
+        )
+    }
+    fun openNotice(note: Notice) {
+        val reader = session?.userId ?: return
+        notices.showing = false
+        noticeOpener.open(note, reader)
+    }
+    // A push that arrives reads the bell again, so the app holds the bell of the reader on screen.
+    DisposableEffect(notices) {
+        phoneApp.notices = notices
+        onDispose { if (phoneApp.notices === notices) phoneApp.notices = null }
+    }
+    // A post still being read for the last account opens nothing for the next one.
+    DisposableEffect(noticeOpener) { onDispose { noticeOpener.drop() } }
+    // Nor does it open over the bell's list opened after it, nor after the reader's own page was closed. The first values
+    // are left out: they are how the app starts, and a push that started the app may be opening.
+    LaunchedEffect(noticeOpener) {
+        snapshotFlow { notices.showing }.drop(1).collect { if (it) noticeOpener.drop() }
+    }
+    LaunchedEffect(noticeOpener) {
+        snapshotFlow { showingMe }.drop(1).collect { shown ->
+            if (shown) return@collect
+            noticeOpener.drop()
+            notices.showing = false
+            me?.pendingEdit = false
         }
     }
     // A tapped @mention: the server says whose username it is, and their page opens. A name that is nobody's opens nothing.
@@ -914,6 +964,16 @@ private fun Shell(services: Services, settings: PhoneSettings, ready: LibrarySta
     val sideways = rememberTurned() && playerUp && now != null && controller != null
     val modern = settings.landscapePlayer == LandscapeStyle.Modern
     val onStage = sideways && !modern
+    // A tapped push, once an account is signed in. One for another account opens nothing: rpm opens as usual.
+    LaunchedEffect(phoneApp.tappedPush, session?.userId) {
+        val note = phoneApp.tappedPush ?: return@LaunchedEffect
+        val reader = session?.userId ?: return@LaunchedEffect
+        phoneApp.tappedPush = null
+        if (note.to != reader) return@LaunchedEffect
+        // The stage covers every page. The upright player does not, and stays under the page that opens.
+        if (onStage) playerUp = false
+        openNotice(note.notice)
+    }
     val playerSideways = sideways && modern
 
     // When the connection goes, the person's own records are shown, with the ones not on the phone greyed: a borrowed
@@ -1278,6 +1338,8 @@ private fun Shell(services: Services, settings: PhoneSettings, ready: LibrarySta
                             coverOf = { collection.cover(it) },
                             albumCover = { artist, title -> services.albumCovers.of(artist, title) },
                             onOpenPost = { post -> openPerson(post.ownerId, post) },
+                            onOpenNotice = ::openNotice,
+                            onTop = people.isEmpty(),
                             onRecommend = { recommender.picking = true },
                             publishFavorites = { profile ->
                                 val user = session?.userId

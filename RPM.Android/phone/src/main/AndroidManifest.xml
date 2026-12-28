@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- The permissions and the playback service are declared in the manifest of `:core`. -->
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
 
     <!-- Only the phone chooses a rate by the network (NetworkReach): Wi-Fi or mobile data, and Data Saver. -->
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
@@ -69,6 +70,25 @@
         <receiver
             android:name=".upload.UploadPauseKey"
             android:exported="false" />
+
+        <!-- Push notifications for the Feed. No device token is made until the switch in the settings is on
+             (push/LivePushSystem.kt), so Firebase must not make one by itself. -->
+        <service
+            android:name=".push.PushService"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="com.google.firebase.MESSAGING_EVENT" />
+            </intent-filter>
+        </service>
+        <meta-data
+            android:name="firebase_messaging_auto_init_enabled"
+            android:value="false" />
+        <!-- push/Firebase.kt starts Firebase with values from the build. This provider looks for them in the
+             resources, where they are not. -->
+        <provider
+            android:name="com.google.firebase.provider.FirebaseInitProvider"
+            android:authorities="${applicationId}.firebaseinitprovider"
+            tools:node="remove" />
     </application>
 
 </manifest>

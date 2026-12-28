@@ -6,6 +6,7 @@ import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import com.rpm.player.core.RpmApplication
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import com.rpm.player.core.Services
@@ -82,6 +83,7 @@ class PhoneApplication : RpmApplication() {
         // before the playback service can start.
         services.line = line
         uploads.begin()
+        beginPush()
         // The equaliser follows the speakers even while no screen is open, as the playback service plays on without one.
         EqOutputs(this, services.casting.state, services.scope, settings::useEqOutput).start()
     }
@@ -139,6 +141,50 @@ class PhoneApplication : RpmApplication() {
 
     /** Uploads from this phone to rpm cloud ([com.rpm.player.phone.upload.UploadDesk]). */
     val uploads: com.rpm.player.phone.upload.UploadDesk by lazy { com.rpm.player.phone.upload.UploadDesk(this) }
+
+    // ── push notifications for the Feed ──
+
+    /** Whether this phone receives pushes ([com.rpm.player.core.push.PushState]). Null when it cannot
+     *  ([com.rpm.player.phone.push.Firebase.begin]); the settings show no switch then. */
+    var push: com.rpm.player.core.push.PushState? = null
+        private set
+
+    /** The system's question for notifications, asked by [MainActivity] for the switch. */
+    val pushPrompt = com.rpm.player.phone.push.PushPrompt()
+
+    /** A push the person tapped, until the shell has opened what it is about. */
+    var tappedPush by mutableStateOf<com.rpm.player.core.push.PushNote?>(null)
+
+    /** The signed-in reader's bell, while the app's screens exist. Null in a process with no screen. */
+    var notices: com.rpm.player.phone.profile.Notices? = null
+
+    private fun beginPush() {
+        if (!com.rpm.player.phone.push.Firebase.begin(this)) return
+        // The session is read already, so "nobody is signed in" is an answer here and not a question.
+        val made = com.rpm.player.core.push.PushState(
+            com.rpm.player.phone.push.LivePushSystem(this, services, pushPrompt, onToken = { push?.tokenArrived(it) }),
+            services.scope,
+        )
+        push = made
+        // The token follows whoever is signed in. Not at the start of every process: a process started for the music or
+        // for a push has nothing new to tell the server. Opening the app does ([MainActivity.onStart]).
+        services.scope.launch {
+            services.auth.session.map { it?.userId }.distinctUntilChanged().drop(1).collect { made.refresh() }
+        }
+    }
+
+    /** A push arrived: shown for the account signed in, while the switch is on. With the bell's list on the screen the
+     *  list reads again and shows it, and there is no notification. */
+    fun pushArrived(arrived: com.rpm.player.phone.push.ArrivedPush, sentAt: Long) {
+        if (push?.takes(arrived.note) != true) return
+        val notices = notices
+        if (notices?.onScreen == true) {
+            services.scope.launch { notices.read() }
+            return
+        }
+        com.rpm.player.phone.push.PushNotifications.show(this, arrived, sentAt)
+        if (notices != null) services.scope.launch { notices.readUnread() }
+    }
 
     override fun makeServices(): Services {
         settings = PhoneSettings(this)

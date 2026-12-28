@@ -142,6 +142,7 @@ fun SettingsTab(
         onLandscapePlayer = settings::changeLandscapePlayer,
         onReplayHints = settings::replayWelcome,
         upload = (LocalContext.current.applicationContext as PhoneApplication).uploads,
+        push = (LocalContext.current.applicationContext as PhoneApplication).push,
         equalizer = settings.eqOutput?.let { EqControls(it, settings.eqCurve, settings::changeEq) },
     )
 

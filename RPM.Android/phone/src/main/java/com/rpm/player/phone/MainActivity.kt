@@ -1,9 +1,11 @@
 package com.rpm.player.phone
 
+import android.Manifest
 import android.content.ComponentName
 import android.content.Intent
 import android.graphics.Color
 import android.media.AudioManager
+import android.os.Build
 import android.os.Bundle
 import android.view.KeyEvent
 import com.rpm.player.core.cast.CastState
@@ -11,6 +13,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.mutableStateOf
 import androidx.core.content.ContextCompat
 import androidx.media3.session.MediaController
@@ -20,6 +23,8 @@ import androidx.media3.session.SessionToken
 import com.google.common.util.concurrent.ListenableFuture
 import com.rpm.player.core.playback.PlaybackService
 import com.rpm.player.core.services
+import com.rpm.player.phone.push.PushNotifications
+import com.rpm.player.phone.push.PushPrompt
 import com.rpm.player.phone.shell.Root
 import com.rpm.player.phone.ui.Ground
 import com.rpm.player.phone.ui.LocalGround
@@ -42,6 +47,18 @@ class MainActivity : ComponentActivity() {
     /** Where the session says this sitting begins in the queue ([Sitting]), from its extras: read when the controller
      * connects and each time the session publishes them again. */
     private val sittingFrom = mutableIntStateOf(0)
+
+    /** The system's question for notifications, for the push switch ([com.rpm.player.phone.push.PushPrompt]). Registered
+     * here and not when it is asked, so an activity made again under the question gets the answer. */
+    private val notificationAsker = registerForActivityResult(ActivityResultContracts.RequestPermission()) { app.pushPrompt.answered() }
+    private val pushScreen = object : PushPrompt.Screen {
+        override val refusedOnce: Boolean
+            get() = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && shouldShowRequestPermissionRationale(Manifest.permission.POST_NOTIFICATIONS)
+
+        override fun ask() {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) notificationAsker.launch(Manifest.permission.POST_NOTIFICATIONS) else app.pushPrompt.answered()
+        }
+    }
 
     /** The app's language on Android 9 to 12, which have no per-app language of their own ([AppLanguages]). */
     override fun attachBaseContext(newBase: android.content.Context) {
@@ -79,9 +96,11 @@ class MainActivity : ComponentActivity() {
         // own ground over the whole window, so after that it is one more full-screen fill on every frame that
         // nobody sees.
         window.decorView.post { window.setBackgroundDrawable(null) }
+        app.pushPrompt.opened(pushScreen, restored = savedInstanceState != null)
         if (savedInstanceState == null) {
             takeSignInLink(intent)
             takeUploadKey(intent)
+            takePush(intent)
         }
     }
 
@@ -89,6 +108,17 @@ class MainActivity : ComponentActivity() {
         super.onNewIntent(intent)
         takeSignInLink(intent)
         takeUploadKey(intent)
+        takePush(intent)
+    }
+
+    override fun onDestroy() {
+        app.pushPrompt.closed(pushScreen)
+        super.onDestroy()
+    }
+
+    /** A tap on a push. The shell opens what it is about once the account it was sent to is signed in. */
+    private fun takePush(intent: Intent?) {
+        PushNotifications.tapped(intent)?.let { app.tappedPush = it }
     }
 
     /** A tap on one of the upload's notifications, or on a key of it. */
@@ -114,6 +144,9 @@ class MainActivity : ComponentActivity() {
         // Home built again for this hour and what was played while the app was away, if either moved on.
         services.library.freshenHome()
         app.uploads.cameToScreen()
+        // The person may have changed the notifications in the system settings, and the server keeps a token by when it
+        // was last told.
+        app.push?.refresh()
         val future = MediaController.Builder(this, SessionToken(this, ComponentName(this, PlaybackService::class.java)))
             .setListener(
                 object : MediaController.Listener {

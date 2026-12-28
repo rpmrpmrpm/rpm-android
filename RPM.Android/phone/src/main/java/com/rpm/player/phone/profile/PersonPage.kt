@@ -111,6 +111,10 @@ class PersonPage(
      * another person's Replies tab. State, so a page already open opens it too.
      */
     var pendingPost by mutableStateOf<Post?>(null)
+
+    /** Whether the edit page opens once this page has been read: a new badge was tapped in the bell or on a push. Only on
+     * the reader's own page. */
+    var pendingEdit by mutableStateOf(false)
     private var sampled: ProfileSample? = null
 
     var profile by mutableStateOf<PersonProfile?>(null)
@@ -778,6 +782,12 @@ class Notices(private val community: CommunityClient, private val sample: (() ->
     @get:StringRes
     var trouble by mutableStateOf<Int?>(null)
         private set
+
+    /** Whether the list is open over the reader's own page. */
+    var showing by mutableStateOf(false)
+
+    /** Whether the person sees the list now: it is open and the app is in front. A push then shows no notification. */
+    var onScreen = false
 
     /** Whether the sample's notifications were shown: its count then stays read, as real ones do. */
     private var sampleSeen = false

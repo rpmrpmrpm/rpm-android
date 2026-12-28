@@ -57,6 +57,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import coil3.ImageLoader
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.rpm.player.core.R
 import com.rpm.player.core.cloud.CommunityClient
 import com.rpm.player.core.cloud.Notice
@@ -83,9 +84,9 @@ import com.rpm.player.phone.design.system
 import com.rpm.player.phone.library.ReportSheet
 import com.rpm.player.phone.library.Said
 import com.rpm.player.phone.ui.VinylGround
+import com.rpm.player.phone.upload.rememberWords
 import kotlinx.coroutines.launch
 import androidx.compose.ui.graphics.graphicsLayer
-import com.rpm.player.core.cloud.ProfileBadges
 import com.rpm.player.phone.ui.GroundTile
 import com.rpm.player.phone.ui.Ground
 import com.rpm.player.core.cloud.PageGround
@@ -373,6 +374,10 @@ internal fun NoticesPage(notices: Notices, images: ImageLoader, onClose: () -> U
     val scope = rememberCoroutineScope()
     BackHandler(onBack = onClose)
     LaunchedEffect(Unit) { notices.read() }
+    LifecycleResumeEffect(notices) {
+        notices.onScreen = true
+        onPauseOrDispose { notices.onScreen = false }
+    }
     val shown = notices.items.filter { it.known }
 
     Box(Modifier.fillMaxSize()) {
@@ -411,16 +416,7 @@ internal fun NoticesPage(notices: Notices, images: ImageLoader, onClose: () -> U
 @Composable
 private fun NoticeRow(note: Notice, images: ImageLoader, onOpen: () -> Unit, onAnswer: (Boolean) -> Unit) {
     val who = note.fromName.ifEmpty { stringResource(R.string.Community_DeletedUser) }
-    val said = when (note.kind) {
-        Notice.REPLY -> stringResource(R.string.Rpm_Notify_Reply, who)
-        Notice.VOTE -> if (note.count > 1) stringResource(R.string.Rpm_Notify_Votes, note.count) else stringResource(R.string.Rpm_Notify_Vote, who)
-        Notice.FRIEND_REQUEST -> stringResource(R.string.Rpm_Notify_FriendRequest, who)
-        Notice.FRIEND_ACCEPTED -> stringResource(R.string.Rpm_Notify_FriendAccepted, who)
-        Notice.FRIEND_REVIEW -> stringResource(R.string.Rpm_Notify_FriendReview, who, note.albumTitle.orEmpty())
-        Notice.BADGE -> note.badgeId?.let(ProfileBadges::byId)?.let { stringResource(R.string.Rpm_Notify_Badge, stringResource(it.name)) }.orEmpty()
-        Notice.MENTION -> stringResource(R.string.Rpm_Notify_Mention, who)
-        else -> ""
-    }
+    val said = noticeText(note, rememberWords())
     Row(
         Modifier
             .fillMaxWidth()

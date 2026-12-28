@@ -82,6 +82,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.rpm.player.core.push.PushState
 import com.rpm.player.core.R
 import com.rpm.player.core.cloud.CloudQuota
 import com.rpm.player.core.cloud.SupporterOffer
@@ -239,6 +240,8 @@ fun SettingsPage(
     onReplayHints: () -> Unit = {},
     equalizer: EqControls? = null,
     upload: UploadDesk? = null,
+    /** Null on a phone that cannot receive pushes: the card is not shown. */
+    push: PushState? = null,
 ) {
     val page = rememberBackdrop()
     // What the header's glass frosts: the background and the cards that scroll under it.
@@ -271,6 +274,7 @@ fun SettingsPage(
                     when (section) {
                         SettingsSection.General -> {
                             cards.Languages(articleLanguage, onArticleLanguage)
+                            if (push != null) cards.Push(push)
                             cards.Downloads(cached, onClearCache, downloaded, onDownloads, onDownload, onRates)
                             cards.Startup(openingSound, onOpeningSound, onReplayHints)
                             cards.About(version, onCredits = { credits = true }, crashReports, onCrashReports)
@@ -646,6 +650,20 @@ private class Cards(
                 ClosedMenu(articleNames[articleAt], dimmed = false) { anchor ->
                     onAsk(MenuAsk(anchor, articleNames, articleAt) { onArticle(articleCodes[it]) })
                 }
+            }
+        }
+    }
+
+    /** Push notifications for the Feed. When the system settings say no, a line says so and a key opens them. The
+     * iPhone's `pushCard`; change both. */
+    @Composable
+    fun Push(push: PushState) {
+        Card(Glyph.bell, stringResource(R.string.Rpm_Push_Card)) {
+            Toggle(stringResource(R.string.Rpm_Push_Switch), push.showsOn) { on -> if (on) push.turnOn() else push.turnOff() }
+            BasicText(stringResource(R.string.Rpm_Push_Detail), style = display(11f).copy(color = Ink.white(0x66)))
+            if (push.showsDenied) {
+                Label(stringResource(R.string.Rpm_Push_Denied_Android))
+                Key(stringResource(R.string.Rpm_Push_OpenSettings), stretches = false, onClick = push::openSettings)
             }
         }
     }
