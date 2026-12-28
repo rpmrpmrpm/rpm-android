@@ -242,22 +242,13 @@ fun ProfileScreen(
     var reportingFrom by remember { mutableStateOf<Post?>(null) }
 
     LaunchedEffect(page.userId) {
+        launch { page.readUnansweredThread() }
         page.read()
         notices?.readUnread()
-        page.pendingPost?.let { post ->
-            page.pendingPost = null
-            page.open(post)
-        }
     }
-    // A post handed to a page already open (a reply on another person's Replies tab under one of this person's posts,
-    // or a notification's post). It opens once the page's read has finished, also when that read failed, as it does
-    // on a page that has just opened.
-    LaunchedEffect(page.pendingPost, page.readFinished) {
-        val post = page.pendingPost ?: return@LaunchedEffect
-        if (!page.readFinished) return@LaunchedEffect
-        page.pendingPost = null
-        page.open(post)
-    }
+    // A post handed to the page: one from the Feed tab, a reply on another person's Replies tab, or a notification's
+    // post. It opens once the page's read has finished, also when that read failed.
+    LaunchedEffect(page.pendingPost, page.readFinished) { page.openPendingPost(scope) }
     // A new badge was tapped in the bell or on a push: the edit page, where the badge is chosen, opens once there is a
     // page to edit.
     LaunchedEffect(page.pendingEdit, page.answered) {

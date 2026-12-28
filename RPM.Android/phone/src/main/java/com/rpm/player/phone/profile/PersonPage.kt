@@ -317,6 +317,8 @@ class PersonPage(
             answered = true
             trouble = null
             tabsStale()
+        } catch (stop: CancellationException) {
+            throw stop
         } catch (_: Exception) {
             if (ticket == newest) trouble = R.string.Rpm_Profile_Offline
         }
@@ -681,6 +683,19 @@ class PersonPage(
     val replyLines: List<ReplyTree.Line>
         get() = openPost?.let { ReplyTree(it.postId, replies).lines }.orEmpty()
 
+    /**
+     * Opens [pendingPost] with its replies, once a read of the page has finished.
+     *
+     * The replies are read on [scope], not in the caller: the caller is an effect with [pendingPost] as its key, so it is
+     * stopped as soon as the post is taken here.
+     */
+    fun openPendingPost(scope: CoroutineScope) {
+        val post = pendingPost ?: return
+        if (!readFinished) return
+        pendingPost = null
+        scope.launch { open(post) }
+    }
+
     suspend fun open(post: Post) {
         openPost = post
         replies = emptyList()
@@ -688,6 +703,11 @@ class PersonPage(
         threadTrouble = null
         replyingTo = null
         readThread()
+    }
+
+    /** Reads the replies of a thread that was left open before they arrived: the page was closed during the read. */
+    suspend fun readUnansweredThread() {
+        if (openPost != null && !threadAnswered) readThread()
     }
 
     fun closeThread() {
@@ -710,6 +730,8 @@ class PersonPage(
             replies = said
             threadAnswered = true
             threadTrouble = null
+        } catch (stop: CancellationException) {
+            throw stop
         } catch (_: Exception) {
             if (ticket == threadTicket) threadTrouble = R.string.Rpm_Profile_Offline
         }
@@ -724,6 +746,8 @@ class PersonPage(
             community.reply(post.ownerId, post.postId, replyingTo?.replyId, body)
             if (replyDraft.trim() == body) replyDraft = ""
             replyingTo = null
+        } catch (stop: CancellationException) {
+            throw stop
         } catch (_: Exception) {
             threadTrouble = R.string.Rpm_Profile_Offline
             return
@@ -829,6 +853,8 @@ class Notices(private val community: CommunityClient, private val sample: (() ->
                 runCatching { community.markNoticesRead(newest.id) }
                 unread = 0
             }
+        } catch (stop: CancellationException) {
+            throw stop
         } catch (_: Exception) {
             trouble = R.string.Rpm_Profile_Offline
         }
