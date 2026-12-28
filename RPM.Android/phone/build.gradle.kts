@@ -19,10 +19,10 @@ android {
         minSdk = 28
         // Google Play requires at least API 36 for phone apps.
         targetSdk = 36
-        versionCode = 17
+        versionCode = 18
         // A closed beta bundle (scripts/bundle-play.sh --beta) says so in its name, so it is seen before it is
         // promoted to production: its reports carry the tester's log and screenshot (ReportScope in core/diag).
-        versionName = "1.2.0" + if (providers.gradleProperty("rpm.beta").orNull == "true") "-beta" else ""
+        versionName = "1.3.0" + if (providers.gradleProperty("rpm.beta").orNull == "true") "-beta" else ""
     }
 
     // The Firebase project that carries the push notifications (push/Firebase.kt): its project id, the app's id in it and
